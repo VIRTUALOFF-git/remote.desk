@@ -135,7 +135,7 @@ services:
       engine-server:
         condition: service_healthy
     ports:
-      - "${CONSOLE_PORT:-8444}:8444"
+      - "${CONSOLE_PORT:-443}:8444"
     volumes:
       - ./console.conf.template:/etc/nginx/templates/default.conf.template:ro
       - ./data/certs:/certs:ro
