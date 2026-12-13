@@ -14,7 +14,7 @@
 
 namespace crossdesk {
 
-inline constexpr char kUpdateServerHost[] = "version.crossdesk.cn";
+inline constexpr char kUpdateServerHost[] = "remote.virtualoff.ru";  // VIRTUALOFF: чужие обновления не проверяем
 enum class UpdateCheckError { Failed, CertificateVerification };
 using UpdateCheckResult = std::variant<UpdateCheckError, VersionInfo>;
 

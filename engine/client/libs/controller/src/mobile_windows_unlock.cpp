@@ -38,7 +38,7 @@ void WindowsUnlock::Start(bool enabled, const std::string& server, int port,
   s.lan = remote.find(':') != std::string::npos;
   try {
     s.device = json::array({server, port, remote}).dump();
-    const bool custom = server != "api.crossdesk.cn" || port != 9099;
+    const bool custom = server != "remote.virtualoff.ru" || port != 9099;
     s.route = s.lan ? "" : json::array({"signal", custom, server, port, remote}).dump();
     s.enabled = true;
   } catch (const json::exception&) { /* Invalid endpoint encoding disables unlock only. */ }

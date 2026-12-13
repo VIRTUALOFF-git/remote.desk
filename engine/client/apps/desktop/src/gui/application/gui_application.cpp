@@ -1860,7 +1860,10 @@ int GuiApplication::Run(bool login_launch) {
 #endif
   InitializeModules();
   update_checker_ = std::make_unique<UpdateChecker>(CROSSDESK_VERSION,
-      [this] { return CheckUpdateViaProxy(config_center_->GetUpdateProxy()); });
+      // VIRTUALOFF: обновления исходного проекта не проверяем и не скачиваем —
+      // всегда «установлена последняя версия», без обращения в сеть.
+      [] { VersionInfo current; current.version = CROSSDESK_VERSION;
+           return UpdateCheckResult{current}; });
 #if CROSSDESK_HAS_UPDATER
   updater_ = std::make_unique<updater::Controller>(path_manager_->GetCachePath());
 #endif

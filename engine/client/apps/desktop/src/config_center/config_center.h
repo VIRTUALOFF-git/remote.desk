@@ -270,7 +270,7 @@ class ConfigCenter {
   std::vector<SignalServer> saved_servers_;
   bool server_list_valid_ = true;
   std::string signal_server_host_ = "";
-  std::string signal_server_host_default_ = "api.crossdesk.cn";
+  std::string signal_server_host_default_ = "remote.virtualoff.ru";  // VIRTUALOFF: наш сервер
   int signal_server_port_ = 0;
   int server_port_default_ = 9099;
   bool enable_self_hosted_ = false;
