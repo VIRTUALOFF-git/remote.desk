@@ -1,0 +1,122 @@
+# Шаг 0: проверка ядра внутри офисной сети (без белого IP).
+# Сервер соединения + ретранслятор + веб-клиент. Основа — файл compose из engine/server,
+# отличия от него:
+#   - данные и журналы лежат рядом, в ./data и ./log (не нужен sudo);
+#   - нет автообновления сервера (обновляем ядро только вручную);
+#   - ретранслятору разрешено пересылать на адрес самого сервера (иначе в сети 10.x
+#     проверка «только через ретранслятор» не работает — такие адреса запрещены по умолчанию);
+#   - добавлен веб-клиент на порту WEB_PORT с тем же сертификатом.
+# Все адреса и секреты — только в .env на сервере (образец: .env.example).
+
+services:
+  engine-server:
+    image: "${ENGINE_SERVER_IMAGE:?Set ENGINE_SERVER_IMAGE in .env}"
+    container_name: engine_server
+    network_mode: host
+    restart: unless-stopped
+    stop_grace_period: 20s
+    ulimits:
+      nofile:
+        soft: 32768
+        hard: 32768
+    environment:
+      EXTERNAL_IP: "${PUBLIC_HOST:?Set PUBLIC_HOST in .env}"
+      CROSSDESK_SERVER_PORT: "${SIGNALING_PORT:-9099}"
+      CROSSDESK_LOG_RETENTION_DAYS: "${LOG_RETENTION_DAYS:-30}"
+      CROSSDESK_OFFLINE_RETENTION_DAYS: "${OFFLINE_RETENTION_DAYS:-30}"
+      CROSSDESK_ADMIN_BIND: "127.0.0.1"
+      COTURN_PUBLIC_HOST: "${PUBLIC_HOST:?Set PUBLIC_HOST in .env}"
+      COTURN_PORT: "${TURN_PORT:-3478}"
+      COTURN_AUTH_SECRET: "${TURN_AUTH_SECRET:?Set TURN_AUTH_SECRET in .env}"
+      COTURN_CREDENTIAL_TTL_SECONDS: "3600"
+      ADMIN_USERNAME: "${ADMIN_USERNAME:-}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
+    volumes:
+      - ./data:/var/lib/crossdesk
+      - ./log:/var/log/crossdesk
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - test -s /var/lib/crossdesk/certs/api.crossdesk.cn.key && test -s /var/lib/crossdesk/certs/api.crossdesk.cn_bundle.crt
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  turn:
+    image: "coturn/coturn:4.17.2-r0-debian@sha256:aa68aab64a3b929d57fc2924c98ea447bf996cf8dade2508e7b71eaf23f1f14e"
+    container_name: engine_turn
+    network_mode: host
+    restart: unless-stopped
+    user: "0:0"
+    entrypoint:
+      - turnserver
+    depends_on:
+      engine-server:
+        condition: service_healthy
+    volumes:
+      - ./data/certs:/certs:ro
+      - ./log/coturn:/var/log/coturn
+    command:
+      - -n
+      - "--listening-port=${TURN_PORT:-3478}"
+      - "--listening-ip=${INTERNAL_IP:?Set INTERNAL_IP in .env}"
+      - "--relay-ip=${INTERNAL_IP:?Set INTERNAL_IP in .env}"
+      - "--external-ip=${PUBLIC_HOST:?Set PUBLIC_HOST in .env}/${INTERNAL_IP:?Set INTERNAL_IP in .env}"
+      - "--min-port=${RELAY_MIN_PORT:-49160}"
+      - "--max-port=${RELAY_MAX_PORT:-49200}"
+      - --fingerprint
+      - --use-auth-secret
+      - --dtls
+      - "--static-auth-secret=${TURN_AUTH_SECRET:?Set TURN_AUTH_SECRET in .env}"
+      - --realm=engine
+      - "--stateless-nonce-secret=${TURN_NONCE_SECRET:?Set TURN_NONCE_SECRET in .env}"
+      - --cert=/certs/api.crossdesk.cn_bundle.crt
+      - --pkey=/certs/api.crossdesk.cn.key
+      - --log-file=/var/log/coturn/turn.log
+      - --no-stdout-log
+      - --log-min-level=warning
+      - --new-log-timestamp
+      - --cli=false
+      - --no-multicast-peers
+      # Разрешаем только адрес самого сервера (ретранслятор ↔ ретранслятор), остальные
+      # внутренние сети запрещены: через ретранслятор нельзя ходить в офисную сеть.
+      - "--allowed-peer-ip=${INTERNAL_IP:?Set INTERNAL_IP in .env}"
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --denied-peer-ip=169.254.0.0-169.254.255.255
+      - --proc-user=nobody
+      - --proc-group=nogroup
+    mem_limit: 512m
+    pids_limit: 256
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    logging:
+      driver: none
+
+  web:
+    image: "nginx:1.27.3-alpine"
+    container_name: engine_web
+    restart: unless-stopped
+    depends_on:
+      engine-server:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-8443}:8443"
+    environment:
+      PUBLIC_HOST: "${PUBLIC_HOST:?Set PUBLIC_HOST in .env}"
+      SIGNALING_PORT: "${SIGNALING_PORT:-9099}"
+      TURN_PORT: "${TURN_PORT:-3478}"
+    volumes:
+      - ./web:/usr/share/nginx/html:ro
+      - ./web.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./data/certs:/certs:ro
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
