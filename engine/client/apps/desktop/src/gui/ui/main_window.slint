@@ -120,9 +120,9 @@ component RecentActionSegment inherits WorkbenchButton {
     soft: true;
     width: 34px; height: 22px;
     vertical-hit-padding: 2px;
-    normal-background: self.leading ? UiTheme.pick(#f0f2f5, ButtonStyle.surface) : UiTheme.pick(#eaf0fa, WorkbenchStyle.field-surface);
-    hover-background: self.leading ? UiTheme.pick(#e2e7ef, ButtonStyle.hover) : UiTheme.pick(#d8e5f7, WorkbenchStyle.hover-surface);
-    pressed-background: UiTheme.pick(#c9d9f0, ButtonStyle.pressed);
+    normal-background: self.leading ? UiTheme.pick(#f0f2f5, ButtonStyle.surface) : UiTheme.pick(#eafaf3, WorkbenchStyle.field-surface);
+    hover-background: self.leading ? UiTheme.pick(#e2e7ef, ButtonStyle.hover) : UiTheme.pick(#d9f6ea, WorkbenchStyle.hover-surface);
+    pressed-background: UiTheme.pick(#c9f0df, ButtonStyle.pressed);
     icon-color: self.destructive ? white : WorkbenchStyle.accent;
     outline-color: WorkbenchStyle.accent;
     tooltip-above: true;
@@ -497,7 +497,7 @@ component PasswordInput inherits FlatSurface {
         font-size: root.text-size;
         vertical-alignment: center;
         selection-foreground-color: white;
-        selection-background-color: UiTheme.pick(#2463c7, ButtonStyle.selected);
+        selection-background-color: UiTheme.pick(#1b9560, ButtonStyle.selected);
         edited => {
             // Validate the resulting text so typing, paste, and replacement
             // all obey the limit while deletion and selection still work.
@@ -523,6 +523,7 @@ component PasswordInput inherits FlatSurface {
 }
 
 export component MainWindow inherits Window {
+    default-font-family: "Inter";
     title: root.window-title;
     out property <string> window-title: root.gallery-mode ? "VIRTUALOFF Remote " + GalleryStrings.texts[54] : "VIRTUALOFF Remote";
     icon: @image-url("../../../resources/linux/crossdesk_256x256.png");
@@ -2103,7 +2104,7 @@ export component MainWindow inherits Window {
                     x: 0px; y: 6px; width: parent.width; height: 124px;
                     Rectangle {
                         x: 20px; y: 38px; width: 48px; height: 48px;
-                        background: UiTheme.neutral-fill(#f0f4fb); border-radius: UiRadius.surface;
+                        background: UiTheme.neutral-fill(#f0fbf6); border-radius: UiRadius.surface;
                         Text { text: FontAwesomeIcons.display; font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: 20px; color: UiTheme.pick(#8297b9, #989ca2); horizontal-alignment: center; vertical-alignment: center; }
                     }
                     Text {
@@ -2174,7 +2175,7 @@ export component MainWindow inherits Window {
                                 width: parent.width;
                                 height: root.recent-preview-height;
                                 background: !connection.incoming && !connection-card.available ? DeviceCardStyle.offline-preview :
-                                    connection.platform == "windows" ? #296ebc :
+                                    connection.platform == "windows" ? #1f8d5d :
                                     connection.platform == "macos" ? #7d57b9 :
                                     connection.platform == "linux" ? #ad591a :
                                     connection.platform == "ios" ? #19786f : #667282;
@@ -2549,9 +2550,9 @@ export component MainWindow inherits Window {
                     height: 18px; border-radius: 9px;
                     icon-image: @image-url("icons/upgrade.svg"); icon-color: self.text-color;
                     icon-gap: 2px;
-                    text: UiStrings.new-version; text-size: 11px; text-color: UiTheme.accent-text(#1d4ed8);
-                    normal-background: UiTheme.pick(#dbeafe, #314465); normal-outline-color: UiTheme.pick(#dbeafe, #314465);
-                    hover-background: UiTheme.pick(#c9e0ff, #314465); pressed-background: UiTheme.pick(#b4d2ff, #3f4e69);
+                    text: UiStrings.new-version; text-size: 11px; text-color: UiTheme.accent-text(#16a265);
+                    normal-background: UiTheme.pick(#e1f8ee, #1d4a36); normal-outline-color: UiTheme.pick(#e1f8ee, #1d4a36);
+                    hover-background: UiTheme.pick(#d4f4e6, #1d4a36); pressed-background: UiTheme.pick(#c3f0dc, #285c44);
                     accessible-label: UiStrings.new-version + " · " + UiStrings.about;
                     clicked => { root.about-open = true; }
                 }
@@ -4429,7 +4430,7 @@ export component MainWindow inherits Window {
                                     version-link := Text {
                                         width: parent.width; height: parent.height;
                                         text: UiStrings.update-available + ": " + root.latest-version;
-                                        color: version-touch.has-hover ? UiTheme.pick(#254cc0, #b3ceff) : WorkbenchStyle.accent;
+                                        color: version-touch.has-hover ? UiTheme.pick(#1c905e, #c2f0dc) : WorkbenchStyle.accent;
                                         font-size: 13px; font-weight: 500; wrap: word-wrap;
                                         vertical-alignment: center;
                                     }
@@ -4577,7 +4578,7 @@ export component MainWindow inherits Window {
                             accessible-action-default => { root.open-website(); }
                             update-website-label := Text {
                                 text: UiStrings.access-website + "github.com/VIRTUALOFF-git/remote.desk";
-                                color: website-touch.has-hover ? UiTheme.pick(#254cc0, #b3ceff) : WorkbenchStyle.accent;
+                                color: website-touch.has-hover ? UiTheme.pick(#1c905e, #c2f0dc) : WorkbenchStyle.accent;
                                 font-size: 13px;
                                 vertical-alignment: center;
                             }
@@ -4827,7 +4828,7 @@ export component MainWindow inherits Window {
                 }
 
                 FlatSurface {
-                    background: UiTheme.accent-fill(#f3f7fd);
+                    background: UiTheme.accent-fill(#f4fcf9);
                     outline-color: UiSurface.edge;
 
                     border-radius: UiRadius.surface;
@@ -4835,7 +4836,7 @@ export component MainWindow inherits Window {
                         padding: 14px; spacing: 8px;
                         Text {
                             text: UiStrings.wayland-recommendation-title;
-                            color: UiTheme.accent-text(#244c87);
+                            color: UiTheme.accent-text(#1b6545);
                             font-size: 13px;
                             font-weight: 600;
                             wrap: word-wrap;

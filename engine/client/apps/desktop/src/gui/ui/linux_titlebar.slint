@@ -21,7 +21,7 @@ component CaptionButton inherits Rectangle {
     height: 24px;
     y: 4px;
     border-radius: self.width / 2;
-    background: touch.pressed ? (root.close-button ? #b2161d : UiTheme.pick(#c0bfbc, #3f4e69))
+    background: touch.pressed ? (root.close-button ? #b2161d : UiTheme.pick(#c0bfbc, #285c44))
               : touch.has-hover ? (root.close-button ? #e01b24 : UiTheme.pick(#deddda, #30343c))
               : root.window-active ? UiTheme.pick(#e6e6e6, #404248) : transparent;
     accessible-role: button;

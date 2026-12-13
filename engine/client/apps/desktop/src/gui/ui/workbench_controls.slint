@@ -4,15 +4,15 @@ import { ControlStyle, ButtonStyle } from "common.slint";
 import { UiTheme } from "ui_theme.slint";
 
 export global WorkbenchStyle {
-    out property <color> canvas: UiTheme.pick(#edf2f8, #18191b);
+    out property <color> canvas: UiTheme.pick(#f6f7f9, #18191b);
     out property <color> surface: UiTheme.surface;
-    out property <color> field-surface: UiTheme.pick(#f5f7fb, #1e1f22);
+    out property <color> field-surface: UiTheme.pick(#f9fafb, #1e1f22);
     out property <color> hover-surface: ControlStyle.hover;
     out property <color> pressed-surface: ControlStyle.pressed;
     out property <color> separator: UiSurface.separator;
-    out property <color> text: UiTheme.primary-text(#1c2940);
-    out property <color> muted: UiTheme.pick(#69788e, #9da1aa);
-    out property <color> muted-text: UiTheme.secondary-text(#5f6b7a);
+    out property <color> text: UiTheme.primary-text(#111827);
+    out property <color> muted: UiTheme.pick(#6b7280, #9da1aa);
+    out property <color> muted-text: UiTheme.secondary-text(#525a68);
     out property <color> accent: UiSurface.focus;
     out property <color> success: UiTheme.pick(#18835a, #68d69e);
 }
@@ -103,7 +103,7 @@ export component WorkbenchButton inherits FlatSurface {
         : root.soft
         ? (root.primary
             ? (touch.pressed ? ButtonStyle.selected-pressed
-                : touch.has-hover || root.show-focus ? ButtonStyle.selected : UiTheme.pick(#dce7ff, #243655))
+                : touch.has-hover || root.show-focus ? ButtonStyle.selected : UiTheme.pick(#e3f8ef, #243655))
             : (touch.pressed ? root.pressed-background : touch.has-hover ? root.hover-background : root.normal-background))
         : root.primary
         ? (touch.pressed ? ButtonStyle.selected-pressed : touch.has-hover ? ButtonStyle.selected-hover : ButtonStyle.selected)

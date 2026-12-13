@@ -20,9 +20,9 @@ export component SettingsButton inherits FlatSurface {
     callback clicked();
     width: 88px; height: 32px; border-radius: UiRadius.control;
     background: !root.enabled ? ControlStyle.disabled
-        : root.primary ? (touch.pressed ? UiTheme.pick(#1e4fa3, ButtonStyle.selected-pressed)
-            : touch.has-hover ? UiTheme.pick(#2866c9, ButtonStyle.selected-hover)
-            : UiTheme.pick(#3275dc, ButtonStyle.selected))
+        : root.primary ? (touch.pressed ? UiTheme.pick(#177a4f, ButtonStyle.selected-pressed)
+            : touch.has-hover ? UiTheme.pick(#1e9762, ButtonStyle.selected-hover)
+            : UiTheme.pick(#1ead6f, ButtonStyle.selected))
         : touch.pressed ? (root.destructive ? UiTheme.pick(#f6babb, #63383f) : ButtonStyle.pressed)
         : touch.has-hover ? (root.destructive ? UiTheme.error-fill(#fbe0e0) : ButtonStyle.hover)
         : root.quiet ? transparent : ButtonStyle.surface;
@@ -83,7 +83,7 @@ export component SettingsDialog inherits DialogSurface {
         }
         if root.badge-count > 0: Rectangle {
             width: max(24px, count-label.preferred-width + 14px); height: 22px;
-            border-radius: 11px; background: UiTheme.accent-fill(#e8efff);
+            border-radius: 11px; background: UiTheme.accent-fill(#edfaf4);
             accessible-role: text; accessible-label: root.badge-label;
             count-label := Text {
                 text: "" + root.badge-count; color: WorkbenchStyle.accent;

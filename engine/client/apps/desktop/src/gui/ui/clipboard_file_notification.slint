@@ -5,6 +5,7 @@ import { UiSurface } from "ui_surface.slint";
 
 // One quiet, receiving-side card for the whole clipboard selection.
 export component ClipboardFileNotification inherits Window {
+    default-font-family: "Inter";
     title: "VIRTUALOFF Remote";
     icon: @image-url("../../../resources/linux/crossdesk_256x256.png");
     preferred-width: 344px;
@@ -32,7 +33,7 @@ export component ClipboardFileNotification inherits Window {
         Rectangle {
             x: 14px; y: 14px; width: 32px; height: 32px;
             border-radius: 8px;
-            background: root.failed ? UiTheme.error-fill(#fff0ee) : root.completed ? UiTheme.success-fill(#e9f6ef) : UiTheme.accent-fill(#edf2ff);
+            background: root.failed ? UiTheme.error-fill(#fff0ee) : root.completed ? UiTheme.success-fill(#e9f6ef) : UiTheme.accent-fill(#f1fbf7);
             Text {
                 text: root.completed ? FontAwesomeIcons.check : FontAwesomeIcons.copy;
                 font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: 15px;

@@ -596,14 +596,14 @@ export component GalleryView inherits Rectangle {
             Rectangle {
                 width: min(focus-state.preferred-width + 16px, 110px); height: 22px;
                 border-radius: UiRadius.control;
-                background: root.controlling ? UiTheme.accent-fill(#e7f1fd) : UiTheme.pick(#f0f2f5, #2a2b2f);
+                background: root.controlling ? UiTheme.accent-fill(#eafaf3) : UiTheme.pick(#f0f2f5, #2a2b2f);
                 focus-state := Text {
                     x: 8px; width: parent.width - 16px; height: parent.height;
                     text: root.group-controlling ? GalleryStrings.texts[171]
                         : root.controlling ? GalleryStrings.texts[172]
                         : root.focused.connected && root.focused.has-frame && !root.focused.stale
                             ? GalleryStrings.texts[173] : root.focused.status;
-                    font-size: 10px; color: root.controlling ? UiTheme.accent-text(#3e77b3) : UiTheme.subtle-text(#6b7480); vertical-alignment: center; overflow: elide;
+                    font-size: 10px; color: root.controlling ? UiTheme.accent-text(#2e8660) : UiTheme.subtle-text(#6b7480); vertical-alignment: center; overflow: elide;
                 }
             }
             GalleryToolbarButton {
@@ -755,7 +755,7 @@ export component GalleryView inherits Rectangle {
             }
             Rectangle {
                 x: (parent.width - self.width) / 2; y: 4px; width: 36px; height: 3px; border-radius: 1.5px;
-                background: focus-divider.highlighted ? #6dabea : UiTheme.pick(#bcc4ce, #52555c);
+                background: focus-divider.highlighted ? #6deab4 : UiTheme.pick(#bcc4ce, #52555c);
             }
             divider-focus := FocusScope {
                 width: parent.width; height: parent.height;
@@ -872,7 +872,7 @@ export component GalleryView inherits Rectangle {
         background: self.active ? #76aeea38 : #76aeea14;
         Text {
             text: edge == 0 ? "‹" : "›"; font-size: 24px;
-            color: parent.active ? UiTheme.accent-text(#357bc0) : UiTheme.pick(#7ba2c9, #989ca2);
+            color: parent.active ? UiTheme.accent-text(#289063) : UiTheme.pick(#7ba2c9, #989ca2);
             horizontal-alignment: center; vertical-alignment: center;
         }
     }

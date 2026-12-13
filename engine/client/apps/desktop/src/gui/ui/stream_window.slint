@@ -437,7 +437,7 @@ export global WindowsTitlebarTheme {
     in-out property <color> active-text: UiTheme.primary-text(black);
     in-out property <color> inactive-background: UiTheme.surface;
     in-out property <color> inactive-text: UiTheme.secondary-text(#666);
-    in-out property <color> highlight: #0078d4;
+    in-out property <color> highlight: #009f5a;
     in-out property <color> highlight-text: white;
     in-out property <bool> high-contrast;
 
@@ -495,7 +495,7 @@ component DisplayTabs inherits Rectangle {
                 private property <bool> hovered: root.hovered-tab == index;
                 private property <bool> highlighted: root.high-contrast && (self.current || self.hovered);
                 private property <color> tab-text: self.highlighted ? WindowsTitlebarTheme.highlight-text
-                    : root.multiple && self.current ? UiTheme.pick(#172236, #f0f4ff) : root.caption-text;
+                    : root.multiple && self.current ? UiTheme.pick(#172236, #f0fff8) : root.caption-text;
                 // Measure the heavier face once so switching displays never moves a hit target.
                 measure := Text {
                     visible: false; text: short-label; font-size: 13px; font-weight: 600;
@@ -552,7 +552,7 @@ component DisplayTabs inherits Rectangle {
                     border-color: parent.tab-text;
                     background: self.hovered && !root.high-contrast ? parent.tab-text.with-alpha(0.12) : transparent;
                     private property <color> icon-color: root.high-contrast || self.hovered ? parent.tab-text
-                        : parent.current ? UiTheme.pick(#537be0, #aec6ee) : parent.tab-text.with-alpha(0.75);
+                        : parent.current ? UiTheme.pick(#53e0a3, #b1ebd2) : parent.tab-text.with-alpha(0.75);
                     private property <bool> show-icon: root.high-contrast || parent.current || parent.hovered;
                     accessible-role: button;
                     accessible-enabled: root.can-open;
@@ -746,6 +746,7 @@ component DisplayFullscreenExit inherits Rectangle {
 }
 
 export component DisplayWindow inherits Window {
+    default-font-family: "Inter";
     in property <image> frame;
     in property <string> status;
     in property <string> display-off-text;
@@ -915,6 +916,7 @@ export component DisplayWindow inherits Window {
 }
 
 export component StreamWindow inherits Window {
+    default-font-family: "Inter";
     in property <string> session-title: "VIRTUALOFF Remote";
     title: root.session-title;
     icon: @image-url("../../../resources/linux/crossdesk_256x256.png");
@@ -2363,13 +2365,13 @@ export component StreamWindow inherits Window {
                         y: root.stats-header-height + index * stats-table.row-height;
                         width: parent.width;
                         height: stats-table.row-height;
-                        background: index == root.stats-rows.length - 1 ? UiTheme.accent-fill(#edf4ff) : transparent;
+                        background: index == root.stats-rows.length - 1 ? UiTheme.accent-fill(#f1fbf7) : transparent;
                         border-radius: UiRadius.control;
                         Text {
                             x: 4px;
                             width: stats-table.label-column-width - 8px;
                             text: row.label;
-                            color: index == root.stats-rows.length - 1 ? UiTheme.accent-text(#275188) : UiTheme.secondary-text(#667085);
+                            color: index == root.stats-rows.length - 1 ? UiTheme.accent-text(#1d6646) : UiTheme.secondary-text(#667085);
                             font-size: ImGuiFontStyle.body;
                             font-weight: index == root.stats-rows.length - 1 ? 600 : 400;
                             vertical-alignment: center;
@@ -2378,7 +2380,7 @@ export component StreamWindow inherits Window {
                             x: stats-table.label-column-width + 4px;
                             width: stats-table.value-column-width - 8px;
                             text: row.inbound;
-                            color: index == root.stats-rows.length - 1 ? UiTheme.accent-text(#275188) : UiTheme.primary-text(#344054);
+                            color: index == root.stats-rows.length - 1 ? UiTheme.accent-text(#1d6646) : UiTheme.primary-text(#344054);
                             font-size: ImGuiFontStyle.body;
                             font-weight: index == root.stats-rows.length - 1 ? 600 : 400;
                             horizontal-alignment: right;
@@ -2389,7 +2391,7 @@ export component StreamWindow inherits Window {
                             x: stats-table.label-column-width + stats-table.value-column-width + 4px;
                             width: stats-table.value-column-width - 8px;
                             text: row.outbound;
-                            color: index == root.stats-rows.length - 1 ? UiTheme.accent-text(#275188) : UiTheme.primary-text(#344054);
+                            color: index == root.stats-rows.length - 1 ? UiTheme.accent-text(#1d6646) : UiTheme.primary-text(#344054);
                             font-size: ImGuiFontStyle.body;
                             font-weight: index == root.stats-rows.length - 1 ? 600 : 400;
                             horizontal-alignment: right;
@@ -2400,7 +2402,7 @@ export component StreamWindow inherits Window {
                             x: stats-table.label-column-width + stats-table.value-column-width * 2 + 4px;
                             width: stats-table.loss-column-width - 8px;
                             text: row.loss-rate;
-                            color: index == root.stats-rows.length - 1 ? UiTheme.accent-text(#275188) : UiTheme.secondary-text(#667085);
+                            color: index == root.stats-rows.length - 1 ? UiTheme.accent-text(#1d6646) : UiTheme.secondary-text(#667085);
                             font-size: ImGuiFontStyle.body;
                             font-weight: index == root.stats-rows.length - 1 ? 600 : 400;
                             horizontal-alignment: right;
@@ -2506,13 +2508,13 @@ export component StreamWindow inherits Window {
                                 : max(0px, parent.width - metric-label.width - 6px);
                             x: parent.width - self.width; y: 2px; height: 16px;
                             border-radius: 4px;
-                            background: index == 4 ? UiTheme.accent-fill(#edf3fc) : index == 5
+                            background: index == 4 ? UiTheme.accent-fill(#eefbf6) : index == 5
                                 ? (root.stats-encryption-enabled ? UiTheme.success-fill(#eaf6ee) : UiTheme.warning-fill(#fff3e3)) : transparent;
                             Text {
                                 x: parent.badge-padding; y: 0px; height: parent.height;
                                 width: max(0px, parent.width - parent.badge-padding * 2 - parent.icon-width);
                                 text: reading;
-                                color: index == 4 ? UiTheme.accent-text(#275188) : index == 5
+                                color: index == 4 ? UiTheme.accent-text(#1d6646) : index == 5
                                     ? (root.stats-encryption-enabled ? UiTheme.success-text(#18794e) : UiTheme.warning-text(#946015)) : UiTheme.primary-text(#253247);
                                 font-size: (index == 4 || index == 5) ? ImGuiFontStyle.small : ImGuiFontStyle.body;
                                 font-weight: 600; horizontal-alignment: right;
@@ -3026,7 +3028,7 @@ export component StreamWindow inherits Window {
                                     y: 0px;
                                     width: parent.width * max(0, min(1, entry.progress));
                                     height: parent.height;
-                                    background: UiTheme.pick(#2463c7, UiSurface.focus);
+                                    background: UiTheme.pick(#1b9560, UiSurface.focus);
                                     border-radius: 3px;
                                 }
                             }
