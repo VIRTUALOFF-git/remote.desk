@@ -7,6 +7,7 @@ const vm = require("node:vm");
 const test = require("node:test");
 
 const source = fs.readFileSync(path.join(__dirname, "../web_client.js"), "utf8");
+const i18nSource = fs.readFileSync(path.join(__dirname, "../i18n.js"), "utf8");
 const settle = () => new Promise(setImmediate);
 
 function deferred() {
@@ -83,7 +84,7 @@ function createClient() {
   }
 
   const window = { CrossDeskControl: { setDataChannel() {} } };
-  vm.runInNewContext(source, {
+  const context = vm.createContext({
     window,
     document: { getElementById: (id) => elements[id] || null, addEventListener() {} },
     WebSocket: MockSocket,
@@ -98,6 +99,9 @@ function createClient() {
     setInterval: () => ++nextTimer,
     clearInterval() {},
   });
+  // The page loads i18n.js first; default language is Russian.
+  vm.runInContext(i18nSource, context);
+  vm.runInContext(source, context);
   const socket = sockets[0];
   socket.dispatchEvent(new Event("open"));
   socket.receive({ type: "login", user_id: "web-123" });
@@ -195,7 +199,7 @@ test("a failed answer send reports failure and closes the peer", async () => {
   await settle();
   assert.equal(c.answers().length, 0);
   assert.equal(peer.iceConnectionState, "closed");
-  assert.match(c.elements["connection-feedback"].textContent, /连接失败/);
+  assert.match(c.elements["connection-feedback"].textContent, /Не удалось подключиться/);
   assert.ok(c.errors.some(([message]) => message === "Failed to handle offer"));
 });
 
@@ -206,5 +210,5 @@ test("the overall connection deadline still closes a peer that never connects", 
   c.advance(20000);
   await settle();
   assert.equal(peer.iceConnectionState, "closed");
-  assert.match(c.elements["connection-feedback"].textContent, /连接超时/);
+  assert.match(c.elements["connection-feedback"].textContent, /Время подключения истекло/);
 });

@@ -214,6 +214,14 @@ function setup_targets()
             "apps/desktop/src/gui/runtime")
         add_files("apps/desktop/tests/cursor_position_test.cpp")
 
+    -- VIRTUALOFF: only Russian (default) and English.
+    target("language_policy_test")
+        set_kind("binary")
+        set_languages("c++17")
+        set_default(false)
+        add_includedirs("apps/desktop/src/gui/assets/localization")
+        add_files("apps/desktop/tests/language_policy_test.cpp")
+
     target("single_instance")
         set_kind("object")
         add_includedirs("apps/desktop/src", {public = true})

@@ -200,7 +200,7 @@
       const menu = document.createElement("div");
       menu.className = "locked-select-menu";
       menu.setAttribute("role", "listbox");
-      menu.setAttribute("aria-label", select.labels?.[0]?.textContent || "选择");
+      menu.setAttribute("aria-label", select.labels?.[0]?.textContent || (window.I18N ? window.I18N.t("select.default") : "Select"));
       const buttons = [];
       for (const [index, option] of Array.from(select.options).entries()) {
         if (option.hidden) continue;
@@ -711,7 +711,7 @@
         this.resetLockedPointer();
         this.state.videoRect = null;
         if (!this.viewOnly && !this.virtualMouse.hotspot && this.state.mobileControlMode === "relative") this.showPointerLockToast(
-          "已退出鼠标锁定，点击远程画面重新锁定",
+          window.I18N ? window.I18N.t("pointer.unlocked") : "Pointer released",
           3000,
         );
       }
@@ -793,7 +793,7 @@
     onPointerLockError() {
       if (this.state.pointerLocked || !this.isChannelOpen()) return;
       if (!this.state.pointerLockFailed) {
-        this.showPointerLockToast("鼠标锁定未成功，已切换普通鼠标控制", 2500);
+        this.showPointerLockToast(window.I18N ? window.I18N.t("pointer.lockFailed") : "Pointer lock failed", 2500);
       }
       this.state.pointerLockFailed = true;
     }

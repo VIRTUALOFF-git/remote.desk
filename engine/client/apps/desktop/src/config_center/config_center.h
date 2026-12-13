@@ -251,7 +251,7 @@ class ConfigCenter {
   std::unique_ptr<IniStorage> ini_;
   const char* section_ = "Settings";
 
-  LANGUAGE language_ = LANGUAGE::SYSTEM;
+  LANGUAGE language_ = LANGUAGE::RUSSIAN;  // VIRTUALOFF: по умолчанию русский
   std::atomic<ThemePreference> theme_preference_{ThemePreference::system};
   CONNECTION_MODE connection_mode_ = CONNECTION_MODE::DEVICE_ID;
   bool enable_ip_direct_ = true;

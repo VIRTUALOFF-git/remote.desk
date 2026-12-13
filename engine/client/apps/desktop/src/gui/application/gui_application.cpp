@@ -2388,7 +2388,7 @@ void GuiApplication::ResetSettingsUi(bool gallery_window) {
   }
 #endif
   auto& main = ui_->Window(gallery_window);
-  main->set_language_index(language_button_value_);
+  main->set_language_index(localization::LanguageChoice(language_button_value_));
   main->set_theme_index(static_cast<int>(config_center_->GetThemePreference()));
   main->set_slint_backend_index(static_cast<int>(config_center_->GetSlintBackend()));
   main->set_codec_index(video_encode_format_button_value_);
@@ -8014,7 +8014,7 @@ bool GuiApplication::PersistSettingsFromUi(bool gallery_window) {
     return false;
   }
   language_button_value_ =
-      std::clamp(main->get_language_index(), 0, localization::kSystemLanguage);
+      localization::LanguageFromChoice(main->get_language_index());
   video_encode_format_button_value_ = std::clamp(
       main->get_codec_index(), 0, static_cast<int>(ConfigCenter::kVideoEncodeFormats.size()) - 1);
   enable_self_hosted_ = config_center_->IsSelfHosted();

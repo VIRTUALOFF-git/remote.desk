@@ -125,9 +125,10 @@ ConfigCenter::ConfigCenter(const std::filesystem::path& config_path, LoadMode mo
 ConfigCenter::~ConfigCenter() {}
 
 ConfigCenter::LANGUAGE ConfigCenter::LanguageFromSetting(long value) {
-  if (value == kSystemLanguageSetting) return LANGUAGE::SYSTEM;
-  if (value < 0 || value > static_cast<long>(LANGUAGE::SYSTEM)) return LANGUAGE::ENGLISH;
-  return static_cast<LANGUAGE>(value > kSystemLanguageSetting ? value - 1 : value);
+  // VIRTUALOFF: только английский и русский; всё остальное (в том числе
+  // «как в системе» и неверные значения) — русский.
+  return value == static_cast<long>(LANGUAGE::ENGLISH) ? LANGUAGE::ENGLISH
+                                                       : LANGUAGE::RUSSIAN;
 }
 
 int ConfigCenter::LanguageSettingValue(LANGUAGE language) {

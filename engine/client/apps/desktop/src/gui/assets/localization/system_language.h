@@ -24,6 +24,21 @@ namespace localization {
 inline constexpr int kSystemLanguage = 12;
 inline constexpr int kHebrewLanguage = 11;
 inline constexpr int kEnglishLanguage = 1;
+inline constexpr int kRussianLanguage = 2;
+
+// VIRTUALOFF: в нашей сборке только два языка — русский (по умолчанию) и английский.
+// Внутренние номера языков не меняем (их читают старые файлы настроек и таблицы
+// перевода), а любой номер, кроме английского, сводим к русскому.
+inline int RestrictLanguage(int language_index) {
+  return language_index == kEnglishLanguage ? kEnglishLanguage : kRussianLanguage;
+}
+// Список языков в настройках: 0 — «Русский», 1 — «English».
+inline int LanguageChoice(int language_index) {
+  return RestrictLanguage(language_index) == kEnglishLanguage ? 1 : 0;
+}
+inline int LanguageFromChoice(int choice) {
+  return choice == 1 ? kEnglishLanguage : kRussianLanguage;
+}
 
 // Keep 0/1/2 compatible with existing Chinese/English/Russian config files.
 inline int MatchLanguage(std::string tag) {
@@ -53,9 +68,9 @@ inline int MatchLanguage(std::string tag) {
 inline int MatchPreferredLanguages(const std::vector<std::string>& tags) {
   for (const auto& tag : tags) {
     const int match = MatchLanguage(tag);
-    if (match >= 0) return match;
+    if (match >= 0) return RestrictLanguage(match);
   }
-  return kEnglishLanguage;
+  return kRussianLanguage;  // VIRTUALOFF: по умолчанию русский
 }
 
 inline int DetectSystemLanguage() {

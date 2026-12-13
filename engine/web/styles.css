@@ -118,7 +118,7 @@ body {
   letter-spacing: -0.05em;
 }
 
-.connection-intro h1 span {
+.connection-intro h1 span:not(.intro-lead) {
   display: block;
   color: #4587db;
 }
@@ -264,6 +264,10 @@ body {
   border-block-end: 1px solid var(--sponsor-underline);
 }
 
+.sponsor-name > :only-child {
+  grid-column: 1 / -1;
+}
+
 .sponsor-name strong {
   padding-inline-end: 10px;
   font-weight: 600;
@@ -302,6 +306,47 @@ body {
   text-align: center;
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
+}
+
+/* Interface language switch (RU / EN) */
+.lang-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid #d5e1f0;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.connection-panel .lang-switch {
+  position: absolute;
+  top: 12px;
+  right: 44px;
+}
+
+.connection-panel .lang-switch button,
+.lang-switch button {
+  flex: 0 0 auto;
+  min-width: 34px;
+  min-height: 26px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted, #526a87);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.lang-switch button:hover:not(:disabled) {
+  background: #edf4fc;
+  transform: none;
+}
+
+.lang-switch button[aria-pressed="true"],
+.lang-switch button[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--primary-color);
+  color: #fff;
 }
 
 /* Status LED indicator */
@@ -658,6 +703,9 @@ video {
 .connected-panel button:disabled { opacity: .45; cursor: not-allowed; }
 .session-menu-header { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
 .session-menu-heading { flex: 1; min-width: 0; }
+.connected-panel .lang-switch-compact { flex-shrink: 0; border-color: #e2e2e8; background: #eeeef2; border-radius: 9px; }
+.connected-panel .lang-switch-compact button { min-width: 28px; min-height: 24px; padding: 2px 6px; border-radius: 7px; font-size: 11px; color: #24262b; background: transparent; }
+.connected-panel .lang-switch-compact button[aria-pressed="true"] { color: #fff; background: #1262b3; }
 .session-menu-heading strong { font-size: 14px; }
 .connected-panel .session-icon-button { width: 30px; height: 30px; padding: 0; font-size: 24px; background: transparent; flex-shrink: 0; }
 .connected-panel .status-led { width: 8px; height: 8px; flex-shrink: 0; margin: 0 3px; }

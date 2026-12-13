@@ -6,7 +6,8 @@
   const workerURL = new URL("file_download_sw.js", scope);
   workerURL.search = script.search;
   const TIMEOUT = 30000;
-  const FAILURE = "浏览器下载已中断，请检查下载权限、存储空间后重新发送。";
+  // Message is resolved per call so it follows the current interface language.
+  const failureText = () => (window.I18N ? window.I18N.t("ft.downloadInterrupted") : "ft.downloadInterrupted");
   let registration;
 
   function getWorker() {
@@ -73,7 +74,7 @@
     }
 
     wait(key) {
-      if (this.closed) return Promise.reject(new Error(FAILURE));
+      if (this.closed) return Promise.reject(new Error(failureText()));
       return new Promise((resolve, reject) => {
         const timer = setTimeout(() => this.fail(), TIMEOUT);
         this.pending.set(key, { resolve, reject, timer });
@@ -95,7 +96,7 @@
         if (!DownloadWriter.supported) throw new DOMException("Streaming download unavailable", "NotSupportedError");
         const worker = await getWorker();
         await waitForControl(worker);
-        if (this.closed) throw new Error(FAILURE);
+        if (this.closed) throw new Error(failureText());
         const channel = new MessageChannel();
         this.port = channel.port1;
         this.port.onmessage = event => this.receive(event.data);
@@ -107,7 +108,7 @@
         } catch (error) { this.fail(); }
         const message = await ready;
         const expectedURL = new URL(`file-transfer-download/${token}`, scope).href;
-        if (message.url !== expectedURL || this.closed) throw new Error(FAILURE);
+        if (message.url !== expectedURL || this.closed) throw new Error(failureText());
         const started = this.wait("started");
         // A download attribute can bypass Service Worker fetch handling. A
         // navigation uses the streaming attachment response without leaving the UI.
@@ -123,7 +124,7 @@
     }
 
     request(type, data) {
-      if (this.closed || !this.port) return Promise.reject(new Error(FAILURE));
+      if (this.closed || !this.port) return Promise.reject(new Error(failureText()));
       const sequence = ++this.sequence;
       const result = this.wait(sequence);
       try {
@@ -158,11 +159,11 @@
       }
       for (const request of this.pending.values()) {
         clearTimeout(request.timer);
-        request.reject(new Error(FAILURE));
+        request.reject(new Error(failureText()));
       }
       this.pending.clear();
       this.frame?.remove();
-      if (notify) this.onFailure?.(FAILURE);
+      if (notify) this.onFailure?.(failureText());
     }
 
     abort() { this.fail(false); }

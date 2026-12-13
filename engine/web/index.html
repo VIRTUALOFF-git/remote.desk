@@ -1,20 +1,22 @@
 <!-- index.html -->
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="ru">
   <head>
     <meta charset="UTF-8" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
     />
-    <title>CrossDesk Web Client - 浏览器远程桌面客户端</title>
+    <title data-i18n="meta.title">CrossDesk Web Client — удалённый рабочий стол в браузере</title>
     <meta
       name="description"
-      content="CrossDesk Web Client 是 CrossDesk 的浏览器远程桌面客户端，可通过设备 ID 和密码连接远程桌面，支持 WebRTC 画面传输、鼠标键盘控制和移动端操作。"
+      data-i18n-attr="content:meta.description"
+      content="Браузерный клиент удалённого рабочего стола: подключение по ID устройства и паролю, видео по WebRTC, управление мышью и клавиатурой, работа с телефона и планшета."
     />
     <meta
       name="keywords"
-      content="CrossDesk, CrossDesk Web Client, 远程桌面, WebRTC, 远程控制, 浏览器远程连接"
+      data-i18n-attr="content:meta.keywords"
+      content="CrossDesk, CrossDesk Web Client, удалённый рабочий стол, WebRTC, удалённое управление, подключение из браузера"
     />
     <meta name="application-name" content="CrossDesk Web Client" />
     <meta name="author" content="CrossDesk" />
@@ -24,20 +26,23 @@
     <!-- 搜索和社交分享展示 -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="CrossDesk" />
-    <meta property="og:title" content="CrossDesk Web Client - 浏览器远程桌面客户端" />
+    <meta property="og:title" data-i18n-attr="content:meta.title" content="CrossDesk Web Client — удалённый рабочий стол в браузере" />
     <meta
       property="og:description"
-      content="在浏览器中使用 CrossDesk 连接远程桌面，支持 WebRTC 画面传输、鼠标键盘控制和移动端操作。"
+      data-i18n-attr="content:meta.shortDescription"
+      content="Подключение к удалённому рабочему столу из браузера: видео по WebRTC, управление мышью и клавиатурой, работа с телефона и планшета."
     />
     <meta property="og:url" content="https://web.crossdesk.cn/" />
     <meta property="og:image" content="https://web.crossdesk.cn/icons/crossdesk-180-square.png" />
     <meta property="og:image:alt" content="CrossDesk Web Client" />
-    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:locale" data-i18n-attr="content:meta.locale" content="ru_RU" />
+    <meta property="og:locale:alternate" content="en_US" />
     <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="CrossDesk Web Client - 浏览器远程桌面客户端" />
+    <meta name="twitter:title" data-i18n-attr="content:meta.title" content="CrossDesk Web Client — удалённый рабочий стол в браузере" />
     <meta
       name="twitter:description"
-      content="在浏览器中使用 CrossDesk 连接远程桌面，支持 WebRTC 画面传输、鼠标键盘控制和移动端操作。"
+      data-i18n-attr="content:meta.shortDescription"
+      content="Подключение к удалённому рабочему столу из браузера: видео по WebRTC, управление мышью и клавиатурой, работа с телефона и планшета."
     />
     <meta name="twitter:image" content="https://web.crossdesk.cn/icons/crossdesk-180-square.png" />
     <script type="application/ld+json">
@@ -47,11 +52,11 @@
         "name": "CrossDesk Web Client",
         "alternateName": "CrossDesk",
         "url": "https://web.crossdesk.cn/",
-        "description": "CrossDesk Web Client 是 CrossDesk 的浏览器远程桌面客户端，可通过设备 ID 和密码连接远程桌面，支持 WebRTC 画面传输、鼠标键盘控制和移动端操作。",
+        "description": "Браузерный клиент удалённого рабочего стола: подключение по ID устройства и паролю, видео по WebRTC, управление мышью и клавиатурой, работа с телефона и планшета.",
         "applicationCategory": "RemoteDesktopApplication",
         "operatingSystem": "Windows, macOS, Linux, Android, iOS",
         "browserRequirements": "Requires a modern browser with WebRTC support",
-        "inLanguage": "zh-CN",
+        "inLanguage": ["ru", "en"],
         "image": "https://web.crossdesk.cn/icons/crossdesk-180-square.png",
         "offers": {
           "@type": "Offer",
@@ -81,9 +86,9 @@
     <!-- PWA Manifest (可选，用于更好的Web App体验) -->
     <link rel="manifest" href="manifest.json" />
 
-    <link rel="stylesheet" href="file_manager.css?v=2026.12.13.1">
-    <link rel="stylesheet" href="styles.css?v=2026.12.13.1" />
-    <script src="sponsors.js?v=2026.12.13.1" defer></script>
+    <link rel="stylesheet" href="file_manager.css?v=2026.12.13.vo1">
+    <link rel="stylesheet" href="styles.css?v=2026.12.13.vo1" />
+    <script src="sponsors.js?v=2026.12.13.vo1" defer></script>
     <script
       src="vendor/adapter-9.0.1.min.js"
       onload="console.info('[CrossDesk] Loaded WebRTC adapter from local: vendor/adapter-9.0.1.min.js');"
@@ -96,10 +101,14 @@
       <div id="connection-overlay" class="connection-overlay">
         <main class="connection-layout" aria-labelledby="connection-title">
           <div class="connection-intro">
-            <h1 id="connection-title">面向未来的<span>远程桌面。</span></h1>
-            <p>CrossDesk 是一款免费开源的跨平台远程桌面软件。通过 MCP，你可以用自然语言让 AI 操作远程设备。</p>
+            <h1 id="connection-title"><span class="intro-lead" data-i18n="intro.title1">Удалённый рабочий стол</span> <span data-i18n="intro.title2">прямо в браузере.</span></h1>
+            <p data-i18n="intro.text">Бесплатный кроссплатформенный удалённый рабочий стол с открытым кодом. Через MCP можно поручить ИИ работу на удалённом устройстве обычными словами.</p>
           </div>
-          <section class="connection-panel" aria-label="连接设备">
+          <section class="connection-panel" aria-label="Подключение к устройству" data-i18n-attr="aria-label:connect.panel">
+            <div class="lang-switch" data-lang-switch role="group" aria-label="Язык интерфейса" data-i18n-attr="aria-label:lang.switch">
+              <button type="button" data-lang="ru" lang="ru" aria-pressed="true">RU</button>
+              <button type="button" data-lang="en" lang="en" aria-pressed="false">EN</button>
+            </div>
             <div
               class="status-indicator"
               id="connection-status-indicator"
@@ -112,24 +121,26 @@
             </div>
             <form id="connection-form" novalidate>
               <div class="option">
-                <label for="transmission-id">远程设备 ID</label>
+                <label for="transmission-id" data-i18n="connect.idLabel">ID удалённого устройства</label>
                 <input
                   id="transmission-id"
                   type="text"
                   value=""
-                  placeholder="输入远程设备 ID"
+                  placeholder="Введите ID устройства"
+                  data-i18n-attr="placeholder:connect.idPlaceholder"
                   autocomplete="off"
                   aria-describedby="connection-feedback"
                   required
                 />
               </div>
               <div class="option">
-                <label for="transmission-pwd">密码</label>
+                <label for="transmission-pwd" data-i18n="connect.pwdLabel">Пароль</label>
                 <input
                   id="transmission-pwd"
                   type="password"
                   value=""
-                  placeholder="输入 6 位密码"
+                  placeholder="Пароль из 6 символов"
+                  data-i18n-attr="placeholder:connect.pwdPlaceholder"
                   autocomplete="current-password"
                   aria-describedby="connection-feedback"
                   minlength="6"
@@ -144,42 +155,38 @@
                 aria-live="polite"
               ></p>
               <div class="actions">
-                <button id="connect" type="submit" disabled>连接</button>
-                <button id="retry-signaling" type="button" class="secondary-btn" style="display: none">
-                  重连服务器
-                </button>
-                <button id="disconnect" type="button" style="display: none">断开连接</button>
+                <button id="connect" type="submit" disabled data-i18n="connect.button">Подключиться</button>
+                <button id="retry-signaling" type="button" class="secondary-btn" style="display: none" data-i18n="connect.retrySignaling">Переподключиться к серверу</button>
+                <button id="disconnect" type="button" style="display: none" data-i18n="connect.disconnect">Отключиться</button>
               </div>
             </form>
-            <p id="client-version" class="client-version" aria-label="Web 客户端版本" hidden></p>
+            <p id="client-version" class="client-version" aria-label="Версия веб-клиента" data-i18n-attr="aria-label:connect.versionLabel" hidden></p>
           </section>
-          <nav class="connection-resources" aria-label="CrossDesk 资源">
+          <nav class="connection-resources" aria-label="Ресурсы" data-i18n-attr="aria-label:resources.nav">
             <div class="resource-actions">
-              <a href="https://www.crossdesk.cn/download/">下载 CrossDesk</a>
-              <a href="#transmission-id">打开 Web 客户端</a>
+              <a href="https://www.crossdesk.cn/download/" data-i18n="resources.download">Скачать программу</a>
+              <a href="#transmission-id" data-i18n="resources.openWeb">Открыть веб-клиент</a>
             </div>
             <div class="resource-links">
-              <a href="https://github.com/kunkundi/crossdesk-web-client">查看源代码</a>
-              <a href="https://www.crossdesk.cn/self-hosting/">自托管指南</a>
-              <a href="https://www.crossdesk.cn/#sponsor">赞助支持</a>
+              <a href="https://github.com/kunkundi/crossdesk-web-client" data-i18n="resources.source">Исходный код</a>
+              <a href="https://www.crossdesk.cn/self-hosting/" data-i18n="resources.selfHosting">Свой сервер</a>
+              <a href="https://www.crossdesk.cn/#sponsor" data-i18n="resources.sponsor">Поддержать проект</a>
             </div>
           </nav>
           <aside class="connection-sponsors" aria-labelledby="connection-sponsors-title">
-            <h2 id="connection-sponsors-title">特别赞助</h2>
+            <h2 id="connection-sponsors-title" data-i18n="sponsors.title">Спонсоры</h2>
             <div class="sponsor-viewport">
               <div class="sponsor-brands">
                 <a href="https://crossdesk.hualong-ai.com/" target="_blank" rel="sponsored noopener noreferrer">
                   <img src="icons/hualongai.webp" width="32" height="32" alt="" />
                   <span class="sponsor-name">
-                    <strong>华龙算力</strong>
-                    <span lang="en">HuaLongAI</span>
+                    <strong lang="en">HuaLongAI</strong>
                   </span>
                 </a>
                 <a href="https://zhenapi.ai/p/crossdesk" target="_blank" rel="sponsored noopener noreferrer">
                   <img src="icons/zhenapi.webp" width="32" height="32" alt="" />
                   <span class="sponsor-name">
-                    <strong>真API</strong>
-                    <span lang="en">ZhenAPI.AI</span>
+                    <strong lang="en">ZhenAPI.AI</strong>
                   </span>
                 </a>
               </div>
@@ -206,36 +213,40 @@
           <div id="connecting-overlay" class="connecting-overlay" style="display: none">
             <div class="connecting-message">
               <div class="connecting-spinner"></div>
-              <span id="connecting-message-text">连接中...</span>
-              <button id="retry-video" type="button" hidden>重新连接</button>
+              <span id="connecting-message-text">Подключение…</span>
+              <button id="retry-video" type="button" hidden data-i18n="video.retry">Переподключиться</button>
             </div>
           </div>
 
           <!-- Shared Android/iOS interaction: independent orb, dismissible menu. -->
           <div id="connected-overlay" class="connected-overlay" style="display: none">
             <div id="cursor-locator" aria-hidden="true" hidden></div>
-            <button id="session-menu-shield" type="button" aria-label="关闭控制菜单" hidden></button>
-            <div id="virtual-mouse" role="group" aria-label="虚拟鼠标" style="display: none">
-              <button type="button" id="virtual-mouse-grip" aria-label="移动虚拟鼠标" title="拖动或使用方向键移动面板"></button>
+            <button id="session-menu-shield" type="button" aria-label="Закрыть меню управления" data-i18n-attr="aria-label:session.shield" hidden></button>
+            <div id="virtual-mouse" role="group" aria-label="Виртуальная мышь" data-i18n-attr="aria-label:mouse.group" style="display: none">
+              <button type="button" id="virtual-mouse-grip" aria-label="Переместить виртуальную мышь" title="Перетащите или двигайте стрелками" data-i18n-attr="aria-label:mouse.grip;title:mouse.gripHint"></button>
               <div class="virtual-mouse-row">
-                <button type="button" id="virtual-left-btn" aria-label="鼠标左键"></button>
-                <button type="button" id="virtual-wheel" aria-label="鼠标滚轮" title="上下滑动或使用上下方向键滚动"></button>
-                <button type="button" id="virtual-right-btn" aria-label="鼠标右键"></button>
+                <button type="button" id="virtual-left-btn" aria-label="Левая кнопка мыши" data-i18n-attr="aria-label:mouse.left"></button>
+                <button type="button" id="virtual-wheel" aria-label="Колесо мыши" title="Проведите вверх-вниз или нажимайте стрелки вверх/вниз" data-i18n-attr="aria-label:mouse.wheel;title:mouse.wheelHint"></button>
+                <button type="button" id="virtual-right-btn" aria-label="Правая кнопка мыши" data-i18n-attr="aria-label:mouse.right"></button>
               </div>
             </div>
             <button id="panel-collapsed-bar" class="panel-collapsed-bar" type="button"
-              aria-label="远程控制菜单" aria-expanded="false" aria-controls="connected-panel">
+              aria-label="Меню удалённого управления" data-i18n-attr="aria-label:session.menu" aria-expanded="false" aria-controls="connected-panel">
               <img src="icons/crossdesk-180-circle.png" alt="" class="collapsed-bar-icon" draggable="false" />
             </button>
             <section class="connected-panel" id="connected-panel" role="dialog" aria-labelledby="session-menu-title" hidden>
               <header class="session-menu-header">
-                <button id="session-menu-back" class="session-icon-button" type="button" aria-label="返回" hidden>‹</button>
+                <button id="session-menu-back" class="session-icon-button" type="button" aria-label="Назад" data-i18n-attr="aria-label:session.back" hidden>‹</button>
                 <div class="session-menu-heading">
-                  <strong id="session-menu-title">远程控制</strong>
+                  <strong id="session-menu-title">Удалённое управление</strong>
                   <p id="connection-quality" hidden></p>
                 </div>
-                <span id="connected-status-led" class="status-led status-led-off" aria-label="连接状态"></span>
-                <button id="session-menu-close" class="session-icon-button" type="button" aria-label="关闭">×</button>
+                <div class="lang-switch lang-switch-compact" data-lang-switch role="group" aria-label="Язык интерфейса" data-i18n-attr="aria-label:lang.switch">
+                  <button type="button" data-lang="ru" lang="ru" aria-pressed="true">RU</button>
+                  <button type="button" data-lang="en" lang="en" aria-pressed="false">EN</button>
+                </div>
+                <span id="connected-status-led" class="status-led status-led-off" aria-label="Состояние подключения" data-i18n-attr="aria-label:session.status"></span>
+                <button id="session-menu-close" class="session-icon-button" type="button" aria-label="Закрыть" data-i18n-attr="aria-label:session.close">×</button>
               </header>
               <div class="session-menu-body">
                 <div id="session-page-main" class="session-grid" data-session-page="main">
@@ -244,109 +255,109 @@
                       <path d="M4 2H20Q23 2 23 5V15Q23 18 20 18H13V20H16A1 1 0 0 1 16 22H8A1 1 0 0 1 8 20H11V18H4Q1 18 1 15V5Q1 2 4 2Z M4 4Q3 4 3 5V15Q3 16 4 16H20Q21 16 21 15V5Q21 4 20 4Z"/>
                       <path d="M5 10Q12 2 19 10Q12 18 5 10Z M14.3 10a2.3 2.3 0 1 0-4.6 0a2.3 2.3 0 1 0 4.6 0Z M13 10a1 1 0 1 1-2 0a1 1 0 1 1 2 0Z"/>
                     </g></svg>
-                    <span>仅观看</span>
+                    <span data-i18n="tile.viewOnly">Только просмотр</span>
                   </button>
-                  <button type="button" id="session-keyboard" class="session-tile" data-needs-connection><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h1m3 0h1m3 0h1m3 0h1M6 12h1m3 0h1m3 0h1m3 0h1M7 16h10"/></svg><span id="session-keyboard-label">键盘</span></button>
-                  <button type="button" id="session-mouse" class="session-tile" data-needs-connection><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="6"/><path d="M12 2v7M6 10h12"/></svg><span id="session-mouse-label">虚拟鼠标</span></button>
-                  <button type="button" id="session-fixed-pointer" class="session-tile" data-needs-connection aria-pressed="false" title="固定虚拟鼠标指针，拖动画面对准目标">
+                  <button type="button" id="session-keyboard" class="session-tile" data-needs-connection><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h1m3 0h1m3 0h1m3 0h1M6 12h1m3 0h1m3 0h1m3 0h1M7 16h10"/></svg><span id="session-keyboard-label" data-i18n="tile.keyboard">Клавиатура</span></button>
+                  <button type="button" id="session-mouse" class="session-tile" data-needs-connection><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="6"/><path d="M12 2v7M6 10h12"/></svg><span id="session-mouse-label" data-i18n="tile.mouse">Виртуальная мышь</span></button>
+                  <button type="button" id="session-fixed-pointer" class="session-tile" data-needs-connection aria-pressed="false" title="Указатель виртуальной мыши стоит на месте, а наводка — перетаскиванием изображения" data-i18n-attr="title:tile.fixedPointerHint">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M1 2l12 8-6 1 3 6-3 1.5L4 12l-3 4Z"/>
                       <rect x="12.5" y="16" width="7.5" height="6" rx="1.5"/>
                       <path class="pointer-shackle" d="M14 16v-3.5a2.25 2.25 0 0 1 4.5 0V16"/>
-                    </svg><span>固定指针</span>
+                    </svg><span data-i18n="tile.fixedPointer">Закрепить указатель</span>
                   </button>
                   <button type="button" id="session-invert-wheel" class="session-tile" data-needs-connection aria-pressed="false">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                       <rect x="1" y="3" width="12" height="18" rx="6"/>
                       <path d="M7 6v4M19 4v16M16 7l3-3 3 3M16 17l3 3 3-3"/>
-                    </svg><span>翻转滚轮方向</span>
+                    </svg><span data-i18n="tile.invertWheel">Обратная прокрутка</span>
                   </button>
-                  <button type="button" id="session-mouse-mode" class="session-tile" ><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="6"/><path d="M12 2v7M6 10h12"/></svg><span id="session-mouse-mode-label">相对鼠标</span></button>
-                  <button type="button" id="session-display" class="session-tile" data-page="display"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/></svg><span id="session-display-label">显示器</span></button>
-                  <button type="button" id="session-video" class="session-tile" data-page="video"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="8" cy="5" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="19" r="2"/></svg><span id="session-video-label">画面设置</span></button>
-                  <button type="button" id="audio-toggle" class="session-tile" disabled aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4Z"/><path class="audio-icon-volume" d="M16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/><path class="audio-icon-mute" d="m17 9 5 6m0-6-5 6"/></svg><span id="audio-toggle-label">静音</span></button>
-                  <button type="button" id="session-network" class="session-tile" data-page="network"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3v18h17M8 16v-4m5 4V8m5 8V5"/></svg><span id="session-network-label">网络状态</span></button>
-                  <button type="button" id="session-files" class="session-tile" data-page="files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H5v20h14V7Z M14 2v5h5 M8 12h8m-3-3 3 3-3 3 M16 18H8m3-3-3 3 3 3"/></svg><span id="session-files-label">文件传输</span></button>
-                  <button type="button" id="session-clipboard" class="session-tile" data-page="clipboard"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="18" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="M9 11h6m-6 4h6"/></svg><span>剪贴板</span></button>
+                  <button type="button" id="session-mouse-mode" class="session-tile" ><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="6"/><path d="M12 2v7M6 10h12"/></svg><span id="session-mouse-mode-label" data-i18n="tile.relativeMouse">Относительная мышь</span></button>
+                  <button type="button" id="session-display" class="session-tile" data-page="display"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/></svg><span id="session-display-label" data-i18n="page.display">Монитор</span></button>
+                  <button type="button" id="session-video" class="session-tile" data-page="video"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="8" cy="5" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="19" r="2"/></svg><span id="session-video-label" data-i18n="page.video">Настройки видео</span></button>
+                  <button type="button" id="audio-toggle" class="session-tile" disabled aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4Z"/><path class="audio-icon-volume" d="M16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/><path class="audio-icon-mute" d="m17 9 5 6m0-6-5 6"/></svg><span id="audio-toggle-label">Без звука</span></button>
+                  <button type="button" id="session-network" class="session-tile" data-page="network"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3v18h17M8 16v-4m5 4V8m5 8V5"/></svg><span id="session-network-label" data-i18n="page.network">Состояние сети</span></button>
+                  <button type="button" id="session-files" class="session-tile" data-page="files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H5v20h14V7Z M14 2v5h5 M8 12h8m-3-3 3 3-3 3 M16 18H8m3-3-3 3 3 3"/></svg><span id="session-files-label" data-i18n="page.files">Передача файлов</span></button>
+                  <button type="button" id="session-clipboard" class="session-tile" data-page="clipboard"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="18" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="M9 11h6m-6 4h6"/></svg><span data-i18n="page.clipboard">Буфер обмена</span></button>
                 </div>
                 <div data-session-page="clipboard" hidden>
-                  <p id="clipboard-state" class="session-detail" role="status" aria-live="polite">正在连接…</p>
+                  <p id="clipboard-state" class="session-detail" role="status" aria-live="polite">Подключение…</p>
                   <div class="clipboard-sync">
                     <div>
-                      <span id="clipboard-automatic-label" class="clipboard-sync-label">自动同步</span>
-                      <p id="clipboard-permissions" class="session-detail">开启后，在此页面同步复制的文本</p>
+                      <span id="clipboard-automatic-label" class="clipboard-sync-label" data-i18n="clip.auto">Автосинхронизация</span>
+                      <p id="clipboard-permissions" class="session-detail">Если включить, скопированный текст будет синхронизироваться, пока открыта эта страница</p>
                     </div>
                     <button id="clipboard-automatic" class="clipboard-switch" type="button" role="switch" aria-checked="false" aria-labelledby="clipboard-automatic-label" aria-describedby="clipboard-permissions" disabled><span aria-hidden="true"></span></button>
                   </div>
                   <p id="clipboard-feedback" class="session-feedback clipboard-feedback" role="status" aria-live="polite"></p>
                   <details id="clipboard-manual" class="clipboard-manual">
-                    <summary>手动传递文本</summary>
+                    <summary data-i18n="clip.manual">Передать текст вручную</summary>
                     <div class="clipboard-manual-fields">
                       <div class="clipboard-actions">
-                        <button id="clipboard-send-local" type="button" disabled>发送到远端</button>
-                        <button id="clipboard-copy-remote" type="button" disabled>复制到本机</button>
+                        <button id="clipboard-send-local" type="button" disabled data-i18n="clip.sendLocal">Отправить на удалённый ПК</button>
+                        <button id="clipboard-copy-remote" type="button" disabled data-i18n="clip.copyRemote">Скопировать сюда</button>
                       </div>
-                      <label class="session-field-label" for="clipboard-local">发送文本</label>
-                      <textarea id="clipboard-local" class="clipboard-text" rows="3" placeholder="粘贴或输入文本" spellcheck="false" autocomplete="off"></textarea>
-                      <button id="clipboard-send-text" type="button" disabled>发送</button>
-                      <label class="session-field-label" for="clipboard-remote">远端文本</label>
-                      <textarea id="clipboard-remote" class="clipboard-text" rows="3" readonly placeholder="暂无远端文本" spellcheck="false"></textarea>
-                      <p class="session-detail">仅纯文本 · 最多 128 KiB · 断开后清除会话内容</p>
+                      <label class="session-field-label" for="clipboard-local" data-i18n="clip.localLabel">Текст для отправки</label>
+                      <textarea id="clipboard-local" class="clipboard-text" rows="3" placeholder="Вставьте или введите текст" data-i18n-attr="placeholder:clip.localPlaceholder" spellcheck="false" autocomplete="off"></textarea>
+                      <button id="clipboard-send-text" type="button" disabled data-i18n="clip.send">Отправить</button>
+                      <label class="session-field-label" for="clipboard-remote" data-i18n="clip.remoteLabel">Текст с удалённого ПК</label>
+                      <textarea id="clipboard-remote" class="clipboard-text" rows="3" readonly placeholder="Текста пока нет" data-i18n-attr="placeholder:clip.remotePlaceholder" spellcheck="false"></textarea>
+                      <p class="session-detail" data-i18n="clip.note">Только обычный текст · до 128 КБ · очищается после отключения</p>
                     </div>
                   </details>
                 </div>
                 <div data-session-page="video" hidden>
                   <div class="resolution-setting">
-                    <label class="session-field-label" for="display-resolution">被控端分辨率</label>
-                    <select id="display-resolution" aria-describedby="display-resolution-feedback" disabled><option value="">等待被控端信息…</option></select>
+                    <label class="session-field-label" for="display-resolution" data-i18n="video.resolution">Разрешение удалённого экрана</label>
+                    <select id="display-resolution" aria-describedby="display-resolution-feedback" disabled><option value="">Ждём данные от удалённого ПК…</option></select>
                     <p id="display-resolution-feedback" class="session-feedback" role="status" aria-live="polite"></p>
                   </div>
-                  <fieldset><legend>画面质量</legend><div class="session-segments"><button type="button" data-setting="quality" data-value="0" aria-pressed="false" disabled>低</button><button type="button" data-setting="quality" data-value="1" aria-pressed="false" disabled>中</button><button type="button" data-setting="quality" data-value="2" aria-pressed="false" disabled>高</button></div></fieldset>
-<fieldset><legend>帧率上限</legend><div class="session-segments">
+                  <fieldset><legend data-i18n="video.quality">Качество видео</legend><div class="session-segments"><button type="button" data-setting="quality" data-value="0" aria-pressed="false" disabled data-i18n="video.qualityLow">Низкое</button><button type="button" data-setting="quality" data-value="1" aria-pressed="false" disabled data-i18n="video.qualityMedium">Среднее</button><button type="button" data-setting="quality" data-value="2" aria-pressed="false" disabled data-i18n="video.qualityHigh">Высокое</button></div></fieldset>
+<fieldset><legend data-i18n="video.frameRate">Предел частоты кадров</legend><div class="session-segments">
   <button type="button" data-setting="frame_rate" data-value="30" aria-pressed="false" disabled>30 fps</button>
   <button type="button" data-setting="frame_rate" data-value="60" aria-pressed="false" disabled>60 fps</button>
   <button type="button" data-setting="frame_rate" data-value="120" aria-pressed="false" hidden disabled>120 fps</button>
   <button type="button" data-setting="frame_rate" data-value="144" aria-pressed="false" hidden disabled>144 fps</button>
 </div></fieldset>
-<fieldset><legend>画面偏好</legend><div class="session-segments"><button type="button" data-setting="preference" data-value="0" aria-pressed="false" disabled>帧率优先</button><button type="button" data-setting="preference" data-value="1" aria-pressed="false" disabled>画质优先</button><button type="button" data-setting="preference" data-value="2" aria-pressed="false" disabled>平衡</button></div></fieldset>
+<fieldset><legend data-i18n="video.preference">Приоритет</legend><div class="session-segments"><button type="button" data-setting="preference" data-value="0" aria-pressed="false" disabled data-i18n="video.prefSmooth">Плавность</button><button type="button" data-setting="preference" data-value="1" aria-pressed="false" disabled data-i18n="video.prefSharp">Чёткость</button><button type="button" data-setting="preference" data-value="2" aria-pressed="false" disabled data-i18n="video.prefBalanced">Баланс</button></div></fieldset>
 
                   <p id="video-settings-feedback" class="session-feedback" role="status" aria-live="polite"></p>
-                  <button id="video-settings-retry" type="button" hidden>重试</button>
+                  <button id="video-settings-retry" type="button" hidden data-i18n="video.retry">Повторить</button>
                 </div>
                 <div data-session-page="display" hidden>
-                  <label class="session-field-label" for="display-id">当前显示器</label>
-                  <select id="display-id" disabled><option value="" selected>等待远端画面…</option></select>
+                  <label class="session-field-label" for="display-id" data-i18n="display.current">Текущий монитор</label>
+                  <select id="display-id" disabled><option value="" selected>Ждём изображение…</option></select>
                 </div>
                 <div data-session-page="network" hidden>
-                  <dl class="session-network"><div><dt>分辨率</dt><dd id="network-resolution">—</dd></div><div><dt>帧率</dt><dd id="network-fps">—</dd></div><div><dt>视频接收速率</dt><dd id="network-bitrate">—</dd></div><div><dt>视频丢包率</dt><dd id="network-loss">—</dd></div><div><dt>往返延迟</dt><dd id="network-rtt">—</dd></div><div><dt>画面缓冲</dt><dd id="network-buffer">—</dd></div><div><dt>解码耗时</dt><dd id="network-decode">—</dd></div><div><dt>连接方式</dt><dd id="network-route">—</dd></div></dl>
-                  <p id="connected-client-version" class="client-version" aria-label="Web 客户端版本" hidden></p>
+                  <dl class="session-network"><div><dt data-i18n="net.resolution">Разрешение</dt><dd id="network-resolution">—</dd></div><div><dt data-i18n="net.fps">Частота кадров</dt><dd id="network-fps">—</dd></div><div><dt data-i18n="net.bitrate">Скорость приёма видео</dt><dd id="network-bitrate">—</dd></div><div><dt data-i18n="net.loss">Потери пакетов видео</dt><dd id="network-loss">—</dd></div><div><dt data-i18n="net.rtt">Задержка (туда-обратно)</dt><dd id="network-rtt">—</dd></div><div><dt data-i18n="net.buffer">Буферизация</dt><dd id="network-buffer">—</dd></div><div><dt data-i18n="net.decode">Декодирование</dt><dd id="network-decode">—</dd></div><div><dt data-i18n="net.route">Тип соединения</dt><dd id="network-route">—</dd></div></dl>
+                  <p id="connected-client-version" class="client-version" aria-label="Версия веб-клиента" data-i18n-attr="aria-label:connect.versionLabel" hidden></p>
                 </div>
                 <div data-session-page="files" hidden>
-                  <p id="file-transfer-status" class="session-detail" role="status" aria-live="polite">等待文件通道连接…</p>
-                  <button id="file-transfer-select" type="button" disabled>选择文件并发送</button>
+                  <p id="file-transfer-status" class="session-detail" role="status" aria-live="polite">Ждём подключения файлового канала…</p>
+                  <button id="file-transfer-select" type="button" disabled data-i18n="files.select">Выбрать и отправить файлы</button>
                   <input id="file-transfer-input" type="file" multiple hidden>
-                  <p id="file-transfer-storage" class="session-detail">接收文件边传输边保存到浏览器下载目录。</p>
+                  <p id="file-transfer-storage" class="session-detail">Полученные файлы сохраняются в папку загрузок браузера по мере передачи.</p>
                   <p id="file-transfer-feedback" class="session-feedback" role="status" aria-live="polite"></p>
-                  <ul id="file-transfer-list" aria-label="文件传输记录"></ul>
-                  <p id="file-transfer-empty" class="session-detail">暂无传输记录</p>
+                  <ul id="file-transfer-list" aria-label="Журнал передачи файлов" data-i18n-attr="aria-label:files.list"></ul>
+                  <p id="file-transfer-empty" class="session-detail" data-i18n="files.empty">Передач пока нет</p>
                 </div>
                 <div data-session-page="disconnect" hidden>
-                  <p class="session-confirm-title">确定断开当前远程连接？</p>
-                  <p class="session-confirm-detail">进行中的传输和下载将停止。<br>已下载完成的文件会保留。</p>
+                  <p class="session-confirm-title" data-i18n="disconnect.confirm">Отключиться от удалённого устройства?</p>
+                  <p class="session-confirm-detail"><span data-i18n="disconnect.detail1">Текущие передачи и загрузки будут остановлены.</span><br><span data-i18n="disconnect.detail2">Уже скачанные файлы сохранятся.</span></p>
                   <div class="session-confirm-actions">
-                    <button id="session-disconnect-cancel" type="button">取消</button>
-                    <button id="session-disconnect-confirm" class="session-danger" type="button">断开连接</button>
+                    <button id="session-disconnect-cancel" type="button" data-i18n="disconnect.cancel">Отмена</button>
+                    <button id="session-disconnect-confirm" class="session-danger" type="button" data-i18n="connect.disconnect">Отключиться</button>
                   </div>
                 </div>
               </div>
-              <button id="disconnect-connected" class="session-disconnect session-danger" type="button">断开连接</button>
+              <button id="disconnect-connected" class="session-disconnect session-danger" type="button" data-i18n="connect.disconnect">Отключиться</button>
             </section>
           </div>
           <!-- Virtual keyboard -->
           <div id="virtual-keyboard" class="virtual-keyboard" style="display: none">
             <div id="keyboard-header" class="keyboard-header">
-              <span>键盘</span><span class="keyboard-grip" aria-hidden="true">⠿</span>
-              <button id="keyboard-close" class="keyboard-close-btn">×</button>
+              <span data-i18n="tile.keyboard">Клавиатура</span><span class="keyboard-grip" aria-hidden="true">⠿</span>
+              <button id="keyboard-close" class="keyboard-close-btn" aria-label="Закрыть" data-i18n-attr="aria-label:session.close">×</button>
             </div>
             <div class="keyboard-layout">
               <!-- Number row -->
@@ -431,15 +442,16 @@
     </div>
 
 
-    <script src="control.js?v=2026.12.13.1"></script>
-    <script src="turn_credentials.js?v=2026.12.13.1"></script>
-    <script src="file_download.js?v=2026.12.13.1"></script>
-    <script src="file_browser.js?v=2026.12.13.1"></script>
-    <script src="file_transfer.js?v=2026.12.13.1"></script>
-    <script src="file_manager.js?v=2026.12.13.1"></script>
-    <script src="clipboard.js?v=2026.12.13.1"></script>
-    <script src="display_resolutions.js?v=2026.12.13.1"></script>
-    <script src="web_client.js?v=2026.12.13.1"></script>
-    <script src="session_controls.js?v=2026.12.13.1"></script>
+    <script src="i18n.js?v=2026.12.13.vo1"></script>
+    <script src="control.js?v=2026.12.13.vo1"></script>
+    <script src="turn_credentials.js?v=2026.12.13.vo1"></script>
+    <script src="file_download.js?v=2026.12.13.vo1"></script>
+    <script src="file_browser.js?v=2026.12.13.vo1"></script>
+    <script src="file_transfer.js?v=2026.12.13.vo1"></script>
+    <script src="file_manager.js?v=2026.12.13.vo1"></script>
+    <script src="clipboard.js?v=2026.12.13.vo1"></script>
+    <script src="display_resolutions.js?v=2026.12.13.vo1"></script>
+    <script src="web_client.js?v=2026.12.13.vo1"></script>
+    <script src="session_controls.js?v=2026.12.13.vo1"></script>
   </body>
 </html>

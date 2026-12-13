@@ -68,28 +68,8 @@ Var InstallFailureCode
 Var PurgeCheckbox
 Var PurgeLocalData
 
-; NSIS matches the UI language before .onInit. The primary language alone
-; cannot distinguish Hong Kong and Macao from other Chinese variants.
-!macro SelectChineseVariant
-    ${If} $LANGUAGE = ${LANG_SIMPCHINESE}
-    ${OrIf} $LANGUAGE = ${LANG_TRADCHINESE}
-        System::Call 'kernel32::GetUserDefaultUILanguage() i .r0'
-        ${If} $0 = 0x0c04 ; zh-HK
-        ${OrIf} $0 = 0x1404 ; zh-MO
-        ${OrIf} $0 = ${LANG_TRADCHINESE}
-            StrCpy $LANGUAGE ${LANG_TRADCHINESE}
-        ${Else}
-            StrCpy $LANGUAGE ${LANG_SIMPCHINESE}
-        ${EndIf}
-    ${EndIf}
-!macroend
-
-Function un.onInit
-    !insertmacro SelectChineseVariant
-FunctionEnd
-
+; VIRTUALOFF: installer languages are Russian (default) and English only.
 Function .onInit
-    !insertmacro SelectChineseVariant
     StrCpy $InstallFailureCode 1
     ${IfNot} ${AtLeastWin10}
         MessageBox MB_ICONSTOP|MB_OK "$(WindowsVersion)" /SD IDOK

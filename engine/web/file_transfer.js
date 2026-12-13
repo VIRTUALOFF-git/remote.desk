@@ -13,9 +13,8 @@
     const value = view.getBigUint64(offset, true);
     return value <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(value) : NaN;
   };
-  const storageError = error => error?.name === "NotSupportedError"
-    ? "当前页面无法流式下载，请使用支持 Service Worker 的浏览器，通过 HTTPS 或 localhost 打开。"
-    : "浏览器下载已中断，请检查下载权限、存储空间后重新发送。";
+  const tr = (key, params) => (window.I18N ? window.I18N.t(key, params) : key);
+  const storageError = error => tr(error?.name === "NotSupportedError" ? "ft.noStreaming" : "ft.downloadInterrupted");
 
   class FileTransferSession {
     constructor(peer) {
@@ -119,15 +118,15 @@
         this.notify(true);
       };
       channel.addEventListener("open", opened);
-      channel.addEventListener("close", () => this.close("文件通道已断开，请重新连接。"));
-      channel.addEventListener("error", () => this.close("文件通道发生错误，请重新连接。"));
+      channel.addEventListener("close", () => this.close(tr("ft.channelClosed")));
+      channel.addEventListener("error", () => this.close(tr("ft.channelError")));
       channel.addEventListener("message", ({ data }) => {
         if (this.closed || !(data instanceof ArrayBuffer)) return;
         // A file can arrive before the feedback channel's open event.
         if (!this.ready) {
           this.pendingBytes += data.byteLength;
           if (this.pendingBytes > WINDOW_SIZE + BUFFER_LIMIT || this.pending.length >= 128)
-            this.close("文件通道尚未就绪，请重新连接。");
+            this.close(tr("ft.channelNotReady"));
           else this.pending.push([label, data]);
           return;
         }
@@ -145,7 +144,7 @@
           // Include the in-flight write in the budget; never accumulate the
           // whole file or an unbounded promise chain when the disk is slow.
           if (this.queuedBytes + data.byteLength > RECEIVE_QUEUE_LIMIT || this.receiveQueue.length >= 512) {
-            this.close("接收队列已满，请检查本地存储速度后重试。");
+            this.close(tr("ft.receiveQueueFull"));
             return;
           }
           this.receiveQueue.push(data);
@@ -153,7 +152,7 @@
           void this.drainReceiveQueue();
         }
       } catch (err) {
-        this.close("文件处理失败，请重新连接后重试。");
+        this.close(tr("ft.processingFailed"));
       }
     }
 
@@ -167,7 +166,7 @@
           finally { this.queuedBytes -= data.byteLength; }
         }
       } catch (error) {
-        this.close("文件处理失败，请重新连接后重试。");
+        this.close(tr("ft.processingFailed"));
       } finally {
         this.draining = false;
       }
@@ -180,20 +179,20 @@
     }
 
     validate(files) {
-      if (!this.ready) throw new Error("文件通道尚未就绪，请稍后重试。");
+      if (!this.ready) throw new Error(tr("ft.notReadyRetry"));
       if (this.items.filter(active).length + files.length > MAX_ITEMS)
-        throw new Error("传输队列已满，请等待当前任务完成后再发送。");
+        throw new Error(tr("ft.queueFull"));
       const maxMessage = this.peer.sctp?.maxMessageSize || Infinity;
       for (const file of files) {
         const name = new TextEncoder().encode(file.name);
         if (!name.length || name.length > 65535 || HEADER_SIZE + name.length >= maxMessage ||
             !Number.isSafeInteger(file.size) || file.size < 0)
-          throw new Error("文件名过长或文件大小无效，请重新选择。");
+          throw new Error(tr("ft.invalidFile"));
       }
     }
 
     enqueue(files, ids = []) {
-      if (window.CrossDeskControl?.viewOnly) throw new Error("仅观看");
+      if (window.CrossDeskControl?.viewOnly) throw new Error(tr("ft.viewOnly"));
       this.validate(files);
       this.error = "";
       for (let index = 0; index < files.length; index++) {
@@ -248,7 +247,7 @@
           channel.send(packet);
         }
       } catch (err) {
-        if (this.outgoing === item) this.finishSend(item, "failed", "读取或发送失败，请重新选择文件。");
+        if (this.outgoing === item) this.finishSend(item, "failed", tr("ft.readFailed"));
       } finally {
         item.pumping = false;
       }
@@ -261,7 +260,7 @@
       const bytes = uint64(view, 8), total = uint64(view, 16), flags = view.getUint32(24, true);
       if (!Number.isFinite(bytes) || total !== item.total || bytes > item.sent || flags > 3) return;
       if (flags & 2) {
-        this.finishSend(item, "failed", "远端取消或无法保存文件。");
+        this.finishSend(item, "failed", tr("ft.remoteRejected"));
       } else if (flags & 1) {
         if (item.last && bytes === item.total) {
           item.bytes = bytes;
@@ -301,7 +300,7 @@
       if (!this.ready) return;
       const channel = this.channels.file_feedback;
       if (channel.bufferedAmount > BUFFER_LIMIT) {
-        this.close("文件确认通道拥塞，请重新连接。");
+        this.close(tr("ft.ackCongested"));
         return;
       }
       const packet = new ArrayBuffer(ACK_SIZE), view = new DataView(packet);
@@ -311,7 +310,7 @@
       view.setBigUint64(16, BigInt(total), true);
       view.setUint32(24, flags, true);
       try { channel.send(packet); }
-      catch (err) { this.close("文件确认发送失败，请重新连接。"); }
+      catch (err) { this.close(tr("ft.ackFailed")); }
     }
 
     receiveChunk(data) {
@@ -341,7 +340,7 @@
       if (flags === 4 && data.byteLength === HEADER_SIZE && offset === 0 && !size && !nameSize &&
           (!item || item.total === total)) {
         this.browser?.forgetReservation(id);
-        if (item) this.finishReceive(item, "cancelled", "远端已取消。");
+        if (item) this.finishReceive(item, "cancelled", tr("ft.remoteCancelled"));
         else { this.remember(id, total, 0, 2); this.ack(id, 0, total, 2); }
         return;
       }
@@ -351,17 +350,17 @@
           (!size && !last) || last !== (offset + size === total) ||
           (first ? offset !== 0 || !nameSize || !!item : !!nameSize || !item) ||
           (item && (item.total !== total || item.bytes !== offset))) {
-        reject("收到无效的文件数据，传输已停止。");
+        reject(tr("ft.invalidData"));
         return;
       }
       if (!item) {
         if (this.incoming.size >= 4) {
-          reject("接收任务或记录过多，请移除已结束的记录后重试。");
+          reject(tr("ft.tooManyRecords"));
           return;
         }
         let name;
         try { name = new TextDecoder("utf-8", { fatal: true }).decode(new Uint8Array(data, HEADER_SIZE, nameSize)); }
-        catch (err) { reject("文件名编码无效，无法接收。"); return; }
+        catch (err) { reject(tr("ft.badName")); return; }
         item = { id, direction: "receive", name: safeName(name), total, bytes: 0,
           status: "receiving", updated: Date.now(), detail: "" };
         this.incoming.set(id, item);
@@ -386,7 +385,7 @@
           await item.writer.close();
           item.writer = null;
           if (!this.receiving(item)) return;
-          item.detail = item.savedToDirectory ? "已保存到本机目录。" : "已传至浏览器下载，请在下载列表中查看保存结果。";
+          item.detail = tr(item.savedToDirectory ? "ft.savedToDirectory" : "ft.savedToDownloads");
           item.status = "completed";
           this.incoming.delete(item.id);
           this.remember(item.id, item.total, item.total, 1);
@@ -430,7 +429,7 @@
 
     cancel(item) {
       if (!this.items.includes(item) || !active(item)) return;
-      if (item.direction === "receive") this.finishReceive(item, "cancelled", "已取消接收。");
+      if (item.direction === "receive") this.finishReceive(item, "cancelled", tr("ft.receiveCancelled"));
       else if (item === this.outgoing) this.finishSend(item, "cancelled");
       else { this.sendCancel(item); item.status = "cancelled"; item.file = null; item.wireName = null; this.notify(true); }
     }
@@ -446,13 +445,13 @@
       const now = Date.now();
       for (const [id, entry] of this.finished) if (now - entry.at > TIMEOUT * 2) this.finished.delete(id);
       if (this.outgoing && now - this.outgoing.updated > TIMEOUT)
-        this.finishSend(this.outgoing, "failed", "等待远端确认超时，请重试。");
+        this.finishSend(this.outgoing, "failed", tr("ft.ackTimeout"));
       for (const item of this.incoming.values()) if (now - item.updated > TIMEOUT)
-        this.finishReceive(item, "failed", "接收超时，请让远端重新发送。");
+        this.finishReceive(item, "failed", tr("ft.receiveTimeout"));
       void this.pump();
     }
 
-    close(reason = "连接已结束。") {
+    close(reason = tr("ft.ended")) {
       if (this.closed) return;
       this.closed = true;
       this.browser?.close();

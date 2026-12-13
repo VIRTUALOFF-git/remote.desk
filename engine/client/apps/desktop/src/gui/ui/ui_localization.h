@@ -56,9 +56,9 @@ inline int ApplyMainWindowStrings(
     literals.push_back(Text(localization::Literal(key, language)));
   gallery.set_texts(std::make_shared<slint::VectorModel<slint::SharedString>>(literals));
   std::vector<slint::SharedString> languages;
-  for (const auto& option : localization::GetSupportedLanguages())
-    languages.push_back(Text(option.display_name));
-  languages.push_back(Text(localization::Literal("跟随系统", language)));
+  // VIRTUALOFF: в списке только два языка, порядок — см. LanguageChoice.
+  languages.push_back(Text("Русский"));
+  languages.push_back(Text("English"));
   window->set_language_options(std::make_shared<slint::VectorModel<slint::SharedString>>(languages));
   window->set_theme_options(std::make_shared<slint::VectorModel<slint::SharedString>>(
       std::vector{Text(localization::Literal("跟随系统主题", language)),
