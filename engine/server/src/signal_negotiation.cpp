@@ -381,6 +381,13 @@ void SignalNegotiation::RegisterDevice(
     const std::string& kind, json failure, const CredentialDispatch& dispatch,
     std::function<void(const DeviceCredential&, bool)> finish,
     const std::string& login_public_key) {
+  // VIRTUALOFF: new device IDs only from allowed networks. This also covers
+  // temporary "web"/"cli" controller IDs: outsiders cannot use the server at all.
+  if (!registration_policy_.Allows(source)) {
+    LOG_INFO("Registration rejected for source {}", source.empty() ? "unknown" : source);
+    SendFailure(hdl, failure, "registration_network_not_allowed");
+    return;
+  }
   RunCredentialWork(hdl, source, failure,
       [this, hdl, kind, login_public_key, failure, finish]() -> std::function<void()> {
         const auto password = DevicePassword::Generate();

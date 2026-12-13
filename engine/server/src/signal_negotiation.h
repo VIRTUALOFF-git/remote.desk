@@ -19,6 +19,7 @@
 #include "device_auth_limiter.h"
 #include "device_db_manager.h"
 #include "ice_server_config_issuer.h"
+#include "registration_policy.h"
 #include "transmission_manager.h"
 #include "turn_credentials.h"
 
@@ -49,6 +50,11 @@ class SignalNegotiation {
       SendLoginFailure send_login_failure = {}) {
     send_msg_ = std::move(send_msg);
     send_login_failure_ = std::move(send_login_failure);
+  }
+
+  // VIRTUALOFF: restrict where new devices may register (see registration_policy.h).
+  void SetRegistrationPolicy(RegistrationPolicy policy) {
+    registration_policy_ = std::move(policy);
   }
 
   // Returns true for synchronous success. With a dispatcher, success is
@@ -136,6 +142,7 @@ class SignalNegotiation {
   std::shared_ptr<TransmissionManager> transmission_manager_;
   DeviceDBManager* device_db_manager_;
   std::shared_ptr<TurnCredentialIssuer> turn_credential_issuer_;
+  RegistrationPolicy registration_policy_;
   std::shared_ptr<IceServerConfigIssuer> ice_config_issuer_;
   std::shared_ptr<DeviceAuthLimiter> device_auth_limiter_;
   CredentialWorkLimiter credential_work_limiter_;

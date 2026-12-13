@@ -73,7 +73,7 @@ target("admin")
 target("negotiation")
     set_kind("object")
     add_deps("log", "transmission", "device_db_manager")
-    add_files("src/signal_negotiation.cpp", "src/device_login.cpp", "src/device_auth_limiter.cpp", "src/turn_credentials.cpp", "src/ice_server_config_issuer.cpp", "src/session_recovery.cpp")
+    add_files("src/signal_negotiation.cpp", "src/device_login.cpp", "src/device_auth_limiter.cpp", "src/turn_credentials.cpp", "src/ice_server_config_issuer.cpp", "src/session_recovery.cpp", "src/registration_policy.cpp")
     add_includedirs("src", {public = true})
 
 target("presence")
@@ -118,6 +118,13 @@ target("signal_negotiation_test")
     add_deps("negotiation")
     add_files("tests/signal_negotiation_test.cpp")
     add_includedirs("src", "src/device_db_manager", "src/log")
+
+-- VIRTUALOFF: registration network allowlist.
+target("registration_policy_test")
+    set_kind("binary")
+    set_default(false)
+    add_files("tests/registration_policy_test.cpp", "src/registration_policy.cpp")
+    add_includedirs("src")
 
 target("credential_queue_test")
     set_kind("binary")

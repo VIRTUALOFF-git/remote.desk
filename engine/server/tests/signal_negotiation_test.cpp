@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "device_db_manager.h"
+#include "registration_policy.h"
 #include "transmission_manager.h"
 
 int main() {
@@ -214,6 +215,62 @@ int main() {
                sent_messages[0].value("status", "") == "success",
            "device can log in again with its changed password");
 
+    // VIRTUALOFF: new devices may register only from allowed networks;
+    // already registered devices keep logging in from anywhere.
+    negotiation.SetRegistrationPolicy(RegistrationPolicy::Parse("10.0.0.0/8"));
+
+    sent_messages.clear();
+    auto outsider_connection = std::make_shared<int>(6);
+    websocketpp::connection_hdl outsider_hdl(outsider_connection);
+    negotiation.login_user(outsider_hdl, {{"type", "login"}, {"user_id", ""}},
+                           "203.0.113.5");
+    expect(sent_messages.size() == 1 &&
+               sent_messages[0].value("status", "") == "fail",
+           "registration from a disallowed network fails");
+    expect(transmission->GetUserId(outsider_hdl).empty(),
+           "disallowed registration does not bind an identity");
+
+    for (const std::string kind : {"web", "cli"}) {
+      sent_messages.clear();
+      auto controller_conn = std::make_shared<int>(10);
+      websocketpp::connection_hdl controller_out_hdl(controller_conn);
+      negotiation.login_user(controller_out_hdl, {{"type", "login"}, {"user_id", kind}},
+                             "2001:db8::1");
+      expect(sent_messages.size() == 1 &&
+                 sent_messages[0].value("status", "") == "fail" &&
+                 transmission->GetUserId(controller_out_hdl).empty(),
+             "temporary " + kind + " controller cannot register from outside");
+    }
+
+    sent_messages.clear();
+    auto unknown_connection = std::make_shared<int>(11);
+    websocketpp::connection_hdl unknown_hdl(unknown_connection);
+    negotiation.login_user(unknown_hdl, {{"type", "login"}, {"user_id", ""}}, "unknown");
+    expect(sent_messages.size() == 1 &&
+               sent_messages[0].value("status", "") == "fail",
+           "registration from an unknown source address fails closed");
+
+    sent_messages.clear();
+    auto office_connection = std::make_shared<int>(8);
+    websocketpp::connection_hdl office_hdl(office_connection);
+    negotiation.login_user(office_hdl, {{"type", "login"}, {"user_id", ""}},
+                           "10.3.0.20");
+    expect(sent_messages.size() == 1 &&
+               sent_messages[0].value("status", "") == "success" &&
+               !sent_messages[0].value("user_id", "").empty(),
+           "registration from an allowed network succeeds");
+
+    sent_messages.clear();
+    auto remote_known_connection = std::make_shared<int>(9);
+    websocketpp::connection_hdl remote_known_hdl(remote_known_connection);
+    negotiation.login_user(
+        remote_known_hdl,
+        {{"type", "login"},
+         {"user_id", offline_host.device_id + "@" + new_password}},
+        "203.0.113.5");
+    expect(sent_messages.size() == 1 &&
+               sent_messages[0].value("status", "") == "success",
+           "registered device still logs in from a disallowed network");
   }
 
   std::filesystem::remove(db_path);

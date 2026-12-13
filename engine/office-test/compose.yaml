@@ -29,6 +29,9 @@ services:
       COTURN_PORT: "${TURN_PORT:-3478}"
       COTURN_AUTH_SECRET: "${TURN_AUTH_SECRET:?Set TURN_AUTH_SECRET in .env}"
       COTURN_CREDENTIAL_TTL_SECONDS: "3600"
+      # Регистрация новых компьютеров — только из этих сетей (по умолчанию — только
+      # внутренние сети). Уже зарегистрированные входят откуда угодно.
+      VO_REGISTRATION_ALLOWED_NETWORKS: "${REGISTRATION_ALLOWED_NETWORKS:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}"
       ADMIN_USERNAME: "${ADMIN_USERNAME:-}"
       ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
     volumes:

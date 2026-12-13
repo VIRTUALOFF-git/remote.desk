@@ -226,6 +226,13 @@ SignalServer::SignalServer(uint16_t port, std::string certs_dir,
       transmission_manager_, device_db_manager_.get(), nullptr,
       settings->issuer, nullptr, source_rate);
   signal_negotiation_->SetSessionRecovery(session_recovery_.get());
+  // VIRTUALOFF: VO_REGISTRATION_ALLOWED_NETWORKS, e.g. "10.0.0.0/8,192.168.0.0/16".
+  // Empty keeps registration open; a malformed value stops startup.
+  {
+    auto registration = RegistrationPolicy::Parse(EnvString("VO_REGISTRATION_ALLOWED_NETWORKS"));
+    LOG_INFO("Device registration allowed from: {}", registration.Describe());
+    signal_negotiation_->SetRegistrationPolicy(std::move(registration));
+  }
   auto send = [this](websocketpp::connection_hdl hdl, json msg) {
     websocketpp::connection_hdl guest;
     if (msg.value("type", "") == "user_join_transmission" && msg.value("status", "") == "success")
