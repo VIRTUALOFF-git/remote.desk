@@ -1,0 +1,33 @@
+# Секреты и локальные настройки — НИКОГДА не в репозиторий (он публичный)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+secrets/
+deploy/hosts*
+deploy/**/*.local.*
+engine/office-test/*.local.*
+
+# Сборка и зависимости
+node_modules/
+dist/
+build/
+out/
+coverage/
+*.log
+.turbo/
+
+# IDE и система
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Claude Code: локальные настройки
+.claude/settings.local.json
+
+# Ядро: тестовые сертификаты из исходного кода — публичные заглушки, храним как есть
+!engine/client/apps/android/test/android/assets/tls/*

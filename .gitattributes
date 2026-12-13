@@ -1,0 +1,11 @@
+# Нормализация окончаний строк в репозитории.
+# По умолчанию git сам определяет текстовые файлы и хранит их с LF.
+* text=auto
+
+# Shell-скрипты и shebang-файлы всегда LF — CRLF ломает их выполнение.
+*.sh text eol=lf
+
+# Windows-специфичные скрипты — CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
