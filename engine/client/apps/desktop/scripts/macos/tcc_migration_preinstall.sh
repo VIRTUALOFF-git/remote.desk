@@ -9,7 +9,7 @@ if [[ $# -lt 3 ]]; then
     exit 0
 fi
 
-APP_BUNDLE="${3%/}${2%/}/CrossDesk.app"
+APP_BUNDLE="${3%/}${2%/}/VIRTUALOFF Remote.app"
 if [[ ! -d "$APP_BUNDLE" ]]; then
     exit 0
 fi
@@ -51,7 +51,7 @@ if /usr/bin/plutil -create xml1 "$TEMP_FILE" &&
    /usr/bin/plutil -insert schema -integer 1 "$TEMP_FILE" &&
    /usr/bin/plutil -insert migration_id -string "$MIGRATION_ID" "$TEMP_FILE" &&
    /usr/bin/plutil -insert legacy_bundle_id -string "$BUNDLE_ID" "$TEMP_FILE" &&
-   /usr/bin/plutil -insert app_path -string "${2%/}/CrossDesk.app" "$TEMP_FILE" &&
+   /usr/bin/plutil -insert app_path -string "${2%/}/VIRTUALOFF Remote.app" "$TEMP_FILE" &&
    /usr/bin/plutil -convert json "$TEMP_FILE" &&
    /bin/chmod 644 "$TEMP_FILE" &&
    /bin/mv -f "$TEMP_FILE" "$STATE_DIR/permission-migration.json"; then
