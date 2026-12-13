@@ -1,0 +1,69 @@
+# Сборка программы для Windows из кода в engine/ (без готовых программ со стороны).
+# Запуск: вручную (вкладка Actions) или при изменении кода ядра.
+name: Сборка программы для Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "feat/**", "fix/**"]
+    paths:
+      - "engine/client/**"
+      - "engine/office-test/build-windows.ps1"
+      - ".github/workflows/engine-windows.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: engine-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Windows x64
+    runs-on: windows-2022
+    timeout-minutes: 150
+    env:
+      XMAKE_GLOBALDIR: D:\xmake_global
+      APP_VERSION: v1.7.10.${{ github.run_number }}
+    steps:
+      - name: Код
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Кэш зависимостей сборки
+        uses: actions/cache@v5
+        with:
+          path: D:\xmake_global\.xmake\packages
+          key: win-x64-xmake-${{ hashFiles('engine/client/xmake.lua', 'engine/client/**/xmake.lua', 'engine/client/apps/desktop/xmake/*.lua') }}
+          restore-keys: win-x64-xmake-
+
+      - name: Установить xmake
+        uses: xmake-io/github-action-setup-xmake@3a1a5dddfc7fa625d9a698738334bf55655a861a # v1.2.5
+        with:
+          xmake-version: "3.1.1"
+
+      - name: Сборка
+        shell: pwsh
+        run: ./engine/office-test/build-windows.ps1 -Version $env:APP_VERSION
+
+      - name: Контрольные суммы
+        shell: pwsh
+        run: |
+          Get-ChildItem engine/client/apps/desktop/scripts/windows -File |
+            Where-Object { $_.Extension -in '.exe', '.zip' } |
+            Get-FileHash -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } |
+            Tee-Object -FilePath engine/client/apps/desktop/scripts/windows/SHA256SUMS.txt
+
+      - name: Сохранить результат
+        uses: actions/upload-artifact@v6
+        with:
+          name: windows-x64-${{ env.APP_VERSION }}
+          path: |
+            engine/client/apps/desktop/scripts/windows/*.exe
+            engine/client/apps/desktop/scripts/windows/*.zip
+            engine/client/apps/desktop/scripts/windows/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
