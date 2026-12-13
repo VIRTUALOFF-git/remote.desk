@@ -1,0 +1,38 @@
+# Веб-консоль инженера: те же сертификаты, что у веб-клиента.
+# Все пути консоли отдают index.html — переходы между экранами делает сама страница.
+# Заголовки повторены в каждом location: nginx не наследует add_header, если он есть ниже.
+server {
+    listen 8444 ssl;
+    http2 on;
+    server_name _;
+
+    ssl_certificate     /certs/api.crossdesk.cn_bundle.crt;
+    ssl_certificate_key /certs/api.crossdesk.cn.key;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+
+    root  /usr/share/nginx/html;
+    index index.html;
+
+    location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        add_header X-Content-Type-Options nosniff always;
+        try_files $uri =404;
+    }
+
+    location / {
+        add_header Cache-Control "no-cache" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options DENY always;
+        add_header Referrer-Policy no-referrer always;
+        try_files $uri /index.html;
+    }
+}
+
+# Проверка здоровья — только изнутри контейнера, наружу не опубликована.
+server {
+    listen 127.0.0.1:8081;
+    location = /health {
+        default_type text/plain;
+        return 200 'ok';
+    }
+}

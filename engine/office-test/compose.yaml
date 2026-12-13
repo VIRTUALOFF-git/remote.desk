@@ -123,3 +123,28 @@ services:
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
+
+  # Веб-консоль инженера (apps/web). Исходники кладутся в ./console-src,
+  # образ собирается на сервере вместе с тестами. Порт — CONSOLE_PORT.
+  console:
+    build: ./console-src
+    image: vo/console:dev
+    container_name: vo_console
+    restart: unless-stopped
+    depends_on:
+      engine-server:
+        condition: service_healthy
+    ports:
+      - "${CONSOLE_PORT:-443}:8444"
+    volumes:
+      - ./console.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./data/certs:/certs:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
