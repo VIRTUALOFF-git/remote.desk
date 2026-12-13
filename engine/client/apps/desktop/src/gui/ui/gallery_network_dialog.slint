@@ -43,7 +43,7 @@ component NetworkRow inherits Rectangle {
                 y: root.heading ? 0px : 8px; height: root.heading ? parent.height : 20px;
                 width: parent.width; text: root.device.name;
                 font-size: root.heading ? 11px : 12px; font-weight: 600;
-                color: root.heading ? WorkbenchStyle.muted-text : UiTheme.primary-text(#293746);
+                color: root.heading ? WorkbenchStyle.muted-text : UiTheme.primary-text(#22342c);
                 vertical-alignment: center; overflow: elide;
             }
             name-hover := TouchArea {
@@ -101,7 +101,7 @@ component NetworkRow inherits Rectangle {
                 width: parent.width;
                 text: root.heading ? GalleryStrings.texts[41] : root.device.resolution;
                 font-size: root.heading ? 11px : 12px; font-weight: root.heading ? 600 : 400;
-                color: root.heading ? WorkbenchStyle.muted-text : UiTheme.primary-text(#293746);
+                color: root.heading ? WorkbenchStyle.muted-text : UiTheme.primary-text(#22342c);
                 vertical-alignment: center; overflow: elide;
             }
             if !root.heading: Text {
@@ -120,11 +120,11 @@ component NetworkRow inherits Rectangle {
             }
             if !root.heading: Text {
                 x: 0px; y: 8px; height: 20px; width: 14px;
-                text: "↓"; color: UiTheme.accent-text(#2676b9); font-size: 12px; vertical-alignment: center;
+                text: "↓"; color: UiTheme.accent-text(#1d8b5b); font-size: 12px; vertical-alignment: center;
             }
             if !root.heading: Text {
                 x: 17px; y: 8px; height: 20px; width: parent.width - 17px;
-                text: root.device.inbound; color: UiTheme.primary-text(#293746); font-size: 12px;
+                text: root.device.inbound; color: UiTheme.primary-text(#22342c); font-size: 12px;
                 vertical-alignment: center; overflow: elide;
             }
             if !root.heading: Text {
@@ -144,7 +144,7 @@ component NetworkRow inherits Rectangle {
                 width: parent.width;
                 text: root.heading ? GalleryStrings.texts[43] : root.device.video-latency;
                 font-size: root.heading ? 11px : 12px; font-weight: root.heading ? 600 : 400;
-                color: root.heading ? WorkbenchStyle.muted-text : UiTheme.primary-text(#293746);
+                color: root.heading ? WorkbenchStyle.muted-text : UiTheme.primary-text(#22342c);
                 vertical-alignment: center; overflow: elide;
             }
             if !root.heading: Text {
@@ -227,7 +227,7 @@ export component GalleryNetworkDialog inherits Rectangle {
         Text {
             x: 20px; y: 17px; width: parent.width - 120px; height: 24px;
             text: GalleryStrings.texts[49];
-            font-size: 17px; font-weight: 600; color: UiTheme.primary-text(#293746);
+            font-size: 17px; font-weight: 600; color: UiTheme.primary-text(#22342c);
         }
         CompactButton {
             border-radius: UiRadius.control;

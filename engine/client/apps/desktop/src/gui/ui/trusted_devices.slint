@@ -37,7 +37,7 @@ export global TrustStrings {
 
 component FingerprintBlock inherits Rectangle {
     in property <string> fingerprint;
-    background: UiTheme.neutral-fill(#f0f4fa); border-radius: UiRadius.control;
+    background: UiTheme.neutral-fill(#f0faf6); border-radius: UiRadius.control;
     height: content.preferred-height;
     content := VerticalLayout {
         width: parent.width; height: self.preferred-height;
@@ -152,7 +152,7 @@ export component TrustedDevicesDialog inherits Rectangle {
                 width: max(0px, parent.visible-width - dialog.scrollbar-gutter); height: self.preferred-height;
                 spacing: 16px; padding: 0px; alignment: start;
                 FlatSurface {
-                    background: UiTheme.accent-fill(#f1f6ff); outline-color: UiTheme.pick(#d7e3f7, #414348); border-radius: UiRadius.surface;
+                    background: UiTheme.accent-fill(#f4fcf9); outline-color: UiTheme.pick(#d9f5e9, #414348); border-radius: UiRadius.surface;
                     height: add-content.preferred-height;
                     add-content := VerticalLayout {
                         width: parent.width; height: self.preferred-height; padding: 14px; spacing: 10px;
@@ -164,7 +164,7 @@ export component TrustedDevicesDialog inherits Rectangle {
                             spacing: 8px;
                             RoundedLineEdit {
                                 horizontal-stretch: 1; height: 32px; text <=> root.pairing-input;
-                                placeholder-text: TrustStrings.placeholder; surrounding-background: UiTheme.accent-fill(#f1f6ff);
+                                placeholder-text: TrustStrings.placeholder; surrounding-background: UiTheme.accent-fill(#f4fcf9);
                                 edited => { root.action("edit", "", ""); }
                                 accepted => { root.action("import", "", ""); }
                             }

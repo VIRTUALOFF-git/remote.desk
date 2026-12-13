@@ -59,12 +59,12 @@ component BrowserCheckBox inherits Rectangle {
         x: 4px; y: (parent.height - self.height) / 2; width: 16px; height: 16px;
         border-radius: 4px;
         background: !root.enabled ? UiTheme.neutral-fill(#f4f6f9)
-            : touch.pressed ? UiTheme.accent-fill(#dce7fb)
-            : root.checked || root.indeterminate ? (touch.has-hover ? UiTheme.accent-fill(#dfe9fc) : UiTheme.accent-fill(#edf2fc))
+            : touch.pressed ? UiTheme.accent-fill(#e0f7ed)
+            : root.checked || root.indeterminate ? (touch.has-hover ? UiTheme.accent-fill(#e3f8ef) : UiTheme.accent-fill(#eefbf6))
             : touch.has-hover ? UiTheme.accent-fill(#f5f8fe) : UiTheme.surface;
         outline-color: !root.enabled ? UiTheme.pick(#dce2eb, #414348)
-            : touch.has-hover || touch.pressed ? UiTheme.pick(#7d9edb, #779bd0)
-            : root.checked || root.indeterminate ? UiTheme.pick(#a6bce6, #779bd0) : UiTheme.pick(#b7c3d4, #52555c);
+            : touch.has-hover || touch.pressed ? UiTheme.pick(#7ddbb2, #77d0a9)
+            : root.checked || root.indeterminate ? UiTheme.pick(#a6e6ca, #77d0a9) : UiTheme.pick(#b7c3d4, #52555c);
         animate background, outline-color { duration: 100ms; }
         if root.checked && !root.indeterminate: Path {
             width: parent.width; height: parent.height;
@@ -487,6 +487,7 @@ component BrowserPane inherits WorkbenchCard {
 }
 
 export component FileBrowserWindow inherits Window {
+    default-font-family: "Inter";
     title: root.chinese ? "文件传输" : "File transfer";
     icon: @image-url("../../../resources/linux/crossdesk_256x256.png");
     preferred-width: 900px; preferred-height: 620px;
