@@ -239,7 +239,7 @@ bool StartSharedHostService(bool offer_repair, std::string& error) {
         L"The shared device ID needs the Windows service from this folder. "
         L"Register and restart the service using the following program?\n\n" +
         service.wstring();
-    if (MessageBoxW(nullptr, prompt.c_str(), L"CrossDesk",
+    if (MessageBoxW(nullptr, prompt.c_str(), L"VIRTUALOFF Remote",
                     MB_YESNO | MB_DEFBUTTON2 | MB_ICONQUESTION | MB_SETFOREGROUND) == IDYES) {
       platform::SingleInstanceGuard command;
       if (command.TryAcquire(platform::InstanceRole::kServiceCli, error) !=

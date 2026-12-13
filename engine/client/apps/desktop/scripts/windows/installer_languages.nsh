@@ -2,38 +2,38 @@
 !insertmacro MUI_LANGUAGE "Russian"
 !insertmacro MUI_LANGUAGE "English"
 
-LangString WelcomeDrivers ${LANG_RUSSIAN} "Установщик установит CrossDesk и подготовит драйвер виртуального дисплея Amyuni и виртуальную звуковую карту VB-CABLE от VB-Audio. Установленные драйверы будут использованы повторно.$\r$\n$\r$\nVB-CABLE распространяется за пожертвования. Поддержать автора или купить лицензию можно на www.vb-cable.com."
-LangString WelcomeDrivers ${LANG_ENGLISH} "Setup will install CrossDesk and prepare the Amyuni virtual display driver and VB-Audio’s VB-CABLE virtual audio device. Existing drivers will be reused.$\r$\n$\r$\nVB-CABLE is donationware. To donate or buy a license, visit www.vb-cable.com."
+LangString WelcomeDrivers ${LANG_RUSSIAN} "Установщик установит VIRTUALOFF Remote и подготовит драйвер виртуального дисплея Amyuni и виртуальную звуковую карту VB-CABLE от VB-Audio. Установленные драйверы будут использованы повторно.$\r$\n$\r$\nVB-CABLE распространяется за пожертвования. Поддержать автора или купить лицензию можно на www.vb-cable.com."
+LangString WelcomeDrivers ${LANG_ENGLISH} "Setup will install VIRTUALOFF Remote and prepare the Amyuni virtual display driver and VB-Audio’s VB-CABLE virtual audio device. Existing drivers will be reused.$\r$\n$\r$\nVB-CABLE is donationware. To donate or buy a license, visit www.vb-cable.com."
 
-LangString WindowsVersion ${LANG_RUSSIAN} "Для CrossDesk требуется Windows 10 или более новая версия."
-LangString WindowsVersion ${LANG_ENGLISH} "CrossDesk requires Windows 10 or later."
+LangString WindowsVersion ${LANG_RUSSIAN} "Для VIRTUALOFF Remote требуется Windows 10 или более новая версия."
+LangString WindowsVersion ${LANG_ENGLISH} "VIRTUALOFF Remote requires Windows 10 or later."
 
-LangString UseX86 ${LANG_RUSSIAN} "Для 32-разрядной Windows используйте установщик CrossDesk x86."
-LangString UseX86 ${LANG_ENGLISH} "For 32-bit Windows, use the CrossDesk x86 installer."
+LangString UseX86 ${LANG_RUSSIAN} "Для 32-разрядной Windows используйте установщик VIRTUALOFF Remote x86."
+LangString UseX86 ${LANG_ENGLISH} "For 32-bit Windows, use the VIRTUALOFF Remote x86 installer."
 
-LangString CloseToInstall ${LANG_RUSSIAN} "CrossDesk запущен. Закрыть его и продолжить установку?"
-LangString CloseToInstall ${LANG_ENGLISH} "CrossDesk is running. Close it and continue installing?"
+LangString CloseToInstall ${LANG_RUSSIAN} "VIRTUALOFF Remote запущен. Закрыть его и продолжить установку?"
+LangString CloseToInstall ${LANG_ENGLISH} "VIRTUALOFF Remote is running. Close it and continue installing?"
 
-LangString CloseToUninstall ${LANG_RUSSIAN} "CrossDesk запущен. Закрыть его и продолжить удаление?"
-LangString CloseToUninstall ${LANG_ENGLISH} "CrossDesk is running. Close it and continue uninstalling?"
+LangString CloseToUninstall ${LANG_RUSSIAN} "VIRTUALOFF Remote запущен. Закрыть его и продолжить удаление?"
+LangString CloseToUninstall ${LANG_ENGLISH} "VIRTUALOFF Remote is running. Close it and continue uninstalling?"
 
-LangString RetryAutostart ${LANG_RUSSIAN} "При следующем запуске CrossDesk повторит перенос настроек автозапуска."
-LangString RetryAutostart ${LANG_ENGLISH} "CrossDesk will retry migrating auto-start settings the next time you open it."
+LangString RetryAutostart ${LANG_RUSSIAN} "При следующем запуске VIRTUALOFF Remote повторит перенос настроек автозапуска."
+LangString RetryAutostart ${LANG_ENGLISH} "VIRTUALOFF Remote will retry migrating auto-start settings the next time you open it."
 
-LangString RemoveAutostartFailed ${LANG_RUSSIAN} "Не удалось отключить автозапуск CrossDesk. Удалите оставшиеся задачи CrossDesk Autostart в планировщике заданий."
-LangString RemoveAutostartFailed ${LANG_ENGLISH} "Could not disable CrossDesk auto-start. Remove any remaining CrossDesk Autostart tasks in Task Scheduler."
+LangString RemoveAutostartFailed ${LANG_RUSSIAN} "Не удалось отключить автозапуск VIRTUALOFF Remote. Удалите оставшиеся задачи VIRTUALOFF Remote Autostart в планировщике заданий."
+LangString RemoveAutostartFailed ${LANG_ENGLISH} "Could not disable VIRTUALOFF Remote auto-start. Remove any remaining VIRTUALOFF Remote Autostart tasks in Task Scheduler."
 
 LangString KeepData ${LANG_RUSSIAN} "По умолчанию данные сохраняются для повторной установки."
 LangString KeepData ${LANG_ENGLISH} "Local data is kept by default for future installations."
 
-LangString PurgeData ${LANG_RUSSIAN} "Также удалить локальные данные CrossDesk"
-LangString PurgeData ${LANG_ENGLISH} "Also delete local CrossDesk data"
+LangString PurgeData ${LANG_RUSSIAN} "Также удалить локальные данные VIRTUALOFF Remote"
+LangString PurgeData ${LANG_ENGLISH} "Also delete local VIRTUALOFF Remote data"
 
 LangString PurgeWarning ${LANG_RUSSIAN} "Будут удалены ID этого устройства, сохранённые пароли, список доверенных устройств, настройки и история подключений текущего пользователя, а также журналы приложения и службы. Восстановить эти данные нельзя."
 LangString PurgeWarning ${LANG_ENGLISH} "This deletes this device’s ID, saved passwords, trusted devices, the current user’s settings and connection history, and application and service logs. This cannot be undone."
 
-LangString PurgeFailed ${LANG_RUSSIAN} "Не удалось удалить все данные CrossDesk. Закройте программы, использующие эти файлы, и повторите удаление."
-LangString PurgeFailed ${LANG_ENGLISH} "Some CrossDesk data could not be deleted. Close programs using these files and run the uninstaller again."
+LangString PurgeFailed ${LANG_RUSSIAN} "Не удалось удалить все данные VIRTUALOFF Remote. Закройте программы, использующие эти файлы, и повторите удаление."
+LangString PurgeFailed ${LANG_ENGLISH} "Some VIRTUALOFF Remote data could not be deleted. Close programs using these files and run the uninstaller again."
 
 LangString PrepareDriver ${LANG_RUSSIAN} "Подготовка драйвера $DriverName"
 LangString PrepareDriver ${LANG_ENGLISH} "Preparing the $DriverName driver"
@@ -47,8 +47,8 @@ LangString DriverDeferred ${LANG_ENGLISH} "Installation of $DriverName was defer
 LangString DriverFailed ${LANG_RUSSIAN} "Не удалось подготовить драйвер $DriverName (ошибка $0)."
 LangString DriverFailed ${LANG_ENGLISH} "Could not prepare the $DriverName driver (error $0)."
 
-LangString DriverRetry ${LANG_RUSSIAN} "Установка CrossDesk продолжится. Для повторной попытки снова запустите установщик."
-LangString DriverRetry ${LANG_ENGLISH} "CrossDesk setup will continue. Run the installer again to retry."
+LangString DriverRetry ${LANG_RUSSIAN} "Установка VIRTUALOFF Remote продолжится. Для повторной попытки снова запустите установщик."
+LangString DriverRetry ${LANG_ENGLISH} "VIRTUALOFF Remote setup will continue. Run the installer again to retry."
 
 LangString DriverInstalled ${LANG_RUSSIAN} "Драйвер $DriverName установлен."
 LangString DriverInstalled ${LANG_ENGLISH} "The $DriverName driver is installed."
@@ -56,8 +56,8 @@ LangString DriverInstalled ${LANG_ENGLISH} "The $DriverName driver is installed.
 LangString DriverMarkerFailed ${LANG_RUSSIAN} "Не удалось отметить usbmmidd для удаления. Драйвер сохранён."
 LangString DriverMarkerFailed ${LANG_ENGLISH} "Could not record pending removal of usbmmidd. The driver was left in place."
 
-LangString RemoveDriver ${LANG_RUSSIAN} "Удаление драйвера виртуального дисплея usbmmidd, установленного CrossDesk"
-LangString RemoveDriver ${LANG_ENGLISH} "Removing the usbmmidd virtual display driver installed by CrossDesk"
+LangString RemoveDriver ${LANG_RUSSIAN} "Удаление драйвера виртуального дисплея usbmmidd, установленного VIRTUALOFF Remote"
+LangString RemoveDriver ${LANG_ENGLISH} "Removing the usbmmidd virtual display driver installed by VIRTUALOFF Remote"
 
 LangString RestartToRemove ${LANG_RUSSIAN} "Для удаления usbmmidd требуется перезагрузка. Отметка об установке сохранена."
 LangString RestartToRemove ${LANG_ENGLISH} "Removing usbmmidd requires a restart. Its installation marker was kept."
@@ -68,43 +68,45 @@ LangString DriverRemovalFailed ${LANG_ENGLISH} "Removing usbmmidd returned $2. I
 LangString DriverRemovalUnknown ${LANG_RUSSIAN} "Не удалось подтвердить удаление usbmmidd (код запроса $2). Отметка об установке сохранена."
 LangString DriverRemovalUnknown ${LANG_ENGLISH} "Could not confirm removal of usbmmidd (query returned $2). Its installation marker was kept."
 
-LangString StopService ${LANG_RUSSIAN} "Остановка службы CrossDesk"
-LangString StopService ${LANG_ENGLISH} "Stopping the CrossDesk service"
+LangString StopService ${LANG_RUSSIAN} "Остановка службы VIRTUALOFF Remote"
+LangString StopService ${LANG_ENGLISH} "Stopping the VIRTUALOFF Remote service"
 
-LangString StopFailed ${LANG_RUSSIAN} "Не удалось остановить службу CrossDesk."
-LangString StopFailed ${LANG_ENGLISH} "Could not stop the CrossDesk service."
+LangString StopFailed ${LANG_RUSSIAN} "Не удалось остановить службу VIRTUALOFF Remote."
+LangString StopFailed ${LANG_ENGLISH} "Could not stop the VIRTUALOFF Remote service."
 
-LangString RegisterService ${LANG_RUSSIAN} "Регистрация службы CrossDesk"
-LangString RegisterService ${LANG_ENGLISH} "Registering the CrossDesk service"
+LangString RegisterService ${LANG_RUSSIAN} "Регистрация службы VIRTUALOFF Remote"
+LangString RegisterService ${LANG_ENGLISH} "Registering the VIRTUALOFF Remote service"
 
-LangString ServiceRegistered ${LANG_RUSSIAN} "Служба CrossDesk зарегистрирована."
-LangString ServiceRegistered ${LANG_ENGLISH} "The CrossDesk service has been registered."
+LangString ServiceRegistered ${LANG_RUSSIAN} "Служба VIRTUALOFF Remote зарегистрирована."
+LangString ServiceRegistered ${LANG_ENGLISH} "The VIRTUALOFF Remote service has been registered."
 
 LangString ServiceLaunchFailed ${LANG_RUSSIAN} "Не удалось запустить crossdesk_service.exe для регистрации службы. Проверьте файлы установки и журнал блокировок Windows."
 LangString ServiceLaunchFailed ${LANG_ENGLISH} "Could not start crossdesk_service.exe to register the service. Check the installation files and whether Windows blocked the program."
 
-LangString RegistrationFailed ${LANG_RUSSIAN} "Не удалось зарегистрировать службу CrossDesk (код выхода $0). См. сведения об установке или следующий файл журнала."
-LangString RegistrationFailed ${LANG_ENGLISH} "Could not register the CrossDesk service (exit code $0). See the installation details or the following log file."
+LangString RegistrationFailed ${LANG_RUSSIAN} "Не удалось зарегистрировать службу VIRTUALOFF Remote (код выхода $0). См. сведения об установке или следующий файл журнала."
+LangString RegistrationFailed ${LANG_ENGLISH} "Could not register the VIRTUALOFF Remote service (exit code $0). See the installation details or the following log file."
 
-LangString NoServiceFiles ${LANG_RUSSIAN} "В установочном пакете отсутствуют файлы службы CrossDesk."
-LangString NoServiceFiles ${LANG_ENGLISH} "The installer is missing CrossDesk service files."
+LangString NoServiceFiles ${LANG_RUSSIAN} "В установочном пакете отсутствуют файлы службы VIRTUALOFF Remote."
+LangString NoServiceFiles ${LANG_ENGLISH} "The installer is missing VIRTUALOFF Remote service files."
 
-LangString RemoveService ${LANG_RUSSIAN} "Удаление службы CrossDesk"
-LangString RemoveService ${LANG_ENGLISH} "Removing the CrossDesk service"
+LangString RemoveService ${LANG_RUSSIAN} "Удаление службы VIRTUALOFF Remote"
+LangString RemoveService ${LANG_ENGLISH} "Removing the VIRTUALOFF Remote service"
 
-LangString RemoveFailed ${LANG_RUSSIAN} "Не удалось удалить службу CrossDesk."
-LangString RemoveFailed ${LANG_ENGLISH} "Could not remove the CrossDesk service."
+LangString RemoveFailed ${LANG_RUSSIAN} "Не удалось удалить службу VIRTUALOFF Remote."
+LangString RemoveFailed ${LANG_ENGLISH} "Could not remove the VIRTUALOFF Remote service."
 
 LangString UpgradeIncomplete ${LANG_RUSSIAN} "Обновление службы не завершено."
 LangString UpgradeIncomplete ${LANG_ENGLISH} "The service upgrade did not complete."
 
-LangString RepairShortcut ${LANG_RUSSIAN} "Восстановление службы CrossDesk"
-LangString RepairShortcut ${LANG_ENGLISH} "Repair CrossDesk Service"
+LangString RepairShortcut ${LANG_RUSSIAN} "Восстановление службы VIRTUALOFF Remote"
+LangString RepairShortcut ${LANG_ENGLISH} "Repair VIRTUALOFF Remote Service"
 
 LangString RepairHint ${LANG_RUSSIAN} "Откройте «$(RepairShortcut)» в меню «Пуск» и разрешите запуск от имени администратора. Можно также дважды щёлкнуть следующий файл."
 LangString RepairHint ${LANG_ENGLISH} "Open “$(RepairShortcut)” from the Start menu and approve the administrator prompt. You can also double-click the following file."
 
 !macro RemoveRepairShortcuts
     Delete "$SMPROGRAMS\Repair CrossDesk Service.lnk"
+    Delete "$SMPROGRAMS\Repair VIRTUALOFF Remote Service.lnk"
     Delete "$SMPROGRAMS\Восстановление службы CrossDesk.lnk"
+    Delete "$SMPROGRAMS\Восстановление службы VIRTUALOFF Remote.lnk"
 !macroend

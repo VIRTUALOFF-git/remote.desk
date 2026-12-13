@@ -84,7 +84,7 @@ void EnsureConsoleForCli() {
 
 void PrintServiceCliUsage() {
   std::cout
-      << "CrossDesk service management commands\n"
+      << "VIRTUALOFF Remote service management commands\n"
       << "  --service-install    Install the sibling crossdesk_service.exe\n"
       << "  --service-repair     Update the service path and restart it\n"
       << "  --service-uninstall  Remove the installed Windows service\n"
@@ -264,9 +264,9 @@ static crossdesk::platform::InstanceResult AcquireInstance(
   std::string error;
   const auto result = guard.TryAcquire(role, error);
   if (result == crossdesk::platform::InstanceResult::kAlreadyRunning) {
-    std::cerr << "CrossDesk is already running for this user.\n";
+    std::cerr << "VIRTUALOFF Remote is already running for this user.\n";
   } else if (result == crossdesk::platform::InstanceResult::kError) {
-    std::cerr << "CrossDesk cannot start: " << error << '\n';
+    std::cerr << "VIRTUALOFF Remote cannot start: " << error << '\n';
   }
   return result;
 }
@@ -280,10 +280,10 @@ static int ExitForExistingInstance(
       std::cerr << error << '\n';
 #ifdef _WIN32
       MessageBoxW(nullptr,
-                  L"CrossDesk is already running, but its window could not be "
+                  L"VIRTUALOFF Remote is already running, but its window could not be "
                   L"activated.\n\nIt may still be starting or be running in "
                   L"another Windows session. Please check the system tray.",
-                  L"CrossDesk", MB_OK | MB_ICONINFORMATION | MB_SETFOREGROUND);
+                  L"VIRTUALOFF Remote", MB_OK | MB_ICONINFORMATION | MB_SETFOREGROUND);
 #endif
     }
   }
@@ -562,7 +562,7 @@ int main(int argc, char* argv[]) {
     return RunApplication(argc, argv, login_launch);
   } catch (const std::exception& error) {
     crossdesk::platform::WindowsRuntimeDaemon::Instance().Shutdown(false);
-    std::string message = "CrossDesk could not continue.\n\n";
+    std::string message = "VIRTUALOFF Remote could not continue.\n\n";
     message += error.what();
     if (const auto* system = dynamic_cast<const std::system_error*>(&error)) {
       message += " (" + std::string(system->code().category().name()) + " " +
@@ -574,7 +574,7 @@ int main(int argc, char* argv[]) {
       // The failure itself may have prevented the file logger from opening.
       std::cerr << message << '\n';
     }
-    MessageBoxA(nullptr, message.c_str(), "CrossDesk", MB_OK | MB_ICONERROR | MB_SETFOREGROUND);
+    MessageBoxA(nullptr, message.c_str(), "VIRTUALOFF Remote", MB_OK | MB_ICONERROR | MB_SETFOREGROUND);
     return 1;
   }
 #else

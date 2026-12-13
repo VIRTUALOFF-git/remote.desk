@@ -10,11 +10,13 @@
 Unicode true
 
 ; Installer initial constants
-!define PRODUCT_NAME "CrossDesk"
+!define PRODUCT_NAME "CrossDesk" ; internal: registry keys shared with the app
+; VIRTUALOFF: the name people see (window, shortcuts, "Apps & features").
+!define DISPLAY_NAME "VIRTUALOFF Remote"
 !define PRODUCT_VERSION "${VERSION}"
 !define PRODUCT_VERSION_NUMERIC "${VERSION_NUMERIC}"
-!define PRODUCT_PUBLISHER "CrossDesk"
-!define PRODUCT_WEB_SITE "https://www.crossdesk.cn/"
+!define PRODUCT_PUBLISHER "VIRTUALOFF"
+!define PRODUCT_WEB_SITE "https://github.com/VIRTUALOFF-git/remote.desk"
 !define APP_NAME "CrossDesk"
 !define UNINSTALL_REG_KEY "CrossDesk"
 !define UNLOCK_CLSID "{FBEC31A3-7425-4EB0-9A95-C0F61B79CF3A}"
@@ -92,15 +94,15 @@ Function .onInit
     ${EndIf}
 FunctionEnd
 
-Name "${PRODUCT_NAME} ${PRODUCT_VERSION}"
-OutFile "crossdesk-win-${TARGET_ARCH}-${PRODUCT_VERSION}.exe"
+Name "${DISPLAY_NAME} ${PRODUCT_VERSION}"
+OutFile "virtualoff-remote-win-${TARGET_ARCH}-${PRODUCT_VERSION}.exe"
 VIProductVersion "${PRODUCT_VERSION_NUMERIC}"
-VIAddVersionKey /LANG=${LANG_ENGLISH} "CompanyName" "CrossDesk"
-VIAddVersionKey /LANG=${LANG_ENGLISH} "FileDescription" "CrossDesk Installer"
+VIAddVersionKey /LANG=${LANG_ENGLISH} "CompanyName" "VIRTUALOFF"
+VIAddVersionKey /LANG=${LANG_ENGLISH} "FileDescription" "VIRTUALOFF Remote Installer"
 VIAddVersionKey /LANG=${LANG_ENGLISH} "FileVersion" "${PRODUCT_VERSION}"
 VIAddVersionKey /LANG=${LANG_ENGLISH} "LegalCopyright" "Copyright (C) CrossDesk contributors"
-VIAddVersionKey /LANG=${LANG_ENGLISH} "OriginalFilename" "crossdesk-win-${TARGET_ARCH}-${PRODUCT_VERSION}.exe"
-VIAddVersionKey /LANG=${LANG_ENGLISH} "ProductName" "${PRODUCT_NAME}"
+VIAddVersionKey /LANG=${LANG_ENGLISH} "OriginalFilename" "virtualoff-remote-win-${TARGET_ARCH}-${PRODUCT_VERSION}.exe"
+VIAddVersionKey /LANG=${LANG_ENGLISH} "ProductName" "${DISPLAY_NAME}"
 VIAddVersionKey /LANG=${LANG_ENGLISH} "ProductVersion" "${PRODUCT_VERSION}"
 !if "${TARGET_ARCH}" == "x64"
     InstallDir "$PROGRAMFILES64\CrossDesk"
@@ -213,7 +215,7 @@ installApp:
     ; Write uninstall information
     WriteUninstaller "$INSTDIR\uninstall.exe"
 
-    WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_REG_KEY}" "DisplayName" "${PRODUCT_NAME}"
+    WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_REG_KEY}" "DisplayName" "${DISPLAY_NAME}"
     WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_REG_KEY}" "UninstallString" "$INSTDIR\uninstall.exe"
     WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_REG_KEY}" "DisplayVersion" "${PRODUCT_VERSION}"
     WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_REG_KEY}" "InstallLocation" "$INSTDIR"
@@ -228,10 +230,13 @@ SectionEnd
 
 Section -AdditionalIcons
     ; Desktop shortcut
-    CreateShortCut "$DESKTOP\${PRODUCT_NAME}.lnk" "$INSTDIR\CrossDesk.exe" "" "$INSTDIR\CrossDesk.exe"
+    ; VIRTUALOFF: shortcuts of builds made before the rename.
+    Delete "$DESKTOP\CrossDesk.lnk"
+    Delete "$SMPROGRAMS\CrossDesk.lnk"
+    CreateShortCut "$DESKTOP\${DISPLAY_NAME}.lnk" "$INSTDIR\CrossDesk.exe" "" "$INSTDIR\CrossDesk.exe"
 
     ; Start menu shortcut
-    CreateShortCut "$SMPROGRAMS\${PRODUCT_NAME}.lnk" "$INSTDIR\CrossDesk.exe" "" "$INSTDIR\CrossDesk.exe"
+    CreateShortCut "$SMPROGRAMS\${DISPLAY_NAME}.lnk" "$INSTDIR\CrossDesk.exe" "" "$INSTDIR\CrossDesk.exe"
 SectionEnd
 
 Section "Uninstall"
@@ -312,8 +317,10 @@ uninstallApp:
     RMDir /r "$INSTDIR"
 
     ; Delete desktop and start menu shortcuts
-    Delete "$DESKTOP\${PRODUCT_NAME}.lnk"
-    Delete "$SMPROGRAMS\${PRODUCT_NAME}.lnk"
+    Delete "$DESKTOP\${DISPLAY_NAME}.lnk"
+    Delete "$SMPROGRAMS\${DISPLAY_NAME}.lnk"
+    Delete "$DESKTOP\CrossDesk.lnk"
+    Delete "$SMPROGRAMS\CrossDesk.lnk"
     SetShellVarContext all
     !insertmacro RemoveRepairShortcuts
     SetShellVarContext current

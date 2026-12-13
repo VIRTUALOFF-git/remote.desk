@@ -9,7 +9,7 @@
 
   const dict = {
     // Page metadata
-    "meta.title": { ru: "CrossDesk Web Client — удалённый рабочий стол в браузере", en: "CrossDesk Web Client — remote desktop in your browser" },
+    "meta.title": { ru: "VIRTUALOFF Remote — удалённый рабочий стол в браузере", en: "VIRTUALOFF Remote — remote desktop in your browser" },
     "meta.description": {
       ru: "Браузерный клиент удалённого рабочего стола: подключение по ID устройства и паролю, видео по WebRTC, управление мышью и клавиатурой, работа с телефона и планшета.",
       en: "Browser remote desktop client: connect by device ID and password, WebRTC video, mouse and keyboard control, works on phones and tablets.",
@@ -19,8 +19,8 @@
       en: "Connect to a remote desktop from your browser: WebRTC video, mouse and keyboard control, works on phones and tablets.",
     },
     "meta.keywords": {
-      ru: "CrossDesk, CrossDesk Web Client, удалённый рабочий стол, WebRTC, удалённое управление, подключение из браузера",
-      en: "CrossDesk, CrossDesk Web Client, remote desktop, WebRTC, remote control, browser remote access",
+      ru: "VIRTUALOFF Remote, удалённый рабочий стол, WebRTC, удалённое управление, подключение из браузера",
+      en: "VIRTUALOFF Remote, remote desktop, WebRTC, remote control, browser remote access",
     },
     "meta.locale": { ru: "ru_RU", en: "en_US" },
 
@@ -31,8 +31,8 @@
     "intro.title1": { ru: "Удалённый рабочий стол", en: "Remote desktop" },
     "intro.title2": { ru: "прямо в браузере.", en: "right in your browser." },
     "intro.text": {
-      ru: "Бесплатный кроссплатформенный удалённый рабочий стол с открытым кодом. Через MCP можно поручить ИИ работу на удалённом устройстве обычными словами.",
-      en: "A free, open-source, cross-platform remote desktop. With MCP, you can ask AI to operate a remote device in plain language.",
+      ru: "Подключение к компьютеру по ID и паролю — без установки программ.",
+      en: "Connect to a computer by ID and password — nothing to install.",
     },
     "connect.panel": { ru: "Подключение к устройству", en: "Connect to a device" },
     "connect.idLabel": { ru: "ID удалённого устройства", en: "Remote device ID" },
@@ -49,9 +49,6 @@
     "resources.download": { ru: "Скачать программу", en: "Download the app" },
     "resources.openWeb": { ru: "Открыть веб-клиент", en: "Open web client" },
     "resources.source": { ru: "Исходный код", en: "Source code" },
-    "resources.selfHosting": { ru: "Свой сервер", en: "Self-hosting" },
-    "resources.sponsor": { ru: "Поддержать проект", en: "Support the project" },
-    "sponsors.title": { ru: "Спонсоры", en: "Sponsors" },
 
     // Connection feedback (web_client.js)
     "feedback.enterId": { ru: "Введите ID удалённого устройства", en: "Enter the remote device ID" },

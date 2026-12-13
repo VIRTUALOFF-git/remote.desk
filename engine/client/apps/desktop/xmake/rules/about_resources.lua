@@ -17,9 +17,10 @@ rule("crossdesk.about_resources")
             try {function() result = os.iorunv("git", table.join({"-C", directory}, args)) end}
             return result and result:trim() or ""
         end
-        local repository = "https://github.com/kunkundi/crossdesk"
+        -- VIRTUALOFF: исходный код нашей сборки — в нашем репозитории (папка engine/client).
+        local repository = "https://github.com/VIRTUALOFF-git/remote.desk"
         local revision = git(root, {"rev-parse", "HEAD"})
-        local source = repository .. (revision ~= "" and "/tree/" .. revision or "")
+        local source = repository .. (revision ~= "" and "/tree/" .. revision .. "/engine/client" or "")
         local mini_root = path.join(root, "deps/submodules/minirtc")
         local mini_revision = git(mini_root, {"rev-parse", "HEAD"})
         local mini_source = "https://github.com/kunkundi/minirtc" ..

@@ -46,9 +46,9 @@ window.addEventListener?.("i18n:change", () => {
 
 // Config section (can be overridden by setting window.CROSSDESK_CONFIG before this script runs)
 const DEFAULT_CONFIG = {
-  signalingUrl: "wss://api.crossdesk.cn:9099",
+  signalingUrl: "wss://remote.virtualoff.ru:9099",
   iceServers: [
-    { urls: ["stun:api.crossdesk.cn:3478"] },
+    { urls: ["stun:remote.virtualoff.ru:3478"] },
   ],
   heartbeatIntervalMs: 3000,
   heartbeatTimeoutMs: 10000,

@@ -64,7 +64,7 @@ $Arch = $Arch.ToLowerInvariant()
 $releaseDir = (Resolve-Path -LiteralPath (Join-Path $BuildRoot "windows\$Arch\release")).Path
 
 $application = Get-Item -LiteralPath (Join-Path $releaseDir "CrossDesk.exe")
-if (($application.VersionInfo.FileDescription -eq "CrossDesk Portable") -ne $Portable.IsPresent) {
+if (($application.VersionInfo.FileDescription -eq "VIRTUALOFF Remote Portable") -ne $Portable.IsPresent) {
   throw "The CrossDesk build in $releaseDir does not match the requested package type."
 }
 
@@ -103,7 +103,7 @@ if (!(Test-Path -LiteralPath $vbCable -PathType Leaf)) { throw "Missing VB-CABLE
 if ($Portable) {
   $payload += $driverDir
   $payload += $vbCable
-  $archive = Join-Path $scriptDir "crossdesk-win-$Arch-portable-$normalizedVersion.zip"
+  $archive = Join-Path $scriptDir "virtualoff-remote-win-$Arch-portable-$normalizedVersion.zip"
   $temporary = Join-Path $scriptDir ("portable-" + [guid]::NewGuid() + ".zip")
   try {
     Compress-Archive -LiteralPath $payload -DestinationPath $temporary
