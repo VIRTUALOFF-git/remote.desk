@@ -74,7 +74,7 @@ MICROPHONE_PACKAGE="$APP_BUNDLE/Contents/Resources/CrossDeskMicrophone.pkg"
 if ! pkgutil --payload-files "$MICROPHONE_PACKAGE" | awk '
     /CrossDeskMicrophone[.]driver\/Contents\/MacOS\/CrossDeskMicrophone$/ { found = 1 }
     END { exit(found ? 0 : 1) }'; then
-    echo "The built-in CrossDesk Microphone is missing from the application" >&2
+    echo "The built-in VIRTUALOFF Remote Microphone is missing from the application" >&2
     exit 1
 fi
 

@@ -85,7 +85,7 @@ bool GuiRuntime::CheckAccessibilityPermission() {
 void GuiRuntime::OpenMacMicrophoneInstaller() {
   NSURL* installer = BundledMicrophoneInstaller();
   if (installer && ![NSWorkspace.sharedWorkspace openURL:installer])
-    LOG_WARN("Cannot open the bundled CrossDesk Microphone installer");
+    LOG_WARN("Cannot open the bundled VIRTUALOFF Remote Microphone installer");
 }
 
 void GuiRuntime::OpenAccessibilityPreferences() {
