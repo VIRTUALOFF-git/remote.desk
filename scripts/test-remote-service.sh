@@ -12,8 +12,11 @@
 #   3. Если в сервисе уже есть код (package.json): pnpm test, pnpm build, запуск
 #      сервиса — миграции идут под владельцем remote_owner, затем /api/health.
 #      Если кода ещё нет: таблицы journal и проверочная создаются вручную под владельцем.
-#   4. Проверяет права: рабочей роли remote_app можно читать и дописывать журнал,
-#      но нельзя UPDATE/DELETE/TRUNCATE и нельзя создавать таблицы.
+#   4. Под рабочей ролью remote_app: create-admin заводит администратора, затем
+#      scripts/remote-service-smoke.mjs проходит API (вход, инженеры, организации,
+#      группы, устройства, сеансы, коды, журнал, выход). Права: на все таблицы
+#      сервиса — чтение и запись; журнал — только читать и дописывать, без
+#      UPDATE/DELETE/TRUNCATE; создавать таблицы нельзя.
 #   5. Убирает за собой всё (контейнеры, сеть, папку) — даже при ошибке.
 #
 # Вход — только по SSH-ключу. Пароли базы генерируются на сервере и не печатаются.
@@ -31,7 +34,8 @@ SHA="$(git rev-parse --short HEAD)"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 ARCHIVE="$WORK/test-$SHA.tar.gz"
-git archive --format=tar.gz -o "$ARCHIVE" HEAD services/remote-service engine/public/postgres-init
+git archive --format=tar.gz -o "$ARCHIVE" HEAD services/remote-service engine/public/postgres-init \
+  scripts/remote-service-smoke.mjs
 SUM="$(sha256sum "$ARCHIVE" | cut -d' ' -f1)"
 
 REMOTE_DIR="$("${SSH[@]}" 'mktemp -d /tmp/remote-desk-test-XXXXXX')"
@@ -60,6 +64,8 @@ chmod -R a+rX src
 # Пароли — только для этого прогона, на экран не выводятся.
 OWNER_PW="\$(openssl rand -hex 24)"
 APP_PW="\$(openssl rand -hex 24)"
+CODE_SECRET="\$(openssl rand -hex 32)"
+SMOKE_PW="\$(openssl rand -hex 16)"
 SUPER_PW="\$(openssl rand -hex 24)"
 
 docker network create "\$NAME" >/dev/null
@@ -99,6 +105,7 @@ if [ -f src/services/remote-service/package.json ]; then
     -e DATABASE_URL="postgres://remote_app:\$APP_PW@postgres:5432/remote" \
     -e MIGRATION_DATABASE_URL="postgres://remote_owner:\$OWNER_PW@postgres:5432/remote" \
     -e TEST_DATABASE_URL="postgres://remote_owner:\$OWNER_PW@postgres:5432/remote" \
+    -e QUICK_CODE_SECRET="\$CODE_SECRET" \
     -e PORT=3000 -e COOKIE_SECURE=false -e CI=true \
     --entrypoint sleep "$NODE_IMAGE" 1800 >/dev/null
   if ! docker exec "\$NAME-node" sh -c '
@@ -122,6 +129,28 @@ if [ -f src/services/remote-service/package.json ]; then
   owner="\$(as_role postgres "\$SUPER_PW" "SELECT tableowner FROM pg_tables WHERE schemaname = 'public' AND tablename = 'journal'")"
   [ "\$owner" = "remote_owner" ] || { echo "FAIL: журнал принадлежит '\$owner', а не remote_owner"; exit 1; }
   echo "OK: таблицы созданы владельцем remote_owner"
+
+  # Права по умолчанию должны покрыть каждую таблицу из миграций (кроме журнала).
+  missing="\$(as_role postgres "\$SUPER_PW" "
+    SELECT string_agg(t.tablename || ':' || p.priv, ' ')
+    FROM pg_tables t CROSS JOIN (VALUES ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE')) AS p(priv)
+    WHERE t.schemaname = 'public' AND t.tablename <> 'journal'
+      AND NOT has_table_privilege('remote_app', format('public.%I', t.tablename), p.priv)")"
+  [ -z "\$missing" ] || { echo "FAIL: у remote_app нет прав: \$missing"; exit 1; }
+  tables="\$(as_role postgres "\$SUPER_PW" "SELECT string_agg(tablename, ' ' ORDER BY tablename) FROM pg_tables WHERE schemaname = 'public'")"
+  echo "OK: remote_app читает и пишет все таблицы сервиса: \$tables"
+
+  # Первый администратор — той же командой, что в бою; пароль приходит из канала.
+  if ! printf '%s\n%s\n' "\$SMOKE_PW" "\$SMOKE_PW" | docker exec -i "\$NAME-node" \
+      sh -c 'cd /work && node dist/cli/create-admin.js vo-smoke "Проверка Прогона"' >admin.log 2>&1; then
+    echo "FAIL: create-admin не прошёл"; tail -n 20 admin.log; exit 1
+  fi
+  echo "OK: create-admin завёл администратора под remote_app"
+  docker cp "\$DIR/src/scripts/remote-service-smoke.mjs" "\$NAME-node:/tmp/smoke.mjs" >/dev/null
+  if ! docker exec -e SMOKE_LOGIN=vo-smoke -e SMOKE_PASSWORD="\$SMOKE_PW" "\$NAME-node" \
+      node /tmp/smoke.mjs http://127.0.0.1:3000/api; then
+    echo "FAIL: проверка API под remote_app"; docker exec "\$NAME-node" tail -n 30 /tmp/service.log; exit 1
+  fi
 else
   # Кода сервиса ещё нет: имитируем миграцию — таблицы создаёт владелец.
   as_role remote_owner "\$OWNER_PW" "
