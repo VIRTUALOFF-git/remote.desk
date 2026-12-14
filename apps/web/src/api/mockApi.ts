@@ -2,12 +2,18 @@ import type { DeviceDetails, RemoteApi, SecurityOption } from "./types";
 import { overviewAt, recordingFor, sessionWindowFor, sessionsAt } from "./mock/activity";
 import { INITIAL_SECURITY, settingsWith, wallDevice, wallFor } from "./mock/admin";
 import { GUEST, MINUTE, ORGS, devicesAt, toDevice } from "./mock/devices";
+import { createMockDirectory } from "./mock/directoryApi";
+
+export interface MockOptions {
+  /** Вошёл ли инженер сразу: в тестах экрана входа — нет. */
+  readonly signedIn?: boolean;
+}
 
 /**
  * Тестовая реализация RemoteApi: всё в памяти, все названия придуманные.
- * Настоящий remote-service подменит её без правки экранов.
+ * Работает в тестах и при разработке (VITE_API=mock).
  */
-export function createMockApi(clock: () => number = Date.now): RemoteApi {
+export function createMockApi(clock: () => number = Date.now, { signedIn = true }: MockOptions = {}): RemoteApi {
   let security: readonly SecurityOption[] = INITIAL_SECURITY;
 
   const findDevice = (id: string): DeviceDetails => {
@@ -17,7 +23,7 @@ export function createMockApi(clock: () => number = Date.now): RemoteApi {
   };
 
   return {
-    getProfile: async () => ({ name: "Иван Демо", firstName: "Иван", initials: "ИД" }),
+    ...createMockDirectory(clock, signedIn),
     getIntegration: async () => ({ connected: true, lastSyncAt: clock() - 2 * MINUTE }),
     getOverview: async () => overviewAt(clock(), devicesAt(clock())),
     listDevices: async () => devicesAt(clock()).map(toDevice),

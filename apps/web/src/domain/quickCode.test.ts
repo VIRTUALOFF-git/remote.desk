@@ -1,4 +1,4 @@
-import { CODE_TTL_MS, clientLink, connectionSteps, createQuickCode, formatCode, isExpired, remainingLabel } from "./quickCode";
+import { CODE_TTL_MS, clientLink, connectionSteps, createQuickCode, formatCode, fromIssued, isExpired, remainingLabel } from "./quickCode";
 
 describe("quick connect code", () => {
   it("has exactly six digits, including leading zeros", () => {
@@ -61,5 +61,14 @@ describe("connection steps", () => {
   it("describes the browser-only and permanent flows differently", () => {
     expect(connectionSteps("view-only", 0)[2].label).toBe("Клиент выбирает, что показать");
     expect(connectionSteps("keep", 0)[2].label).toBe("Агент установлен");
+  });
+});
+
+describe("code issued by the service", () => {
+  it("keeps the value, ticket and expiry and counts the start back from the expiry", () => {
+    const expiresAt = 1_000_000_000;
+    expect(fromIssued({ id: "c1", value: "482913", ticket: "10495", expiresAt }, "ivan")).toEqual({
+      value: "482913", engineer: "ivan", ticket: "10495", createdAt: expiresAt - CODE_TTL_MS, expiresAt,
+    });
   });
 });

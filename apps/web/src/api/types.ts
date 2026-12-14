@@ -9,10 +9,95 @@ export type Source = "service-desk" | "own" | "one-time";
 /** Тон подсветки в таблицах и плашках. */
 export type Tone = "green" | "blue" | "gray" | "red" | "orange";
 
+/** Роль инженера: что ему разрешено, решает сервис. */
+export type Role = "engineer" | "senior" | "admin";
+
+export const ROLE_LABELS: Record<Role, string> = { engineer: "Инженер", senior: "Старший", admin: "Админ" };
+
 export interface Profile {
   readonly name: string;
   readonly firstName: string;
   readonly initials: string;
+  readonly login: string;
+  readonly role: Role;
+}
+
+/** Учётная запись инженера (экран «Инженеры», только для админа). */
+export interface Engineer {
+  readonly id: string;
+  readonly login: string;
+  readonly name: string;
+  readonly role: Role;
+  readonly active: boolean;
+  readonly createdAt: number;
+}
+
+export interface NewEngineer {
+  readonly login: string;
+  readonly name: string;
+  readonly role: Role;
+  readonly password: string;
+}
+
+export interface EngineerChange {
+  readonly name?: string;
+  readonly role?: Role;
+  readonly active?: boolean;
+}
+
+/** Организация для выпадашек: id и название. */
+export interface OrgRef {
+  readonly id: string;
+  readonly name: string;
+}
+
+export interface GroupRef {
+  readonly id: string;
+  readonly name: string;
+}
+
+export type DeviceKind = "workstation" | "server";
+
+/** Компьютер без организации — лежит в «Неразобранных». */
+export interface UnassignedDevice {
+  /** Идентификатор записи в сервисе. */
+  readonly id: string;
+  /** ID компьютера в движке соединения, группами по три. */
+  readonly engineId: string;
+  readonly name: string;
+  readonly user: string;
+  readonly os: string;
+  readonly online: boolean;
+  readonly lastSeen: number;
+}
+
+export interface Assignment {
+  readonly organizationId: string;
+  readonly groupId?: string;
+}
+
+export interface NewDevice {
+  readonly engineId: string;
+  readonly name: string;
+  readonly organizationId: string;
+  readonly kind: DeviceKind;
+}
+
+/** Код быстрого подключения, только что выданный сервисом: значение видно один раз. */
+export interface IssuedCode {
+  readonly id: string;
+  readonly value: string;
+  readonly ticket?: string;
+  readonly expiresAt: number;
+}
+
+/** Строка журнала действий. */
+export interface JournalRecord {
+  readonly id: string;
+  readonly at: number;
+  readonly engineer: string;
+  readonly action: string;
+  readonly ip?: string;
 }
 
 /** Связь с Service Desk: без неё сервис работает сам по себе. */
@@ -50,6 +135,8 @@ export interface Attention {
 
 /** Код быстрого подключения, который ещё ждёт клиента. */
 export interface WaitingCode {
+  readonly id?: string;
+  /** Значение кода сервис отдаёт один раз; если код выдан не здесь — показываем точки. */
   readonly value: string;
   readonly ticket?: string;
   readonly expiresAt: number;
@@ -177,8 +264,8 @@ export interface Settings {
 }
 
 /**
- * Всё, что консоль берёт у remote-service. Пока сервиса нет — работает
- * тестовая реализация (mockApi), потом подменим на настоящую без правки экранов.
+ * Всё, что консоль берёт у remote-service. Настоящая реализация — httpApi,
+ * тестовая (mockApi) — для тестов и разработки.
  */
 export interface RemoteApi {
   getProfile(): Promise<Profile>;
@@ -193,4 +280,23 @@ export interface RemoteApi {
   getWall(org?: string): Promise<WallData>;
   getSettings(): Promise<Settings>;
   setSecurityOption(id: string, enabled: boolean): Promise<SecurityOption>;
+
+  login(login: string, password: string): Promise<Profile>;
+  logout(): Promise<void>;
+
+  listEngineers(): Promise<Engineer[]>;
+  createEngineer(engineer: NewEngineer): Promise<Engineer>;
+  updateEngineer(id: string, change: EngineerChange): Promise<Engineer>;
+  setEngineerPassword(id: string, password: string): Promise<void>;
+
+  listOrganizations(): Promise<OrgRef[]>;
+  createOrganization(name: string): Promise<OrgRef>;
+  listGroups(organizationId: string): Promise<GroupRef[]>;
+
+  listUnassigned(): Promise<UnassignedDevice[]>;
+  assignDevice(id: string, assignment: Assignment): Promise<void>;
+  addDevice(device: NewDevice): Promise<void>;
+
+  createQuickCode(ticket?: string): Promise<IssuedCode>;
+  listJournal(): Promise<JournalRecord[]>;
 }

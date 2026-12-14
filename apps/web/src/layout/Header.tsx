@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLoad } from "../api/ApiContext";
+import { useAuth } from "../auth/AuthContext";
 import { Button } from "../ui/Button";
 import { Select, withAll } from "../ui/Select";
 import { useOrg } from "./OrgContext";
@@ -22,12 +23,26 @@ function OrgSwitcher() {
 }
 
 function Avatar() {
-  const state = useLoad((api) => api.getProfile());
-  const profile = state.status === "ready" ? state.data : undefined;
+  const { profile } = useAuth();
   return (
     <div aria-label={profile ? `Профиль: ${profile.name}` : "Профиль"} role="img" className="grid h-9 w-9 flex-none place-items-center rounded-full bg-violet-500 text-sm font-semibold text-white">
       {profile?.initials ?? ""}
     </div>
+  );
+}
+
+function SignOut() {
+  const { logout } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const signOut = () => {
+    setBusy(true);
+    // Ошибку выхода не показываем: консоль всё равно забывает вход и ведёт на экран входа.
+    logout().catch(() => undefined);
+  };
+  return (
+    <Button onClick={signOut} disabled={busy}>
+      Выйти
+    </Button>
   );
 }
 
@@ -57,6 +72,7 @@ export function Header() {
         Быстрое подключение
       </Button>
       <Avatar />
+      <SignOut />
     </header>
   );
 }

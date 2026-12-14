@@ -1,10 +1,21 @@
 import { NavLink } from "react-router-dom";
 import { useLoad } from "../api/ApiContext";
+import { useAuth } from "../auth/AuthContext";
+import { isAdmin } from "../domain/auth";
 import { agoLabel } from "../domain/time";
 import { Logo } from "../ui/Logo";
 import { useNow } from "../ui/useNow";
+import { useDevicesVersion } from "./devicesChanged";
 import { ADMIN_NAV, MAIN_NAV, type NavItem } from "./navigation";
 
+
+/** Сколько компьютеров ждут разбора; перечитывается, когда их разложили. */
+function UnassignedCount() {
+  const version = useDevicesVersion();
+  const state = useLoad((api) => api.listUnassigned().then((list) => list.length), [version]);
+  if (state.status !== "ready" || state.data === 0) return null;
+  return <span className="rounded-full bg-brand px-1.5 text-[11px] font-semibold leading-[18px] text-white">{state.data}</span>;
+}
 
 function NavEntry({ item }: { item: NavItem }) {
   return (
@@ -18,6 +29,7 @@ function NavEntry({ item }: { item: NavItem }) {
       }
     >
       <span className="flex-1">{item.label}</span>
+      {item.showsUnassigned && <UnassignedCount />}
       {item.soon && <span className="text-[10px] font-semibold uppercase tracking-wide text-gray-500">скоро</span>}
     </NavLink>
   );
@@ -45,6 +57,7 @@ function IntegrationStatus() {
 }
 
 export function Sidebar() {
+  const admin = isAdmin(useAuth().profile);
   return (
     <nav aria-label="Разделы" className="flex w-[232px] flex-none flex-col gap-0.5 border-r border-line bg-white px-3 py-5">
       <Logo className="px-3 pb-5 pt-1" />
@@ -52,7 +65,7 @@ export function Sidebar() {
         <NavEntry key={item.path} item={item} />
       ))}
       <div className="mx-2 my-3 h-px bg-line" />
-      {ADMIN_NAV.map((item) => (
+      {ADMIN_NAV.filter((item) => admin || !item.adminOnly).map((item) => (
         <NavEntry key={item.path} item={item} />
       ))}
       <IntegrationStatus />
