@@ -35,7 +35,8 @@
 2. Образ сервера соединения из нашей копии кода:
    `docker build -f server.Dockerfile -t vo/engine-server:prod <папка engine/server>`
    (`server.Dockerfile` — из `engine/office-test`).
-3. Файлы веб-клиента — в `./web`, исходники консоли (`apps/web`) — в `./console-src`.
+3. Файлы веб-клиента — в `./web`, исходники консоли (`apps/web`) — в `./console-src`,
+   исходники `services/remote-service` — в `./remote-service-src`; `mkdir -p backups`.
 4. Порт 80 и первый сертификат:
    ```
    docker compose up -d edge
@@ -46,10 +47,98 @@
    `--agree-tos` — согласие с условиями Let's Encrypt; запускать после согласия владельца.
 5. Остальное: `docker compose up -d`, затем `docker compose ps` — все сервисы `running`/`healthy`.
 
+## remote-service и база
+
+Учётки инженеров, организации, устройства, сеансы и журнал живут в сервисе `remote-service`
+(`services/remote-service`) с базой PostgreSQL. Сервисы стека:
+
+| Сервис | Что делает | Наружу |
+|---|---|---|
+| `postgres` | база `remote`, данные в `./pgdata` | не открыт |
+| `remote-service` | API консоли; при старте сам применяет миграции | не открыт, только через консоль (`/api/`) |
+| `db-backup` | копия базы раз в сутки в `./backups`, хранит 14 дней | — |
+
+Консоль от сервиса не зависит: если `remote-service` лежит, страница открывается,
+а запросы `/api/` получают ответ 502 («Сервис недоступен» в консоли).
+
+### Переменные в `.env`
+
+- `POSTGRES_PASSWORD`, `REMOTE_OWNER_PASSWORD`, `REMOTE_APP_PASSWORD` — каждый
+  `openssl rand -hex 32` (только буквы и цифры: пароли вставляются в адреса подключения).
+- `ENGINE_ADMIN_PORT` (обычно 9100), `ENGINE_ADMIN_BIND` (адрес docker-моста, см. ниже).
+- `ADMIN_USERNAME`, `ADMIN_PASSWORD` — учётка служебного API сервера соединения;
+  её же получает `remote-service` (как `ENGINE_ADMIN_USERNAME` / `ENGINE_ADMIN_PASSWORD`).
+- Необязательные: `ENGINE_ADMIN_URL`, `BACKUP_KEEP_DAYS` (14), `BACKUP_UID`/`BACKUP_GID`
+  (по умолчанию 1000 — `id -u`/`id -g` пользователя стека).
+
+Адреса подключения к базе (`DATABASE_URL`, `MIGRATION_DATABASE_URL`) в `.env` не пишем —
+`compose.yaml` собирает их из паролей, чтобы у одного пароля не было двух копий.
+
+### Роли базы
+
+При первом запуске с пустой `./pgdata` скрипт `postgres-init/01-roles.sh` создаёт:
+
+- `remote_owner` — владелец базы и таблиц; им идут миграции и ежедневная копия;
+- `remote_app` — рабочая роль сервиса: читать и менять данные, но не схему.
+  Журнал — **только читать и дописывать**: права на правку, удаление и очистку журнала
+  снимает событийный триггер в базе сразу после того, как миграция создаст таблицу
+  (и после любой раздачи прав). Вторая защита — триггер в самой таблице, он запрещает
+  правку журнала даже владельцу. `deploy.sh` после выкладки `remote-service` проверяет права.
+
+Скрипт выполняется только один раз. Сменить пароль роли позже:
+`docker compose exec postgres psql -U postgres -d remote -c "\password remote_app"`,
+затем то же значение — в `.env` и `docker compose up -d remote-service`.
+
+### Как remote-service достаёт до сервера соединения
+
+Сервер соединения работает в сети хоста, его служебный API (список компьютеров) — на
+отдельном порту `ENGINE_ADMIN_PORT` по HTTPS. `remote-service` — в обычной сети стека.
+
+Выбрано: API слушает адрес docker-моста (`ENGINE_ADMIN_BIND`, узнать:
+`ip -4 addr show docker0`, обычно `172.17.0.1`), а внутри контейнера `remote-service`
+имя `PUBLIC_HOST` ведёт на этот адрес (`extra_hosts: host-gateway`). Сервис обращается к
+`https://PUBLIC_HOST:9100` — сертификат Let's Encrypt подходит без отключения проверки.
+
+Почему не `network_mode: host` у `remote-service`: тогда сервис слушал бы порт на самом
+сервере, рядом с интернетом, а консоль всё равно не достала бы до него по имени.
+Почему не 127.0.0.1: из контейнера этот адрес — сам контейнер.
+
+Адрес docker-моста не виден из интернета и не пробрасывается межсетевым экраном.
+Неверный `ENGINE_ADMIN_BIND` не даст запуститься серверу соединения — перед
+перезапуском сверить с `ip -4 addr show docker0`. Порт применяется только после
+перезапуска сервера соединения (`docker compose up -d engine-server` — короткий разрыв
+соединений у клиентов, делать в тихое время).
+
+### Первый запуск
+
+1. Пароли и переменные выше — в `.env`.
+2. `bash scripts/deploy.sh postgres remote-service db-backup console` с рабочей машины.
+3. Первый администратор — на сервере, в папке стека (пароль вводится там же, на экран не выводится):
+   ```
+   docker compose exec remote-service node dist/cli/create-admin.js <логин> "<Имя Фамилия>"
+   ```
+
+### Копии базы
+
+`./backups/remote-ГГГГ-ММ-ДД_ЧЧММ.dump` (время UTC), одна в сутки, хранятся 14 дней.
+Ошибки — в `docker compose logs db-backup` (неудачная попытка повторяется через час).
+Восстановление в пустую базу (после `docker compose stop remote-service`):
+```
+docker compose exec -T postgres pg_restore -U postgres -d remote --clean --if-exists \
+  --no-owner --role=remote_owner < backups/<файл>.dump
+```
+
+### Проверка на настоящем PostgreSQL
+
+`bash scripts/test-remote-service.sh` с рабочей машины: на сервере в одноразовых
+контейнерах (с лимитами, наружу ничего не открыто) прогоняет тесты, сборку, миграции под
+владельцем и проверяет, что рабочая роль не может править журнал. Стек не трогает.
+
 ## Проверка
 
 - `https://PUBLIC_HOST` — консоль открывается, браузер не ругается на сертификат.
 - `https://PUBLIC_HOST/control/` — подключение к ПК из браузера.
+- `https://PUBLIC_HOST/api/health` — отвечает remote-service.
 - Программа на ПК вне офиса (например, через мобильный интернет) подключается к серверу.
 - `http://PUBLIC_HOST` переводит на `https://`.
 

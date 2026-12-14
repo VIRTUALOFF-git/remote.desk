@@ -38,7 +38,12 @@ services:
       VIRTUALOFF_SERVER_PORT: "${SIGNALING_PORT:-9099}"
       VIRTUALOFF_LOG_RETENTION_DAYS: "${LOG_RETENTION_DAYS:-30}"
       VIRTUALOFF_OFFLINE_RETENTION_DAYS: "${OFFLINE_RETENTION_DAYS:-30}"
-      VIRTUALOFF_ADMIN_BIND: "127.0.0.1"
+      # Служебный API сервера соединения — всегда на отдельном порту, не на публичном 9099.
+      # Адрес — адрес docker-моста (ENGINE_ADMIN_BIND, см. README.md «Как remote-service
+      # достаёт до сервера соединения»): так до него дотягиваются контейнеры этого стека,
+      # а из интернета и DMZ он не виден. Без значения — только 127.0.0.1.
+      VIRTUALOFF_ADMIN_PORT: "${ENGINE_ADMIN_PORT:-9100}"
+      VIRTUALOFF_ADMIN_BIND: "${ENGINE_ADMIN_BIND:-127.0.0.1}"
       COTURN_PUBLIC_HOST: "${PUBLIC_HOST:?Set PUBLIC_HOST in .env}"
       COTURN_PORT: "${TURN_PORT:-3478}"
       COTURN_AUTH_SECRET: "${TURN_AUTH_SECRET:?Set TURN_AUTH_SECRET in .env}"
@@ -160,9 +165,96 @@ services:
       - ./data/certs:/engine-certs
     logging: *logging
 
+  # База remote-service. Наружу не открыта: в неё ходят только контейнеры стека.
+  # Роли и права создаёт ./postgres-init при первом запуске с пустой ./pgdata.
+  postgres:
+    image: "postgres:16.16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6"
+    container_name: vo_postgres
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 30s
+    environment:
+      POSTGRES_DB: remote
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
+      REMOTE_OWNER_PASSWORD: "${REMOTE_OWNER_PASSWORD:?Set REMOTE_OWNER_PASSWORD in .env}"
+      REMOTE_APP_PASSWORD: "${REMOTE_APP_PASSWORD:?Set REMOTE_APP_PASSWORD in .env}"
+    volumes:
+      - ./pgdata:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "remote"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 20s
+    mem_limit: 512m
+    pids_limit: 256
+    logging: *logging
+
+  # Учётки инженеров, организации, устройства, сеансы, журнал (services/remote-service).
+  # Исходники кладутся в ./remote-service-src, образ собирается на сервере вместе с тестами.
+  # Наружу порт не открыт: запросы приходят только от консоли (nginx, /api/).
+  remote-service:
+    build: ./remote-service-src
+    image: vo/remote-service:prod
+    container_name: vo_remote_service
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # Имя сервера внутри контейнера ведёт на сам сервер (адрес docker-моста):
+    # служебный API сервера соединения отвечает с настоящим сертификатом на это имя.
+    extra_hosts:
+      - "${PUBLIC_HOST:?Set PUBLIC_HOST in .env}:host-gateway"
+    environment:
+      PORT: "3000"
+      COOKIE_SECURE: "true"
+      # Пароли в адресах — из .env (только буквы и цифры: openssl rand -hex 32).
+      DATABASE_URL: "postgres://remote_app:${REMOTE_APP_PASSWORD:?Set REMOTE_APP_PASSWORD in .env}@postgres:5432/remote"
+      MIGRATION_DATABASE_URL: "postgres://remote_owner:${REMOTE_OWNER_PASSWORD:?Set REMOTE_OWNER_PASSWORD in .env}@postgres:5432/remote"
+      ENGINE_ADMIN_URL: "${ENGINE_ADMIN_URL:-https://${PUBLIC_HOST}:${ENGINE_ADMIN_PORT:-9100}}"
+      # Та же учётка, что у панели сервера соединения: один пароль, не две копии.
+      ENGINE_ADMIN_USERNAME: "${ADMIN_USERNAME:-}"
+      ENGINE_ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
+    mem_limit: 384m
+    pids_limit: 256
+    logging: *logging
+
+  # Копия базы раз в сутки в ./backups, хранится 14 дней (скрипт ./db-backup.sh).
+  # Работает от имени владельца папки стека, чтобы копии можно было забрать без sudo.
+  db-backup:
+    image: "postgres:16.16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6"
+    container_name: vo_db_backup
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    user: "${BACKUP_UID:-1000}:${BACKUP_GID:-1000}"
+    read_only: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "/db-backup.sh"]
+    environment:
+      PGHOST: postgres
+      PGDATABASE: remote
+      PGUSER: remote_owner
+      PGPASSWORD: "${REMOTE_OWNER_PASSWORD:?Set REMOTE_OWNER_PASSWORD in .env}"
+      BACKUP_KEEP_DAYS: "${BACKUP_KEEP_DAYS:-14}"
+    volumes:
+      - ./db-backup.sh:/db-backup.sh:ro
+      - ./backups:/backups
+    mem_limit: 256m
+    pids_limit: 64
+    logging: *logging
+
   # Веб-консоль инженера (apps/web) и страница подключения из браузера (/control/).
   # Исходники консоли кладутся в ./console-src,
   # образ собирается на сервере вместе с тестами.
+  # От remote-service консоль НЕ зависит: если сервис лежит, страница открывается,
+  # а запросы /api/ получают 502 (nginx ищет сервис по имени при каждом запросе).
   console:
     build: ./console-src
     image: vo/console:prod
