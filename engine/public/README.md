@@ -65,6 +65,8 @@
 
 - `POSTGRES_PASSWORD`, `REMOTE_OWNER_PASSWORD`, `REMOTE_APP_PASSWORD` — каждый
   `openssl rand -hex 32` (только буквы и цифры: пароли вставляются в адреса подключения).
+- `QUICK_CODE_SECRET` — секрет кодов быстрого подключения, `openssl rand -hex 32`
+  (не короче 32 символов; без него `remote-service` не запустится). Смена гасит живые коды.
 - `ENGINE_ADMIN_PORT` (обычно 9100), `ENGINE_ADMIN_BIND` (адрес docker-моста, см. ниже).
 - `ADMIN_USERNAME`, `ADMIN_PASSWORD` — учётка служебного API сервера соединения;
   её же получает `remote-service` (как `ENGINE_ADMIN_USERNAME` / `ENGINE_ADMIN_PASSWORD`).
