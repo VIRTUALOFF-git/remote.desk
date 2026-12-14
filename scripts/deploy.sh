@@ -2,14 +2,18 @@
 # Выкладка VIRTUALOFF Remote на боевой сервер.
 #
 #   bash scripts/deploy.sh [сервисы...]     по умолчанию: console edge
+#   сервисы: console edge engine-server turn certbot remote-service postgres db-backup
 #
 # Что делает:
-#   1. Упаковывает закоммиченный HEAD (только engine/public, engine/web, apps/web).
+#   1. Упаковывает закоммиченный HEAD (только engine/public, engine/web, apps/web,
+#      services/remote-service).
 #   2. Загружает архив в уникальную папку /tmp/remote-desk-upload-* и сверяет sha256.
-#   3. Собирает образ консоли из архива: внутри сборки идут тесты и проверка типов.
+#   3. Собирает образы консоли и remote-service из архива (если они названы): внутри
+#      сборки идут тесты и проверка типов. Проверяет compose.yaml с текущим .env.
 #      Если что-то не прошло — выкладка прерывается ДО изменений, работает старая версия.
-#   4. Раскладывает файлы в стек (настройки .env, сертификаты и данные не трогает),
+#   4. Раскладывает файлы в стек (настройки .env, сертификаты, база и копии не трогает),
 #      пересоздаёт только названные сервисы, ждёт «healthy», печатает сводку.
+#      Для remote-service дополнительно проверяет, что рабочая роль не может править журнал.
 #   5. Убирает за собой: папку в /tmp, висящие образы и старый кэш сборки.
 #
 # Вход — только по SSH-ключу (алиас из ~/.ssh/config). Пароли не нужны.
@@ -22,7 +26,7 @@ SSH=(ssh -o BatchMode=yes "$HOST")
 
 for service in $SERVICES; do
   case "$service" in
-    console|edge|engine-server|turn|certbot) ;;
+    console|edge|engine-server|turn|certbot|remote-service|postgres|db-backup) ;;
     *) echo "FAIL: неизвестный сервис '$service'" >&2; exit 1 ;;
   esac
 done
@@ -37,7 +41,7 @@ SHA="$(git rev-parse --short HEAD)"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 ARCHIVE="$WORK/release-$SHA.tar.gz"
-git archive --format=tar.gz -o "$ARCHIVE" HEAD engine/public engine/web apps/web
+git archive --format=tar.gz -o "$ARCHIVE" HEAD engine/public engine/web apps/web services/remote-service
 SUM="$(sha256sum "$ARCHIVE" | cut -d' ' -f1)"
 
 REMOTE_DIR="$("${SSH[@]}" 'mktemp -d /tmp/remote-desk-upload-XXXXXX')"
@@ -70,13 +74,29 @@ if echo " $SERVICES " | grep -q " console "; then
     exit 1
   fi
 fi
+if echo " $SERVICES " | grep -q " remote-service "; then
+  if ! docker build -q -t vo/remote-service:prod src/services/remote-service >build-rs.log 2>&1; then
+    echo "FAIL: сборка remote-service не прошла (тесты или типы), стек не тронут"
+    tail -n 30 build-rs.log
+    exit 1
+  fi
+fi
 
-# Раскладка файлов. .env, data, letsencrypt, acme, log — не трогаем.
+# Новый compose.yaml должен читаться с текущим .env (например, заданы пароли базы).
+if ! docker compose -f src/engine/public/compose.yaml --project-directory "\$STACK_DIR" config -q; then
+  echo "FAIL: новый compose.yaml не сходится с .env на сервере (см. .env.example), стек не тронут"
+  exit 1
+fi
+
+# Раскладка файлов. .env, data, letsencrypt, acme, log, pgdata, backups — не трогаем.
 cd "\$STACK_DIR"
-for f in compose.yaml console.conf.template edge.conf.template install-cert.sh .env.example README.md; do
+for f in compose.yaml console.conf.template edge.conf.template install-cert.sh db-backup.sh .env.example README.md; do
   cp "\$DIR/src/engine/public/\$f" "\$f"
 done
+rsync -a --delete "\$DIR/src/engine/public/postgres-init/" postgres-init/
+mkdir -p backups
 rsync -a --delete "\$DIR/src/apps/web/" console-src/
+rsync -a --delete "\$DIR/src/services/remote-service/" remote-service-src/
 rm -rf web.old && cp -a web web.old
 rsync -a --delete \
   --exclude tests --exclude docs --exclude scripts \
@@ -94,5 +114,17 @@ for _ in \$(seq 1 30); do
 done
 docker compose ps --format '{{.Service}}: {{.Status}}'
 [ -z "\$unhealthy" ] || { echo "FAIL: не все сервисы поднялись"; exit 1; }
+
+# Журнал только дописывается: у рабочей роли не должно быть прав на правку и удаление.
+if echo " $SERVICES " | grep -q " remote-service "; then
+  rights="\$(docker compose exec -T postgres psql -U postgres -d remote -tAc \
+    "SELECT CASE WHEN to_regclass('public.journal') IS NULL THEN 'нет таблицы'
+                 WHEN has_table_privilege('remote_app', 'public.journal', 'UPDATE')
+                   OR has_table_privilege('remote_app', 'public.journal', 'DELETE')
+                   OR has_table_privilege('remote_app', 'public.journal', 'TRUNCATE') THEN 'есть правка'
+                 ELSE 'ok' END")"
+  [ "\$rights" = "ok" ] || { echo "FAIL: права на журнал: \$rights"; exit 1; }
+  echo "Журнал: рабочая роль может только читать и дописывать"
+fi
 echo "OK: выложен $SHA"
 EOF
