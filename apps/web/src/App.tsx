@@ -1,9 +1,12 @@
 import { Route, Routes } from "react-router-dom";
+import { AuthProvider } from "./auth/AuthContext";
+import { RequireAuth } from "./auth/RequireAuth";
 import { AppLayout } from "./layout/AppLayout";
 import { ALL_NAV } from "./layout/navigation";
 import { OrgProvider } from "./layout/OrgContext";
 import { DevicesPage } from "./pages/DevicesPage";
 import { HomePage } from "./pages/HomePage";
+import { LoginPage } from "./pages/LoginPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { QuickConnectPage } from "./pages/QuickConnectPage";
 import { SessionsPage } from "./pages/SessionsPage";
@@ -13,25 +16,31 @@ import { WallPage } from "./pages/WallPage";
 
 export function App() {
   return (
-    <OrgProvider>
-      <Routes>
-        {/* Окно сеанса — на весь экран, без меню. */}
-        <Route path="session/:deviceId" element={<SessionWindowPage />} />
-        <Route element={<AppLayout />}>
-          <Route index element={<HomePage />} />
-          <Route path="quick" element={<QuickConnectPage />} />
-          <Route path="devices" element={<DevicesPage />} />
-          <Route path="sessions" element={<SessionsPage />} />
-          <Route path="wall" element={<WallPage />} />
-          {ALL_NAV.filter((item) => item.section).map((item) => (
-            <Route key={item.path} path={item.path.slice(1)} element={<SettingsPage section={item.section} />} />
-          ))}
-          {ALL_NAV.filter((item) => item.soon).map((item) => (
-            <Route key={item.path} path={item.path.slice(1)} element={<PlaceholderPage title={item.label} />} />
-          ))}
-          <Route path="*" element={<PlaceholderPage title="Страница не найдена" />} />
-        </Route>
-      </Routes>
-    </OrgProvider>
+    <AuthProvider>
+      <OrgProvider>
+        <Routes>
+          <Route path="login" element={<LoginPage />} />
+          {/* Всё остальное — только после входа. */}
+          <Route element={<RequireAuth />}>
+            {/* Окно сеанса — на весь экран, без меню. */}
+            <Route path="session/:deviceId" element={<SessionWindowPage />} />
+            <Route element={<AppLayout />}>
+              <Route index element={<HomePage />} />
+              <Route path="quick" element={<QuickConnectPage />} />
+              <Route path="devices" element={<DevicesPage />} />
+              <Route path="sessions" element={<SessionsPage />} />
+              <Route path="wall" element={<WallPage />} />
+              {ALL_NAV.filter((item) => item.section).map((item) => (
+                <Route key={item.path} path={item.path.slice(1)} element={<SettingsPage section={item.section} />} />
+              ))}
+              {ALL_NAV.filter((item) => item.soon).map((item) => (
+                <Route key={item.path} path={item.path.slice(1)} element={<PlaceholderPage title={item.label} />} />
+              ))}
+              <Route path="*" element={<PlaceholderPage title="Страница не найдена" />} />
+            </Route>
+          </Route>
+        </Routes>
+      </OrgProvider>
+    </AuthProvider>
   );
 }

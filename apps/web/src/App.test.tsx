@@ -10,27 +10,27 @@ import { SessionsPage } from "./pages/SessionsPage";
 describe("console shell", () => {
   it("shows the menu, the desk status and the home page", async () => {
     renderWithApi(<App />);
-    const nav = screen.getByRole("navigation", { name: "Разделы" });
+    const nav = await screen.findByRole("navigation", { name: "Разделы" });
     expect(within(nav).getByRole("link", { name: "Главная" })).toHaveAttribute("aria-current", "page");
     expect(await screen.findByText("Идут сейчас")).toBeInTheDocument();
     expect(await screen.findByText("Связан с Service Desk")).toBeInTheDocument();
   });
 
-  it("opens a section that is not in the mockup as a placeholder", () => {
+  it("opens a section that is not in the mockup as a placeholder", async () => {
     renderWithApi(<App />, { route: "/organizations" });
-    expect(screen.getByText(/в разработке/)).toBeInTheDocument();
+    expect(await screen.findByText(/в разработке/)).toBeInTheDocument();
   });
 
   it("opens settings sections instead of placeholders", async () => {
     renderWithApi(<App />, { route: "/policies" });
-    expect(screen.getByRole("heading", { name: "Настройки удалённого доступа" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Настройки удалённого доступа" })).toBeInTheDocument();
     expect(await screen.findByText("Правила по клиентам")).toBeInTheDocument();
   });
 
   it("searches devices from the header", async () => {
     const user = userEvent.setup();
     renderWithApi(<App />);
-    await user.type(screen.getByRole("searchbox"), "SRV{Enter}");
+    await user.type(await screen.findByRole("searchbox"), "SRV{Enter}");
     const list = await screen.findByRole("region", { name: "Список устройств" });
     expect(await within(list).findByText("SRV-1C")).toBeInTheDocument();
     expect(within(list).queryByText("KASSA-03")).not.toBeInTheDocument();
