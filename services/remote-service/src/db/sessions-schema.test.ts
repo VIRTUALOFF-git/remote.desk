@@ -1,0 +1,57 @@
+import { createTestDb, type TestDb } from "../../test/db";
+import { devices, engineers, quickCodes, remoteSessions } from "./schema";
+
+let t: TestDb;
+let engineerId: string;
+let deviceId: string;
+
+beforeAll(async () => {
+  t = await createTestDb();
+  [{ id: engineerId }] = await t.db
+    .insert(engineers)
+    .values({ login: "ivanov", name: "Иванов", passwordHash: "x" })
+    .returning({ id: engineers.id });
+  [{ id: deviceId }] = await t.db
+    .insert(devices)
+    .values({ engineId: "100200300", name: "БУХ-01" })
+    .returning({ id: devices.id });
+});
+afterAll(() => t.close());
+
+const inFuture = () => new Date(Date.now() + 60_000);
+
+test("ID компьютера уникален", async () => {
+  await expect(t.db.insert(devices).values({ engineId: "100200300", name: "Дубль" })).rejects.toThrow();
+});
+
+test("сеанс по умолчанию — через агента и без конца", async () => {
+  const [row] = await t.db.insert(remoteSessions).values({ deviceId, engineerId }).returning();
+  expect(row).toMatchObject({ kind: "agent", endedAt: null, billMinutes: null, quickCodeId: null });
+});
+
+test("минуты не меньше 0", async () => {
+  await expect(t.db.insert(remoteSessions).values({ deviceId, engineerId, billMinutes: -1 })).rejects.toThrow();
+});
+
+test("двух живых кодов с одинаковым хешем быть не может", async () => {
+  await t.db.insert(quickCodes).values({ codeHash: "h1", engineerId, expiresAt: inFuture() });
+  await expect(t.db.insert(quickCodes).values({ codeHash: "h1", engineerId, expiresAt: inFuture() })).rejects.toThrow();
+});
+
+test("использованный код не мешает новому с тем же хешем", async () => {
+  await t.db.insert(quickCodes).values({ codeHash: "h2", engineerId, expiresAt: inFuture(), usedAt: new Date() });
+  await expect(
+    t.db.insert(quickCodes).values({ codeHash: "h2", engineerId, expiresAt: inFuture() }),
+  ).resolves.toBeDefined();
+});
+
+test("по одному коду — не больше одного сеанса", async () => {
+  const [code] = await t.db
+    .insert(quickCodes)
+    .values({ codeHash: "h3", engineerId, expiresAt: inFuture(), usedAt: new Date() })
+    .returning();
+  await t.db.insert(remoteSessions).values({ engineerId, kind: "one-time", quickCodeId: code.id });
+  await expect(
+    t.db.insert(remoteSessions).values({ engineerId, kind: "one-time", quickCodeId: code.id }),
+  ).rejects.toThrow();
+});

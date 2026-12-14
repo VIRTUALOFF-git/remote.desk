@@ -8,7 +8,15 @@ export type JournalAction =
   | "auth.logout"
   | "engineer.created"
   | "engineer.updated"
-  | "engineer.password_reset";
+  | "engineer.password_reset"
+  // Сеансы, коды быстрого подключения.
+  | "session.started"
+  | "session.ended"
+  | "session.auto_closed"
+  | "session.denied"
+  | "quick_code.issued"
+  | "quick_code.redeemed"
+  | "quick_code.redeem_failed";
 
 export interface JournalEntry {
   readonly engineerId: string | null;
