@@ -30,9 +30,12 @@ async function runMigrations(config: AppConfig, servicePool: Pool): Promise<void
 async function bootstrap(): Promise<void> {
   const config = loadConfig(process.env);
   const pool = new Pool({ connectionString: config.DATABASE_URL });
+  // Обрыв простаивающего соединения с базой не должен ронять процесс: пул откроет новое.
+  pool.on("error", (error) => console.error("База: соединение оборвалось:", error.message));
   await runMigrations(config, pool);
   const app = await createApp(drizzle(pool, { schema }), config);
   app.enableShutdownHooks();
+  process.once("beforeExit", () => void pool.end());
   await app.listen(config.PORT, "0.0.0.0");
 }
 

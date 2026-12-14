@@ -11,6 +11,10 @@ export function ok<T>(data: T): ApiResponse<T> {
   return { success: true, data, error: null };
 }
 
+export function fail(error: string): ApiResponse<never> {
+  return { success: false, data: null, error };
+}
+
 /** Проверка входных данных схемой zod на границе API. */
 export class ZodPipe<T> implements PipeTransform<unknown, T> {
   constructor(private readonly schema: ZodType<T, ZodTypeDef, unknown>) {}

@@ -1,5 +1,11 @@
 # Веб-консоль инженера. Все пути отдают index.html — переходы между экранами делает сама страница.
 # Заголовки повторены в каждом location: nginx не наследует add_header, если он есть ниже.
+
+# Ограничение частоты запросов с одного адреса. Вход и ввод кода быстрого подключения —
+# строже всего: это перебор паролей и кодов. Сам сервис тоже считает попытки (вторая защита).
+limit_req_zone $binary_remote_addr zone=vo_api:10m rate=20r/s;
+limit_req_zone $binary_remote_addr zone=vo_guess:10m rate=10r/m;
+
 server {
     listen 8444 ssl;
     http2 on;
@@ -36,7 +42,9 @@ server {
         sub_filter '<script src="control.js' '<script src="local-config.js"></script><script src="control.js';
         add_header Cache-Control "no-cache" always;
         add_header X-Content-Type-Options nosniff always;
-        add_header X-Frame-Options DENY always;
+        # Окно сеанса консоли встраивает просмотрщик (?embed=1) — разрешаем только со своего адреса.
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Content-Security-Policy "frame-ancestors 'self'" always;
         add_header Referrer-Policy no-referrer always;
         add_header Strict-Transport-Security "max-age=31536000" always;
         try_files $uri $uri/ =404;
@@ -65,10 +73,15 @@ server {
     # API консоли — remote-service. Имя сервиса nginx ищет у DNS Docker (127.0.0.11)
     # при каждом запросе, а не при старте: если сервиса нет или он упал, консоль
     # всё равно запускается и отдаёт страницу, а /api/ отвечает 502.
+    # resolver и адрес — на уровне server, чтобы их видели и вложенные location.
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    resolver_timeout 3s;
+    set $remote_service_upstream http://remote-service:3000;
+
     location /api/ {
-        resolver 127.0.0.11 valid=10s ipv6=off;
-        resolver_timeout 3s;
-        set $remote_service_upstream http://remote-service:3000;
+        limit_req zone=vo_api burst=40 nodelay;
+        limit_req_status 429;
+        error_page 429 = @api_too_many;
         # Адрес в переменной без пути — запрос уходит с исходным путем /api/...
         proxy_pass $remote_service_upstream;
         proxy_http_version 1.1;
@@ -90,6 +103,25 @@ server {
         add_header X-Content-Type-Options nosniff always;
         add_header Referrer-Policy no-referrer always;
         add_header Strict-Transport-Security "max-age=31536000" always;
+
+        # Вход и ввод кода: 10 в минуту с адреса (с запасом 5 подряд). Остальное наследуется.
+        location = /api/auth/login {
+            limit_req zone=vo_guess burst=5 nodelay;
+            proxy_pass $remote_service_upstream;
+        }
+        location = /api/quick-codes/redeem {
+            limit_req zone=vo_guess burst=5 nodelay;
+            proxy_pass $remote_service_upstream;
+        }
+    }
+
+    # Отказ по частоте — в формате API, чтобы консоль показала понятный текст.
+    location @api_too_many {
+        default_type application/json;
+        add_header Cache-Control "no-store" always;
+        add_header Retry-After 60 always;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        return 429 '{"success":false,"data":null,"error":"Слишком много запросов. Подождите минуту и попробуйте снова"}';
     }
 
     location /assets/ {
