@@ -2,6 +2,7 @@ import { type DynamicModule, Module } from "@nestjs/common";
 import type { AppConfig } from "./config";
 import { CoreModule } from "./core.module";
 import { type Clock, type Db, systemClock } from "./db/types";
+import { EngineersModule } from "./engineers/engineers.module";
 
 @Module({})
 export class AppModule {
@@ -11,6 +12,7 @@ export class AppModule {
       module: AppModule,
       imports: [
         CoreModule.forRoot(db, config, clock),
+        EngineersModule,
         // Модули областей — по одной строке: EngineersModule, DevicesModule, SessionsModule.
       ],
     };
