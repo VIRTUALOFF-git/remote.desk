@@ -1,0 +1,75 @@
+# remote-service: договор API (для параллельной работы)
+
+Общий договор между сервисом (`services/remote-service`) и консолью (`apps/web`). Меняется только через основного агента.
+Основа — [спецификация базы](2026-12-14-remote-service-db.md) и [план 1](../plans/2026-12-14-remote-service-1-vhod.md).
+
+## Общее
+
+- Все пути под `/api`. Ответ всегда `{ success, data, error }`. Коды: 400 неверные данные, 401 не вошёл, 403 нет прав, 404 не найдено, 409 конфликт, 429 слишком много попыток.
+- Вход — cookie `vo_session` (HttpOnly, SameSite=Strict, Path=/api). Консоль шлёт запросы с `credentials: "include"`, тело — JSON.
+- Время — строки ISO 8601 (UTC). Идентификаторы — uuid.
+- Права (`src/auth/roles.ts`): `view`, `connect`, `manage-devices` — у всех; `connect-unattended` — старший и админ; `manage-engineers`, `manage-policies` — только админ.
+
+## Устройство кода сервиса (обязательно для всех агентов)
+
+- `src/db/schema/index.ts` реэкспортирует файлы схемы: `core.ts` (инженеры, входы, журнал), `devices.ts`, `sessions.ts`. Каждый агент правит только свой файл и одну строку в `index.ts`.
+- `CoreModule` (глобальный) отдаёт `DB`, `CLOCK`, `APP_CONFIG`, `AuthService`. Каждая область — свой Nest-модуль (`EngineersModule`, `DevicesModule`, `SessionsModule`), подключается одной строкой в `AppModule`.
+- События журнала — через `appendJournal`; новые значения добавляются в `JournalAction`.
+- **Миграции в ветках не коммитить** (папку `drizzle/` не трогать, кроме основы). Для тестов `test/db.ts` создаёт таблицы из текущей схемы; общий набор миграций генерирует основной агент после слияния.
+
+## Вход и инженеры
+
+| Метод и путь | Тело | Ответ `data` | Право |
+|---|---|---|---|
+| `POST /auth/login` | `{ login, password }` | `Engineer` | открыт |
+| `POST /auth/logout` | — | `null` | вошёл |
+| `GET /auth/me` | — | `Engineer` | вошёл |
+| `GET /engineers` | — | `EngineerView[]` | manage-engineers |
+| `POST /engineers` | `{ login, name, role, password }` | `EngineerView` (201) | manage-engineers |
+| `PATCH /engineers/:id` | `{ name?, role?, active? }` | `EngineerView` | manage-engineers |
+| `POST /engineers/:id/password` | `{ password }` | `null` | manage-engineers |
+
+`Engineer = { id, login, name, role: "engineer"|"senior"|"admin" }`; `EngineerView = Engineer & { active, createdAt }`.
+
+## Организации, группы, устройства
+
+| Метод и путь | Тело / параметры | Ответ `data` | Право |
+|---|---|---|---|
+| `GET /organizations` | — | `Organization[]` | view |
+| `POST /organizations` | `{ name }` | `Organization` (201) | manage-devices |
+| `PATCH /organizations/:id` | `{ name?, archived?, consentMode? }` | `Organization` | manage-devices; `consentMode` — manage-policies |
+| `GET /organizations/:id/groups` | — | `Group[]` | view |
+| `POST /organizations/:id/groups` | `{ name }` | `Group` (201) | manage-devices |
+| `PATCH /groups/:id` | `{ name }` | `Group` | manage-devices |
+| `GET /devices` | `?organizationId=&unassigned=true&q=` | `Device[]` | view |
+| `GET /devices/:id` | — | `Device` | view |
+| `POST /devices` | `{ engineId, name, organizationId, groupId?, kind? }` | `Device` (201); 409 если `engineId` занят | manage-devices |
+| `PATCH /devices/:id` | `{ name?, organizationId?, groupId?, kind? }` | `Device` | manage-devices |
+
+- `Organization = { id, name, source: "own"|"service-desk", consentMode: "always"|"unattended-servers", archived, devices, online }`
+- `Group = { id, organizationId, name, devices }`
+- `Device = { id, engineId, name, userName, os, agentVersion, kind: "workstation"|"server", organizationId, organizationName, groupId, groupName, source: "agent"|"manual", online, lastSeenAt }` — `organizationId: null` значит «Неразобранные»; `online` = `lastSeenAt` не старше 2 минут. Смена организации сбрасывает группу.
+- Раз в минуту сервис читает список ПК у сервера соединения (служебный API на `127.0.0.1`, вход логином/паролем администратора сервера соединения из `.env`): новые ID → «Неразобранные», у известных обновляются `lastSeenAt`, версия, система. Сбой чтения — запись в лог, без падения.
+
+## Сеансы, коды, журнал
+
+| Метод и путь | Тело / параметры | Ответ `data` | Право |
+|---|---|---|---|
+| `POST /sessions` | `{ deviceId, ticket?, unattended?: boolean }` | `Session` (201) | connect; при `unattended` — connect-unattended, устройство `server`, у организации `unattended-servers`, иначе 403 |
+| `POST /sessions/:id/end` | `{ billMinutes?, note? }` | `Session`; 409 если уже закончен; закончить может тот, кто начал, или админ | connect |
+| `GET /sessions` | `?from=&to=&deviceId=&engineerId=&limit=` | `Session[]` (новые сверху, limit ≤ 200, по умолчанию 50) | view |
+| `POST /quick-codes` | `{ ticket? }` | `{ id, code, ticket, expiresAt }` — код показывается один раз | connect |
+| `GET /quick-codes/active` | — | `{ id, ticket, expiresAt }[]` — свои живые коды | connect |
+| `POST /quick-codes/redeem` | `{ code }` | `{ sessionId, engineerName }`; 404 неверный/истёкший/использованный | открыт; не больше 10 попыток за 15 минут с адреса (429) |
+| `GET /journal` | `?from=&to=&engineerId=&action=&limit=&before=` | `JournalEntry[]` (новые сверху, limit ≤ 200, `before` — id для листания) | view |
+
+- `Session = { id, deviceId, deviceName, organizationName, engineerId, engineerName, kind: "agent"|"one-time", ticket, startedAt, endedAt, billMinutes, note }`
+- `JournalEntry = { id, at, engineerId, engineerName, action, targetType, targetId, details, ip }`
+- Незакрытый сеанс старше 12 часов сервис закрывает сам (проверка раз в 10 минут) с записью `session.auto_closed`.
+- Код — 6 цифр, живёт 15 минут, хранится хеш; двух живых одинаковых не бывает (при совпадении — новый).
+
+## Консоль
+
+- `httpApi.ts` реализует `RemoteApi` через эти пути; то, чего в API пока нет (записи экрана, стена, состояние серверов), берёт из тестовой реализации.
+- Выбор реализации: `VITE_API=mock` — тестовые данные (тесты, разработка); иначе настоящий API.
+- 401 на любом запросе → экран входа `/login`.
