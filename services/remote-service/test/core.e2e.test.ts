@@ -10,6 +10,7 @@ import { APP_CONFIG, type AppConfig } from "../src/config";
 import { CoreModule } from "../src/core.module";
 import { engineers } from "../src/db/schema";
 import { CLOCK, type Clock, DB, type Db } from "../src/db/types";
+import { testConfig } from "./config";
 import { createTestDb, type TestDb } from "./db";
 
 // Так подключаются модули областей (EngineersModule, DevicesModule, SessionsModule):
@@ -40,7 +41,7 @@ class ProbeController {
 class ProbeModule {}
 
 const FIXED = new Date("2026-12-14T10:00:00Z");
-const config: AppConfig = { DATABASE_URL: "postgres://u:u@localhost:5432/u", PORT: 4321, COOKIE_SECURE: false };
+const config: AppConfig = testConfig({ PORT: 4321, COOKIE_SECURE: false });
 
 let t: TestDb;
 let app: INestApplication;

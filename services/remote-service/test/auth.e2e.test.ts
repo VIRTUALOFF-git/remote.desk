@@ -3,6 +3,7 @@ import request from "supertest";
 import { hashPassword } from "../src/auth/password";
 import { createApp } from "../src/create-app";
 import { engineers } from "../src/db/schema";
+import { testConfig } from "./config";
 import { createTestDb, type TestDb } from "./db";
 
 let t: TestDb;
@@ -13,7 +14,7 @@ beforeAll(async () => {
   await t.db
     .insert(engineers)
     .values({ login: "petrov", name: "Пётр Петров", passwordHash: await hashPassword("пароль-петра-1") });
-  app = await createApp(t.db, { DATABASE_URL: "postgres://u:u@localhost:5432/u", PORT: 1, COOKIE_SECURE: true }, { logger: false });
+  app = await createApp(t.db, testConfig(), { logger: false });
 });
 afterAll(async () => {
   await app.close();
