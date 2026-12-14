@@ -4,8 +4,7 @@ import { useAuth } from "../auth/AuthContext";
 import { AuthPending, AuthScreen } from "../auth/RequireAuth";
 import { loginErrorText, returnPath } from "../domain/auth";
 import { Button } from "../ui/Button";
-
-const FIELD = "h-10 rounded-control border border-line px-3 text-sm text-ink focus:border-brand focus:outline-none";
+import { ErrorText, TextField } from "../ui/Field";
 
 /** Экран входа: логин и пароль инженера в сервисе. */
 export function LoginPage() {
@@ -49,19 +48,9 @@ export function LoginPage() {
           </div>
         </div>
         <h1 className="text-xl font-bold">Вход в консоль</h1>
-        <label className="flex flex-col gap-1 text-xs text-ink-muted">
-          Логин
-          <input value={name} onChange={(event) => setName(event.target.value)} autoComplete="username" autoFocus className={FIELD} />
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-ink-muted">
-          Пароль
-          <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" className={FIELD} />
-        </label>
-        {error && (
-          <p role="alert" className="rounded-control bg-red-50 px-3 py-2 text-sm text-red-800">
-            {error}
-          </p>
-        )}
+        <TextField label="Логин" value={name} onChange={(event) => setName(event.target.value)} autoComplete="username" autoFocus />
+        <TextField label="Пароль" type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" />
+        <ErrorText>{error}</ErrorText>
         <Button type="submit" variant="primary" disabled={busy}>
           {busy ? "Входим…" : "Войти"}
         </Button>

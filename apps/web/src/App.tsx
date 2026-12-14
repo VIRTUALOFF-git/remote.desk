@@ -5,6 +5,7 @@ import { AppLayout } from "./layout/AppLayout";
 import { ALL_NAV } from "./layout/navigation";
 import { OrgProvider } from "./layout/OrgContext";
 import { DevicesPage } from "./pages/DevicesPage";
+import { EngineersPage } from "./pages/engineers/EngineersPage";
 import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
@@ -32,6 +33,7 @@ export function App() {
               <Route path="unassigned" element={<UnassignedPage />} />
               <Route path="sessions" element={<SessionsPage />} />
               <Route path="wall" element={<WallPage />} />
+              <Route path="engineers" element={<EngineersPage />} />
               {ALL_NAV.filter((item) => item.section).map((item) => (
                 <Route key={item.path} path={item.path.slice(1)} element={<SettingsPage section={item.section} />} />
               ))}
