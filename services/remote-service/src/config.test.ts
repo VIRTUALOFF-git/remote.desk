@@ -1,4 +1,4 @@
-import { loadConfig, migrationUrl } from "./config";
+import { engineAdmin, loadConfig, migrationUrl } from "./config";
 
 const URL = "postgres://u:p@localhost:5432/remote";
 const OWNER_URL = "postgres://owner:p@localhost:5432/remote";
@@ -36,6 +36,40 @@ describe("loadConfig", () => {
 
   test("неверная строка для миграций — ошибка", () => {
     expect(() => loadConfig({ DATABASE_URL: URL, MIGRATION_DATABASE_URL: "не-адрес" })).toThrow();
+  });
+});
+
+describe("служебный API сервера соединения", () => {
+  const ENGINE = {
+    ENGINE_ADMIN_URL: "https://engine.example.test:9100",
+    ENGINE_ADMIN_USERNAME: "admin",
+    ENGINE_ADMIN_PASSWORD: "секрет",
+  };
+
+  test("все три значения заданы — синхронизация включена", () => {
+    const config = loadConfig({ DATABASE_URL: URL, ...ENGINE });
+    expect(engineAdmin(config)).toEqual({ url: "https://engine.example.test:9100", username: "admin", password: "секрет" });
+  });
+
+  test("без адреса — выключена, лишних ключей нет", () => {
+    const config = loadConfig({ DATABASE_URL: URL, ENGINE_ADMIN_URL: "", ENGINE_ADMIN_USERNAME: "", ENGINE_ADMIN_PASSWORD: "" });
+    expect(config).not.toHaveProperty("ENGINE_ADMIN_URL");
+    expect(config).not.toHaveProperty("ENGINE_ADMIN_USERNAME");
+    expect(engineAdmin(config)).toBeNull();
+  });
+
+  test("адрес есть, а учётки нет — выключена, но сервис стартует", () => {
+    const config = loadConfig({ DATABASE_URL: URL, ENGINE_ADMIN_URL: ENGINE.ENGINE_ADMIN_URL, ENGINE_ADMIN_PASSWORD: "" });
+    expect(engineAdmin(config)).toBeNull();
+  });
+
+  test("косая черта в конце адреса убирается", () => {
+    const config = loadConfig({ DATABASE_URL: URL, ...ENGINE, ENGINE_ADMIN_URL: "https://engine.example.test:9100/" });
+    expect(engineAdmin(config)?.url).toBe("https://engine.example.test:9100");
+  });
+
+  test("неверный адрес — ошибка при старте", () => {
+    expect(() => loadConfig({ DATABASE_URL: URL, ...ENGINE, ENGINE_ADMIN_URL: "не-адрес" })).toThrow();
   });
 });
 

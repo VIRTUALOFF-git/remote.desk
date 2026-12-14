@@ -1,0 +1,163 @@
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { and, asc, eq, ilike, isNull, or, type SQL } from "drizzle-orm";
+import { deviceGroups, devices, organizations } from "../db/schema";
+import { CLOCK, type Clock, DB, type Db, type DbOrTx } from "../db/types";
+import { appendJournal } from "../journal/journal";
+import { isUniqueViolation } from "./db-errors";
+import type { Actor } from "./organizations.service";
+import { type DeviceView, toDeviceView } from "./views";
+
+type DeviceKind = "workstation" | "server";
+
+export interface DeviceFilter {
+  readonly organizationId?: string;
+  readonly unassigned?: boolean;
+  readonly q?: string;
+}
+
+export interface NewDevice {
+  readonly engineId: string;
+  readonly name: string;
+  readonly organizationId: string;
+  readonly groupId?: string | null;
+  readonly kind?: DeviceKind;
+}
+
+export interface DeviceChanges {
+  readonly name?: string;
+  readonly organizationId?: string | null;
+  readonly groupId?: string | null;
+  readonly kind?: DeviceKind;
+}
+
+const DEVICE_NOT_FOUND = "Устройство не найдено";
+const ORG_NOT_FOUND = "Организация не найдена";
+const GROUP_NOT_FOUND = "Группа не найдена";
+const GROUP_OTHER_ORG = "Группа относится к другой организации";
+const GROUP_NEEDS_ORG = "Группу можно выбрать только у устройства с организацией";
+const engineIdTaken = (engineId: string) => `Компьютер с ID ${engineId} уже есть в списке`;
+
+/** Экранирует %, _ и \ для поиска по подстроке. */
+export function likePattern(q: string): string {
+  return `%${q.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
+}
+
+/** Устройства: список, карточка, ручное добавление, правка и раскладка «Неразобранных». */
+@Injectable()
+export class DevicesService {
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    @Inject(CLOCK) private readonly clock: Clock,
+  ) {}
+
+  async list(filter: DeviceFilter): Promise<DeviceView[]> {
+    const conditions: SQL[] = [];
+    if (filter.organizationId !== undefined) conditions.push(eq(devices.organizationId, filter.organizationId));
+    if (filter.unassigned === true) conditions.push(isNull(devices.organizationId));
+    if (filter.q !== undefined && filter.q !== "") {
+      const pattern = likePattern(filter.q);
+      conditions.push(
+        or(ilike(devices.name, pattern), ilike(devices.engineId, pattern), ilike(devices.userName, pattern)) as SQL,
+      );
+    }
+    const rows = await this.selectWithNames(this.db)
+      .where(and(...conditions))
+      .orderBy(asc(devices.name), asc(devices.engineId));
+    const now = this.clock.now();
+    return rows.map((row) => toDeviceView(row, now));
+  }
+
+  async get(id: string): Promise<DeviceView> {
+    return this.view(this.db, id);
+  }
+
+  async create(input: NewDevice, actor: Actor): Promise<DeviceView> {
+    try {
+      return await this.db.transaction(async (tx) => {
+        await this.checkPlacement(tx, input.organizationId, input.groupId ?? null);
+        const [taken] = await tx.select({ id: devices.id }).from(devices).where(eq(devices.engineId, input.engineId));
+        if (taken !== undefined) throw new ConflictException(engineIdTaken(input.engineId));
+        const [created] = await tx
+          .insert(devices)
+          .values({
+            engineId: input.engineId,
+            name: input.name,
+            organizationId: input.organizationId,
+            groupId: input.groupId ?? null,
+            kind: input.kind ?? "workstation",
+            source: "manual",
+          })
+          .returning();
+        await appendJournal(tx, {
+          engineerId: actor.engineerId,
+          action: "device.created",
+          targetType: "device",
+          targetId: created.id,
+          details: { ...input },
+          ip: actor.ip,
+        });
+        return this.view(tx, created.id);
+      });
+    } catch (error) {
+      // Гонка двух одновременных добавлений одного ID.
+      if (isUniqueViolation(error)) throw new ConflictException(engineIdTaken(input.engineId));
+      throw error;
+    }
+  }
+
+  async update(id: string, changes: DeviceChanges, actor: Actor): Promise<DeviceView> {
+    return this.db.transaction(async (tx) => {
+      const [current] = await tx.select().from(devices).where(eq(devices.id, id)).limit(1);
+      if (current === undefined) throw new NotFoundException(DEVICE_NOT_FOUND);
+
+      const organizationId = changes.organizationId === undefined ? current.organizationId : changes.organizationId;
+      const moved = organizationId !== current.organizationId;
+      // Смена организации сбрасывает группу, если новую не указали в том же запросе.
+      const groupId = changes.groupId !== undefined ? changes.groupId : moved ? null : current.groupId;
+      if (changes.organizationId !== undefined || changes.groupId !== undefined) {
+        await this.checkPlacement(tx, organizationId, groupId);
+      }
+
+      await tx
+        .update(devices)
+        .set({ name: changes.name, kind: changes.kind, organizationId, groupId })
+        .where(eq(devices.id, id));
+      await appendJournal(tx, {
+        engineerId: actor.engineerId,
+        action: moved ? "device.assigned" : "device.updated",
+        targetType: "device",
+        targetId: id,
+        details: moved ? { ...changes, from: current.organizationId, to: organizationId, groupId } : { ...changes },
+        ip: actor.ip,
+      });
+      return this.view(tx, id);
+    });
+  }
+
+  /** Организация существует, группа (если есть) — из неё же. */
+  private async checkPlacement(tx: DbOrTx, organizationId: string | null, groupId: string | null): Promise<void> {
+    if (organizationId !== null) {
+      const [org] = await tx.select({ id: organizations.id }).from(organizations).where(eq(organizations.id, organizationId));
+      if (org === undefined) throw new NotFoundException(ORG_NOT_FOUND);
+    }
+    if (groupId === null) return;
+    if (organizationId === null) throw new BadRequestException(GROUP_NEEDS_ORG);
+    const [group] = await tx.select().from(deviceGroups).where(eq(deviceGroups.id, groupId));
+    if (group === undefined) throw new NotFoundException(GROUP_NOT_FOUND);
+    if (group.organizationId !== organizationId) throw new BadRequestException(GROUP_OTHER_ORG);
+  }
+
+  private selectWithNames(db: DbOrTx) {
+    return db
+      .select({ device: devices, organizationName: organizations.name, groupName: deviceGroups.name })
+      .from(devices)
+      .leftJoin(organizations, eq(organizations.id, devices.organizationId))
+      .leftJoin(deviceGroups, eq(deviceGroups.id, devices.groupId));
+  }
+
+  private async view(db: DbOrTx, id: string): Promise<DeviceView> {
+    const [row] = await this.selectWithNames(db).where(eq(devices.id, id)).limit(1);
+    if (row === undefined) throw new NotFoundException(DEVICE_NOT_FOUND);
+    return toDeviceView(row, this.clock.now());
+  }
+}

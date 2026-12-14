@@ -8,7 +8,15 @@ export type JournalAction =
   | "auth.logout"
   | "engineer.created"
   | "engineer.updated"
-  | "engineer.password_reset";
+  | "engineer.password_reset"
+  | "organization.created"
+  | "organization.updated"
+  | "group.created"
+  | "group.updated"
+  | "device.created"
+  | "device.updated"
+  | "device.assigned"
+  | "device.imported";
 
 export interface JournalEntry {
   readonly engineerId: string | null;

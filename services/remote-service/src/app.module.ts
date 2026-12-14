@@ -3,6 +3,7 @@ import type { AppConfig } from "./config";
 import { CoreModule } from "./core.module";
 import { type Clock, type Db, systemClock } from "./db/types";
 import { EngineersModule } from "./engineers/engineers.module";
+import { DevicesModule } from "./devices/devices.module";
 
 @Module({})
 export class AppModule {
@@ -13,6 +14,7 @@ export class AppModule {
       imports: [
         CoreModule.forRoot(db, config, clock),
         EngineersModule,
+        DevicesModule,
         // Модули областей — по одной строке: EngineersModule, DevicesModule, SessionsModule.
       ],
     };
