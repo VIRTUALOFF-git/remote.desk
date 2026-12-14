@@ -1,0 +1,32 @@
+import { journal } from "../db/schema";
+import type { DbOrTx } from "../db/types";
+
+/** События журнала. Каждая область дописывает сюда свои значения. */
+export type JournalAction =
+  | "auth.login"
+  | "auth.login_failed"
+  | "auth.logout"
+  | "engineer.created"
+  | "engineer.updated"
+  | "engineer.password_reset";
+
+export interface JournalEntry {
+  readonly engineerId: string | null;
+  readonly action: JournalAction;
+  readonly targetType?: string;
+  readonly targetId?: string;
+  readonly details?: Record<string, unknown>;
+  readonly ip?: string | null;
+}
+
+/** Единственный способ писать в журнал. Внутри транзакции передавайте tx. */
+export async function appendJournal(db: DbOrTx, entry: JournalEntry): Promise<void> {
+  await db.insert(journal).values({
+    engineerId: entry.engineerId,
+    action: entry.action,
+    targetType: entry.targetType ?? null,
+    targetId: entry.targetId ?? null,
+    details: entry.details ?? {},
+    ip: entry.ip ?? null,
+  });
+}
