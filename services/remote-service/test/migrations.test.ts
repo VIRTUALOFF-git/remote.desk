@@ -1,0 +1,27 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/pglite";
+import { migrate } from "drizzle-orm/pglite/migrator";
+import * as schema from "../src/db/schema";
+import { newPglite } from "./db";
+
+// Проверяет сами файлы миграций из drizzle/: они применяются с нуля,
+// и ручная 0001 действительно запрещает правку журнала.
+test("миграции применяются и включают запрет правки журнала", async () => {
+  const client = await newPglite();
+  try {
+    const db = drizzle(client, { schema });
+    await migrate(db, { migrationsFolder: path.resolve(__dirname, "../drizzle") });
+    await db.insert(schema.journal).values({ action: "test.added" });
+    await expect(db.update(schema.journal).set({ action: "подмена" })).rejects.toThrow(/только дополнять/);
+    await expect(db.execute(sql`TRUNCATE journal`)).rejects.toThrow(/только дополнять/);
+  } finally {
+    await client.close();
+  }
+});
+
+test("ручная миграция 0001 совпадает с src/db/sql/journal-guard.sql", async () => {
+  const read = async (file: string) => (await readFile(path.resolve(__dirname, "..", file), "utf8")).replace(/\r\n/g, "\n");
+  expect(await read("drizzle/0001_journal_append_only.sql")).toBe(await read("src/db/sql/journal-guard.sql"));
+});
