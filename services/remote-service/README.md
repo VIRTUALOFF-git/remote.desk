@@ -38,6 +38,8 @@ Docker для тестов не нужен: база — PGlite (настоящ�
 - `src/app.module.ts` — `AppModule.forRoot(db, config, clock)`: подключает `CoreModule` и модули областей, по одной строке в `imports`.
 - Маршрут по умолчанию требует входа; `@Public()` — без входа, `@Requires("право")` — нужно право роли (`src/auth/roles.ts`), `@CurrentEngineer()` — кто сделал запрос.
 - Запись в журнал — только через `appendJournal` (`src/journal/journal.ts`); новые события добавляются в `JournalAction`.
+- `SessionsModule` (`src/sessions/`) — сеансы (`/api/sessions`), коды быстрого подключения (`src/quick-codes/`, `/api/quick-codes`) и чтение журнала (`/api/journal`). Незакрытые сеансы старше 12 часов закрывает таймер раз в 10 минут (`session.auto_closed`). Код гасится условным `UPDATE … WHERE used_at IS NULL`, поэтому из двух одновременных вводов успешен только один; ввод кода — не больше 10 попыток за 15 минут с адреса (счётчик в памяти).
+- Общие помощники тестов: `test/config.ts` (настройки-заглушки), `test/fixtures.ts` (часы, инженеры, организации, устройства).
 
 ## Миграции
 
