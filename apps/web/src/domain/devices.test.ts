@@ -1,9 +1,11 @@
-import { filterDevices, lastSeenLabel, type Device } from "./devices";
+import { deviceAction, filterDevices, lastSeenLabel, onlinePercent, type Device } from "./devices";
+
+const base = { os: "Windows 11", busy: false, team: "Первая линия", lastSeen: 0 } as const;
 
 const devices: Device[] = [
-  { id: "123 456 789", name: "ACC-PC01", org: "ООО «Пример»", user: "Иванов И.", os: "Windows 11", online: true, unattended: false, lastSeen: 0 },
-  { id: "987 654 321", name: "KASSA-02", org: "Тест-Маркет", user: "Касса", os: "Windows 10", online: false, unattended: true, lastSeen: 0 },
-  { id: "555 000 111", name: "DIR-MAC", org: "ООО «Пример»", user: "Петров П.", os: "macOS 15", online: true, unattended: true, lastSeen: 0 },
+  { ...base, id: "123 456 789", name: "ACC-PC01", org: "ООО «Пример»", user: "Иванов И.", online: true, access: "consent" },
+  { ...base, id: "987 654 321", name: "KASSA-02", org: "Тест-Маркет", user: "Касса", online: false, access: "unattended", team: "Выездная" },
+  { ...base, id: "555 000 111", name: "DIR-MAC", org: "ООО «Пример»", user: "Петров П.", online: true, access: "unattended", os: "macOS 15" },
 ];
 
 describe("device filters", () => {
@@ -11,8 +13,9 @@ describe("device filters", () => {
     expect(filterDevices(devices, {})).toHaveLength(3);
   });
 
-  it("filters by organization, online and unattended", () => {
+  it("filters by organization, team, online and unattended", () => {
     expect(filterDevices(devices, { org: "ООО «Пример»" }).map((d) => d.name)).toEqual(["ACC-PC01", "DIR-MAC"]);
+    expect(filterDevices(devices, { team: "Выездная" }).map((d) => d.name)).toEqual(["KASSA-02"]);
     expect(filterDevices(devices, { onlineOnly: true }).map((d) => d.name)).toEqual(["ACC-PC01", "DIR-MAC"]);
     expect(filterDevices(devices, { unattendedOnly: true }).map((d) => d.name)).toEqual(["KASSA-02", "DIR-MAC"]);
   });
@@ -21,6 +24,21 @@ describe("device filters", () => {
     expect(filterDevices(devices, { query: "kassa" }).map((d) => d.name)).toEqual(["KASSA-02"]);
     expect(filterDevices(devices, { query: "петров" }).map((d) => d.name)).toEqual(["DIR-MAC"]);
     expect(filterDevices(devices, { query: "123456" }).map((d) => d.name)).toEqual(["ACC-PC01"]);
+  });
+});
+
+describe("device action", () => {
+  it("offers to wake an offline computer, return to a busy one and connect otherwise", () => {
+    expect(deviceAction(devices[1])).toBe("wake");
+    expect(deviceAction({ ...devices[0], busy: true })).toBe("return");
+    expect(deviceAction(devices[0])).toBe("connect");
+  });
+});
+
+describe("online share", () => {
+  it("rounds the percent and survives an empty list", () => {
+    expect(onlinePercent(142, 168)).toBe(85);
+    expect(onlinePercent(0, 0)).toBe(0);
   });
 });
 

@@ -36,9 +36,38 @@ export function formatCode(value: string): string {
   return `${value.slice(0, 3)} ${value.slice(3)}`;
 }
 
-export function remainingLabel(code: QuickCode, now: number = Date.now()): string {
+export function remainingLabel(code: Pick<QuickCode, "expiresAt">, now: number = Date.now()): string {
   const seconds = Math.max(0, Math.ceil((code.expiresAt - now) / 1000));
   const mm = String(Math.floor(seconds / 60)).padStart(2, "0");
   const ss = String(seconds % 60).padStart(2, "0");
   return `${mm}:${ss}`;
+}
+
+/** Ссылка, которую получает клиент: адрес консоли + /c/ + код. */
+export function clientLink(origin: string, value: string): string {
+  return `${origin.replace(/\/+$/, "")}/c/${value}`;
+}
+
+/** Способ быстрого подключения: только показ в браузере, разовая программа или установить агент. */
+export type QuickMethod = "view-only" | "program" | "keep";
+
+export type StepState = "done" | "current" | "pending";
+
+export interface ConnectionStep {
+  readonly label: string;
+  readonly state: StepState;
+}
+
+const STEP_LABELS: Record<QuickMethod, readonly string[]> = {
+  "view-only": ["Код создан", "Клиент открыл ссылку", "Клиент выбирает, что показать", "Экран виден инженеру", "Сеанс записан в заявку"],
+  program: ["Код создан", "Клиент открыл ссылку", "Программа скачана и запущена", "Клиент разрешил подключение", "Сеанс открыт во вкладке"],
+  keep: ["Код создан", "Клиент открыл ссылку", "Агент установлен", "Компьютер появился в списке", "Сеанс открыт во вкладке"],
+};
+
+/** Ход подключения: всё до текущего шага — сделано. */
+export function connectionSteps(method: QuickMethod, current: number): ConnectionStep[] {
+  return STEP_LABELS[method].map((label, index) => ({
+    label,
+    state: index < current ? "done" : index === current ? "current" : "pending",
+  }));
 }

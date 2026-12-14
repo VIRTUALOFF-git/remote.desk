@@ -1,70 +1,150 @@
+import { useMemo, useState } from "react";
 import { useLoad } from "../api/ApiContext";
-import { FLAG_LABELS, formatDuration, sessionFlags, type SessionRecord } from "../domain/sessions";
-import { Badge } from "../ui/Badge";
-import { Card, Stat } from "../ui/Card";
+import { FLAG_LABELS, filterSessions, formatDuration, sessionFlags, sessionStats, sessionsToCsv, whenLabel, type SessionRecord } from "../domain/sessions";
+import { useOrg } from "../layout/OrgContext";
+import { Button } from "../ui/Button";
+import { Card } from "../ui/Card";
+import { Select, withAll } from "../ui/Select";
 import { StateView } from "../ui/StateView";
+import { RecordingPanel } from "./RecordingPanel";
 
-const dateFormat = new Intl.DateTimeFormat("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const MONTH = "month";
 
-function SessionsView({ sessions }: { sessions: SessionRecord[] }) {
-  const totalMinutes = sessions.reduce((sum, s) => sum + s.durationMin, 0);
-  const flagged = sessions.filter((s) => sessionFlags(s).length > 0).length;
+const sameMonth = (at: number, now: number) => new Date(at).getMonth() === new Date(now).getMonth() && new Date(at).getFullYear() === new Date(now).getFullYear();
+
+/** Скачивает CSV: с BOM, чтобы Excel понял русские буквы. */
+function downloadCsv(csv: string, name: string): void {
+  const url = URL.createObjectURL(new Blob(["﻿", csv], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function Tile({ label, value, alert = false }: { label: string; value: string; alert?: boolean }) {
+  return (
+    <div className={`rounded-card border p-4 ${alert ? "border-red-200 bg-red-50 text-red-800" : "border-line bg-white"}`}>
+      <div className={`text-[13px] ${alert ? "" : "text-ink-muted"}`}>{label}</div>
+      <div className="mt-1 text-[26px] font-bold">{value}</div>
+    </div>
+  );
+}
+
+function SessionRow({ session, now, selected, onWatch }: { session: SessionRecord; now: number; selected: boolean; onWatch: () => void }) {
+  const flags = sessionFlags(session);
+  const bad = flags.length > 0;
+  return (
+    <tr className={`border-t border-gray-100 ${selected ? "bg-brand-soft/60" : bad ? "bg-red-50/60" : ""}`}>
+      <td className="py-2.5 pl-4 text-ink-muted">{whenLabel(session.startedAt, now)}</td>
+      <td>{session.engineer}</td>
+      <td>
+        <b className="font-semibold">{session.device}</b> <span className="text-ink-muted">· {session.org}</span>
+      </td>
+      <td>{session.ticket ? `#${session.ticket}` : <span className="text-red-800">—</span>}</td>
+      <td className="tabular-nums">{formatDuration(session.durationMin)}</td>
+      <td className="text-xs">
+        {bad ? <span className="font-semibold text-red-800">{flags.map((f) => FLAG_LABELS[f]).join(" · ")}</span> : <span className="text-ink-muted">{session.note ?? "Без замечаний"}</span>}
+      </td>
+      <td className="pr-4">
+        {session.recorded ? (
+          <button type="button" className="font-semibold text-brand-dark hover:text-brand-darker" aria-label={`Смотреть запись ${session.device} ${whenLabel(session.startedAt, now)}`} onClick={onWatch}>
+            Смотреть
+          </button>
+        ) : (
+          <span className="text-ink-muted">—</span>
+        )}
+      </td>
+    </tr>
+  );
+}
+
+function SessionsView({ sessions, now }: { sessions: SessionRecord[]; now: number }) {
+  const [org, setOrg] = useOrg();
+  const [engineer, setEngineer] = useState("");
+  const [period, setPeriod] = useState(MONTH);
+  const [watching, setWatching] = useState<string | null>(null);
+  const [status, setStatus] = useState("");
+
+  const engineers = useMemo(() => [...new Set(sessions.map((s) => s.engineer))].sort(), [sessions]);
+  const orgs = useMemo(() => [...new Set(sessions.map((s) => s.org))].sort(), [sessions]);
+  const filtered = filterSessions(sessions, { engineer, org });
+  const rows = [...(period === MONTH ? filtered.filter((s) => sameMonth(s.startedAt, now)) : filtered)].sort((a, b) => b.startedAt - a.startedAt);
+  const stats = sessionStats(filtered, now);
+  const watched = rows.find((s) => s.id === watching) ?? rows.find((s) => s.recorded);
+  const monthName = new Date(now).toLocaleString("ru-RU", { month: "long" });
+
+  const exportCsv = () => {
+    try {
+      downloadCsv(sessionsToCsv(rows), `журнал-сеансов-${new Date(now).toISOString().slice(0, 7)}.csv`);
+      setStatus(`Выгружено сеансов: ${rows.length}`);
+    } catch (error) {
+      setStatus(`Не удалось выгрузить: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  };
+
   return (
     <>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
-        <Stat label="Сеансов" value={sessions.length} />
-        <Stat label="Время" value={formatDuration(totalMinutes)} />
-        <Stat label="С записью" value={sessions.filter((s) => s.recorded).length} />
-        <Stat label="Требуют внимания" value={flagged} />
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="min-w-[260px] flex-1">
+          <h1 className="text-[26px] font-bold">Журнал сеансов</h1>
+          <p className="mt-1 text-sm text-ink-muted">Кто, куда, когда и что делал. Нельзя удалить или изменить — только смотреть.</p>
+        </div>
+        <Select label="Период" value={period} options={[{ value: MONTH, label: monthName }, { value: "", label: "Всё время" }]} onChange={setPeriod} className="w-48" />
+        <Select label="Инженер" value={engineer} options={withAll(engineers)} onChange={setEngineer} className="w-48" />
+        <Select label="Клиент" value={org} options={withAll(orgs)} onChange={setOrg} className="w-52" />
+        <Button onClick={exportCsv}>Выгрузить для клиента</Button>
       </div>
-      <Card>
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-xs text-ink-muted">
-              <th className="pb-2 font-semibold">Когда</th>
-              <th className="pb-2 font-semibold">Инженер</th>
-              <th className="pb-2 font-semibold">ПК · клиент</th>
-              <th className="pb-2 font-semibold">Заявка</th>
-              <th className="pb-2 font-semibold">Длительность</th>
-              <th className="pb-2 font-semibold">Отметки</th>
-              <th className="pb-2 font-semibold">Запись</th>
-            </tr>
-          </thead>
-          <tbody>
-            {sessions.map((session) => {
-              const flags = sessionFlags(session);
-              return (
-                <tr key={session.id} className={`border-t border-gray-100 ${flags.length ? "bg-red-50/60" : ""}`}>
-                  <td className="py-2.5 tabular-nums">{dateFormat.format(session.startedAt)}</td>
-                  <td>{session.engineer}</td>
-                  <td>
-                    <b>{session.device}</b> <span className="text-ink-muted">· {session.org}</span>
-                  </td>
-                  <td>{session.ticket ? `#${session.ticket}` : <span className="text-red-800">нет</span>}</td>
-                  <td>{formatDuration(session.durationMin)}</td>
-                  <td className="space-x-1">
-                    {session.unattended && <Badge tone="orange">без присмотра</Badge>}
-                    {flags.map((flag) => (
-                      <Badge key={flag} tone="red">{FLAG_LABELS[flag]}</Badge>
-                    ))}
-                  </td>
-                  <td>{session.recorded ? "есть" : <span className="text-ink-muted">нет</span>}</td>
+      {status && (
+        <p role="status" className="text-sm text-ink-muted">
+          {status}
+        </p>
+      )}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3">
+        <Tile label="Сеансов за месяц" value={String(stats.count)} />
+        <Tile label="Часов на удалёнке" value={`${stats.hours.toLocaleString("ru-RU")} ч`} />
+        <Tile label="Решено за 1 сеанс" value={stats.firstTimeFixPercent === null ? "—" : `${stats.firstTimeFixPercent}%`} />
+        <Tile label="Средняя оценка клиентов" value={stats.averageRating === null ? "—" : stats.averageRating.toLocaleString("ru-RU")} />
+        <Tile label="Требуют внимания" value={String(stats.attention)} alert={stats.attention > 0} />
+      </div>
+      <div className="flex flex-wrap items-start gap-5">
+        <section aria-label="Сеансы" className="min-w-0 flex-[999_1_720px] overflow-hidden rounded-card border border-line bg-white">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[860px] text-[13px]">
+              <thead className="bg-gray-50">
+                <tr className="text-left text-xs uppercase tracking-wide text-ink-muted">
+                  <th className="py-2.5 pl-4 font-semibold">Когда</th>
+                  <th className="font-semibold">Инженер</th>
+                  <th className="font-semibold">Компьютер · клиент</th>
+                  <th className="font-semibold">Заявка</th>
+                  <th className="font-semibold">Длит.</th>
+                  <th className="font-semibold">Отметки</th>
+                  <th className="pr-4 font-semibold">Запись</th>
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </Card>
+              </thead>
+              <tbody>
+                {rows.map((session) => (
+                  <SessionRow key={session.id} session={session} now={now} selected={session.id === watched?.id} onWatch={() => setWatching(session.id)} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {rows.length === 0 && <p className="py-6 text-center text-sm text-ink-muted">Сеансов нет</p>}
+        </section>
+        {watched ? (
+          <RecordingPanel session={watched} />
+        ) : (
+          <Card className="max-w-[460px] flex-[1_1_360px]">
+            <p className="text-sm text-ink-muted">Записей за выбранный период нет.</p>
+          </Card>
+        )}
+      </div>
     </>
   );
 }
 
-export function SessionsPage() {
+export function SessionsPage({ now }: { now?: number }) {
+  const [mountedAt] = useState(() => Date.now());
   const state = useLoad((api) => api.listSessions());
-  return (
-    <>
-      <h1 className="text-[26px] font-bold">Сеансы</h1>
-      <StateView state={state}>{(sessions) => <SessionsView sessions={sessions} />}</StateView>
-    </>
-  );
+  return <StateView state={state}>{(sessions) => <SessionsView sessions={sessions} now={now ?? mountedAt} />}</StateView>;
 }

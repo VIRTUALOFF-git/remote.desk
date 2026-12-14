@@ -1,43 +1,53 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "./App";
-import { FIXED_NOW, renderWithApi } from "./test/render";
+import { FIXED_NOW, failingApi, renderWithApi } from "./test/render";
 import { DevicesPage } from "./pages/DevicesPage";
 import { HomePage } from "./pages/HomePage";
 import { QuickConnectPage } from "./pages/QuickConnectPage";
 import { SessionsPage } from "./pages/SessionsPage";
-import type { RemoteApi } from "./api/types";
 
 describe("console shell", () => {
-  it("shows the menu and the home page", async () => {
+  it("shows the menu, the desk status and the home page", async () => {
     renderWithApi(<App />);
     const nav = screen.getByRole("navigation", { name: "Разделы" });
     expect(within(nav).getByRole("link", { name: "Главная" })).toHaveAttribute("aria-current", "page");
     expect(await screen.findByText("Идут сейчас")).toBeInTheDocument();
+    expect(await screen.findByText("Связан с Service Desk")).toBeInTheDocument();
   });
 
-  it("opens a section that is not ready yet as a placeholder", () => {
-    renderWithApi(<App />, { route: "/policies" });
-    expect(screen.getByRole("heading", { name: "Политики доступа" })).toBeInTheDocument();
+  it("opens a section that is not in the mockup as a placeholder", () => {
+    renderWithApi(<App />, { route: "/organizations" });
     expect(screen.getByText(/в разработке/)).toBeInTheDocument();
+  });
+
+  it("opens settings sections instead of placeholders", async () => {
+    renderWithApi(<App />, { route: "/policies" });
+    expect(screen.getByRole("heading", { name: "Настройки удалённого доступа" })).toBeInTheDocument();
+    expect(await screen.findByText("Правила по клиентам")).toBeInTheDocument();
+  });
+
+  it("searches devices from the header", async () => {
+    const user = userEvent.setup();
+    renderWithApi(<App />);
+    await user.type(screen.getByRole("searchbox"), "SRV{Enter}");
+    const list = await screen.findByRole("region", { name: "Список устройств" });
+    expect(await within(list).findByText("SRV-1C")).toBeInTheDocument();
+    expect(within(list).queryByText("KASSA-03")).not.toBeInTheDocument();
   });
 });
 
 describe("home", () => {
-  it("lists live sessions with their source", async () => {
+  it("greets the engineer and lists live sessions with their source", async () => {
     renderWithApi(<HomePage now={FIXED_NOW} />);
     expect(await screen.findByText("Гость · по коду")).toBeInTheDocument();
     expect(screen.getAllByText("разовый").length).toBeGreaterThan(0);
-    expect(screen.getByText("00:14")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Добрый день, Иван/ })).toBeInTheDocument();
+    expect(screen.getByText("Коды, ждут клиента")).toBeInTheDocument();
   });
 
   it("shows an error instead of an empty page when loading fails", async () => {
-    const broken: RemoteApi = {
-      getOverview: () => Promise.reject(new Error("сервис недоступен")),
-      listDevices: async () => [],
-      listSessions: async () => [],
-    };
-    renderWithApi(<HomePage now={FIXED_NOW} />, { api: broken });
+    renderWithApi(<HomePage now={FIXED_NOW} />, { api: failingApi("getOverview") });
     expect(await screen.findByRole("alert")).toHaveTextContent("сервис недоступен");
   });
 });
@@ -47,12 +57,22 @@ describe("devices", () => {
     const user = userEvent.setup();
     renderWithApi(<DevicesPage now={FIXED_NOW} />);
     expect(await screen.findByText("KASSA-02")).toBeInTheDocument();
-    await user.click(screen.getByLabelText("Только в сети"));
+    await user.click(screen.getByRole("button", { name: "Только в сети" }));
     expect(screen.queryByText("KASSA-02")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /REG-01 412/ }));
-    expect(screen.getByRole("heading", { name: "REG-01" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /REG-01 412/ })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByText("с согласия клиента")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /REG-01 ID 412/ }));
+    expect(await screen.findByRole("heading", { name: "REG-01" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /REG-01 ID 412/ })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("filters by client with the custom dropdown", async () => {
+    const user = userEvent.setup();
+    renderWithApi(<DevicesPage now={FIXED_NOW} />);
+    await screen.findByText("KASSA-02");
+    await user.click(screen.getByRole("button", { name: /^Клиент:/ }));
+    await user.click(screen.getByRole("option", { name: "Клиника «Демо»" }));
+    const list = screen.getByRole("region", { name: "Список устройств" });
+    expect(within(list).queryByText("KASSA-02")).not.toBeInTheDocument();
+    expect(within(list).getByText("REG-01")).toBeInTheDocument();
   });
 
   it("says when nothing matches the search", async () => {
@@ -69,21 +89,42 @@ describe("quick connect", () => {
     renderWithApi(<QuickConnectPage clock={() => FIXED_NOW} />);
     await user.type(screen.getByPlaceholderText("Номер заявки"), "10495");
     await user.click(screen.getByRole("button", { name: "Создать код" }));
-    expect(screen.getByText(/^\d{3} \d{3}$/)).toBeInTheDocument();
-    expect(screen.getByText("15:00")).toBeInTheDocument();
-    expect(screen.getByText(/заявка #10495/)).toBeInTheDocument();
+    const card = screen.getByRole("region", { name: "Код для клиента" });
+    expect(within(card).getByText(/^\d{3} \d{3}$/)).toBeInTheDocument();
+    expect(within(card).getByText("15:00")).toBeInTheDocument();
+    expect(within(card).getByText(/заявка #10495/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Создать код" })).toBeDisabled();
-    await user.click(screen.getByRole("button", { name: "Скопировать" }));
+    await user.click(screen.getByRole("button", { name: "Скопировать код" }));
     expect(await screen.findByText(/Скопировано|Не удалось скопировать/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Отменить код" }));
-    expect(screen.queryByText(/^\d{3} \d{3}$/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Код для клиента" })).not.toBeInTheDocument();
+  });
+
+  it("switches the connection method", async () => {
+    const user = userEvent.setup();
+    renderWithApi(<QuickConnectPage clock={() => FIXED_NOW} />);
+    const viewOnly = screen.getByRole("button", { name: /Только показ/ });
+    await user.click(viewOnly);
+    expect(viewOnly).toHaveAttribute("aria-pressed", "true");
   });
 });
 
 describe("sessions", () => {
   it("highlights sessions without a ticket and unattended night access", async () => {
-    renderWithApi(<SessionsPage />);
-    expect(await screen.findAllByText("без заявки")).toHaveLength(2);
-    expect(screen.getByText("ночью без присмотра")).toBeInTheDocument();
+    renderWithApi(<SessionsPage now={FIXED_NOW} />);
+    expect(await screen.findByText("Журнал сеансов")).toBeInTheDocument();
+    expect(screen.getAllByText(/без заявки/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/ночью без присмотра/).length).toBeGreaterThan(0);
+  });
+
+  it("plays a recording and jumps to an event", async () => {
+    const user = userEvent.setup();
+    renderWithApi(<SessionsPage now={FIXED_NOW} />);
+    const panel = await screen.findByRole("complementary", { name: "Просмотр записи" });
+    const events = await within(panel).findAllByRole("button", { name: /\d\d:\d\d/ });
+    await user.click(events[events.length - 1]);
+    expect(within(panel).getByRole("progressbar")).not.toHaveAttribute("aria-valuenow", "0");
+    await user.click(within(panel).getByRole("button", { name: "Скорость ×1" }));
+    expect(within(panel).getByRole("button", { name: "Скорость ×2" })).toBeInTheDocument();
   });
 });

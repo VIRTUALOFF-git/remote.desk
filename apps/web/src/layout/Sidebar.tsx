@@ -1,4 +1,7 @@
 import { NavLink } from "react-router-dom";
+import { useLoad } from "../api/ApiContext";
+import { agoLabel } from "../domain/time";
+import { useNow } from "../ui/useNow";
 import { ADMIN_NAV, MAIN_NAV, type NavItem } from "./navigation";
 
 function Logo() {
@@ -30,8 +33,29 @@ function NavEntry({ item }: { item: NavItem }) {
       }
     >
       <span className="flex-1">{item.label}</span>
-      {item.soon && <span className="text-[10px] font-semibold uppercase tracking-wide text-gray-400">скоро</span>}
+      {item.soon && <span className="text-[10px] font-semibold uppercase tracking-wide text-gray-500">скоро</span>}
     </NavLink>
+  );
+}
+
+/** Нижняя строка меню: связан ли сервис с Service Desk и когда была синхронизация. */
+function IntegrationStatus() {
+  const now = useNow(60_000);
+  const state = useLoad((api) => api.getIntegration());
+  const integration = state.status === "ready" ? state.data : undefined;
+  const connected = integration?.connected ?? false;
+  return (
+    <div className="mt-auto flex flex-col gap-1.5 rounded-xl border border-line p-3" aria-live="polite">
+      <div className="flex items-center gap-2 text-[13px]">
+        <span className={`h-2 w-2 rounded-full ${connected ? "bg-emerald-500" : "bg-gray-300"}`} aria-hidden="true" />
+        {connected ? "Связан с Service Desk" : "Service Desk не подключён"}
+      </div>
+      <div className="text-xs text-ink-muted">
+        {state.status === "loading" && "Проверяем связь…"}
+        {state.status === "error" && "Не удалось узнать состояние связи"}
+        {integration && (connected && integration.lastSyncAt ? `Синхронизация ${agoLabel(integration.lastSyncAt, now)}` : "Сервис работает сам по себе")}
+      </div>
+    </div>
   );
 }
 
@@ -46,13 +70,7 @@ export function Sidebar() {
       {ADMIN_NAV.map((item) => (
         <NavEntry key={item.path} item={item} />
       ))}
-      <div className="mt-auto flex flex-col gap-1.5 rounded-xl border border-line p-3">
-        <div className="flex items-center gap-2 text-[13px]">
-          <span className="h-2 w-2 rounded-full bg-gray-300" aria-hidden="true" />
-          Service Desk не подключён
-        </div>
-        <div className="text-xs text-ink-muted">Сервис работает сам по себе</div>
-      </div>
+      <IntegrationStatus />
     </nav>
   );
 }
