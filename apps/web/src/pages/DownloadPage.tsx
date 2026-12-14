@@ -136,7 +136,7 @@ export function DownloadPage({ platform = currentPlatform(), loadVersions = fetc
   const versions = useVersions(loadVersions);
 
   useEffect(() => {
-    document.title = "Скачать программу — VIRTUALOFF Remote";
+    document.title = "Скачать программу — VIRTUAL OFFICE Remote";
   }, []);
 
   return (
