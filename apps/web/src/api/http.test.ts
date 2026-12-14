@@ -6,7 +6,7 @@ function reply(status: number, body: unknown): Response {
 }
 
 function setup(response: Response | Error, onUnauthorized = vi.fn()) {
-  const fetchMock = vi.fn(async () => {
+  const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => {
     if (response instanceof Error) throw response;
     return response;
   });

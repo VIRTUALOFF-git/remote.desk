@@ -1,0 +1,249 @@
+import { createHttpApi } from "./httpApi";
+import type { ServerEngineer } from "./serverTypes";
+import { LIVE, MIN, NOW, ORG, PC, SERVER, SESSION, iso } from "../test/serverFixtures";
+
+const ME: ServerEngineer = { id: "e1", login: "ivan", name: "Иван Демо", role: "senior" };
+
+interface Call {
+  readonly method: string;
+  readonly url: string;
+  readonly body: unknown;
+}
+
+type Handler = (call: Call) => { status?: number; data?: unknown; error?: unknown };
+
+/** Подменённый сервер: «МЕТОД путь» (без строки запроса) → ответ. */
+function fakeServer(routes: Record<string, Handler | unknown>) {
+  const calls: Call[] = [];
+  const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
+    const call = { method: init.method ?? "GET", url, body: init.body ? JSON.parse(String(init.body)) : undefined };
+    calls.push(call);
+    const key = `${call.method} ${url.split("?")[0].replace(/^\/api/, "")}`;
+    if (!(key in routes)) return new Response(JSON.stringify({ success: false, data: null, error: `нет пути ${key}` }), { status: 404 });
+    const route = routes[key];
+    const reply = typeof route === "function" ? (route as Handler)(call) : { data: route };
+    const status = reply.status ?? 200;
+    const ok = status < 400;
+    return new Response(JSON.stringify({ success: ok, data: ok ? (reply.data ?? null) : null, error: reply.error ?? null }), { status });
+  });
+  const onUnauthorized = vi.fn();
+  const api = createHttpApi({ fetch: fetchMock as unknown as typeof fetch, onUnauthorized, clock: () => NOW });
+  return { api, calls, onUnauthorized };
+}
+
+const BASE = { "GET /devices": [PC, SERVER], "GET /organizations": [ORG], "GET /auth/me": ME };
+
+describe("httpApi: sign-in and profile", () => {
+  it("reads the profile from /auth/me", async () => {
+    const { api } = fakeServer(BASE);
+    await expect(api.getProfile()).resolves.toMatchObject({ name: "Иван Демо", firstName: "Иван", role: "senior" });
+  });
+
+  it("signs in and out", async () => {
+    const { api, calls } = fakeServer({ "POST /auth/login": ME, "POST /auth/logout": null });
+    await expect(api.login("ivan", "secret-value")).resolves.toMatchObject({ login: "ivan" });
+    await api.logout();
+    expect(calls.map((c) => [c.method, c.url, c.body])).toEqual([
+      ["POST", "/api/auth/login", { login: "ivan", password: "secret-value" }],
+      ["POST", "/api/auth/logout", undefined],
+    ]);
+  });
+
+  it("reports 401 to the console", async () => {
+    const { api, onUnauthorized } = fakeServer({ "GET /auth/me": () => ({ status: 401 }) });
+    await expect(api.getProfile()).rejects.toMatchObject({ status: 401 });
+    expect(onUnauthorized).toHaveBeenCalled();
+  });
+
+  it("says the desk is not connected yet", async () => {
+    await expect(fakeServer({}).api.getIntegration()).resolves.toEqual({ connected: false });
+  });
+});
+
+describe("httpApi: engineers", () => {
+  const VIEW = { ...ME, active: true, createdAt: iso(NOW) };
+
+  it("lists, creates, changes and resets the password", async () => {
+    const { api, calls } = fakeServer({
+      "GET /engineers": [VIEW],
+      "POST /engineers": (call: Call) => ({ status: 201, data: { ...VIEW, ...(call.body as object), id: "e2" } }),
+      "PATCH /engineers/e2": (call: Call) => ({ data: { ...VIEW, id: "e2", ...(call.body as object) } }),
+      "POST /engineers/e2/password": null,
+    });
+    await expect(api.listEngineers()).resolves.toEqual([{ id: "e1", login: "ivan", name: "Иван Демо", role: "senior", active: true, createdAt: NOW }]);
+    await expect(api.createEngineer({ login: "maria", name: "Мария", role: "engineer", password: "long-enough" })).resolves.toMatchObject({ id: "e2", login: "maria" });
+    await expect(api.updateEngineer("e2", { active: false })).resolves.toMatchObject({ active: false });
+    await api.setEngineerPassword("e2", "another-one");
+    expect(calls.slice(1).map((c) => [c.method, c.url, c.body])).toEqual([
+      ["POST", "/api/engineers", { login: "maria", name: "Мария", role: "engineer", password: "long-enough" }],
+      ["PATCH", "/api/engineers/e2", { active: false }],
+      ["POST", "/api/engineers/e2/password", { password: "another-one" }],
+    ]);
+  });
+});
+
+describe("httpApi: organizations and devices", () => {
+  it("lists active organizations and creates one", async () => {
+    const { api, calls } = fakeServer({
+      "GET /organizations": [ORG, { ...ORG, id: "o9", archived: true }],
+      "POST /organizations": { ...ORG, id: "o5", name: "Новая" },
+    });
+    await expect(api.listOrganizations()).resolves.toEqual([{ id: "o1", name: ORG.name }]);
+    await expect(api.createOrganization("  Новая ")).resolves.toEqual({ id: "o5", name: "Новая" });
+    expect(calls[1].body).toEqual({ name: "Новая" });
+  });
+
+  it("lists groups of an organization", async () => {
+    const { api, calls } = fakeServer({ "GET /organizations/o1/groups": [{ id: "g1", organizationId: "o1", name: "Бухгалтерия", devices: 1 }] });
+    await expect(api.listGroups("o1")).resolves.toEqual([{ id: "g1", name: "Бухгалтерия" }]);
+    expect(calls[0].url).toBe("/api/organizations/o1/groups");
+  });
+
+  it("lists devices, marking those with a running session as busy", async () => {
+    const { api, calls } = fakeServer({ ...BASE, "GET /sessions": [LIVE] });
+    const devices = await api.listDevices();
+    expect(devices.map((d) => [d.id, d.busy, d.access])).toEqual([
+      ["184 220 517", true, "consent"],
+      ["730 118 442", false, "unattended"],
+    ]);
+    expect(calls.find((c) => c.url.startsWith("/api/sessions"))?.url).toContain("limit=200");
+  });
+
+  it("opens a device card by the computer ID with recent sessions", async () => {
+    const { api, calls } = fakeServer({ ...BASE, "GET /sessions": [SESSION] });
+    const details = await api.getDevice("184 220 517");
+    expect(details).toMatchObject({ name: "ACC-PC01", busy: false });
+    expect(details.recent).toHaveLength(1);
+    expect(calls.at(-1)?.url).toBe("/api/sessions?deviceId=d1&limit=5");
+  });
+
+  it("says when the computer is not found", async () => {
+    const { api } = fakeServer({ ...BASE, "GET /sessions": [] });
+    await expect(api.getDevice("000 000 000")).rejects.toMatchObject({ status: 404, message: "Компьютер не найден" });
+  });
+
+  it("lists unassigned devices, assigns one and adds a PC by ID", async () => {
+    const loose = { ...PC, id: "d9", organizationId: null, organizationName: null };
+    const { api, calls } = fakeServer({
+      "GET /devices": (call: Call) => ({ data: call.url.includes("unassigned=true") ? [loose] : [] }),
+      "PATCH /devices/d9": loose,
+      "POST /devices": () => ({ status: 201, data: PC }),
+    });
+    await expect(api.listUnassigned()).resolves.toMatchObject([{ id: "d9", engineId: "184 220 517" }]);
+    await api.assignDevice("d9", { organizationId: "o1", groupId: "g1" });
+    await api.assignDevice("d9", { organizationId: "o1" });
+    await api.addDevice({ engineId: "184 220 517", name: " ACC-PC01 ", organizationId: "o1", kind: "server" });
+    expect(calls.map((c) => c.body)).toEqual([
+      undefined,
+      { organizationId: "o1", groupId: "g1" },
+      { organizationId: "o1" },
+      { engineId: "184220517", name: "ACC-PC01", organizationId: "o1", kind: "server" },
+    ]);
+  });
+
+  it("explains a duplicate computer ID", async () => {
+    const { api } = fakeServer({ "POST /devices": () => ({ status: 409, error: "Компьютер с таким ID уже есть" }) });
+    await expect(api.addDevice({ engineId: "184220517", name: "X", organizationId: "o1", kind: "workstation" })).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("rejects a malformed computer ID before asking the service", async () => {
+    const { api, calls } = fakeServer({});
+    await expect(api.addDevice({ engineId: "12", name: "X", organizationId: "o1", kind: "workstation" })).rejects.toMatchObject({ status: 400 });
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe("httpApi: overview, sessions, journal", () => {
+  it("builds the home page from devices, sessions and codes", async () => {
+    const { api, calls } = fakeServer({ ...BASE, "GET /sessions": [SESSION, LIVE], "GET /quick-codes/active": [{ id: "c1", ticket: null, expiresAt: iso(NOW + 5 * MIN) }] });
+    const overview = await api.getOverview();
+    expect(overview).toMatchObject({ devicesTotal: 2, sessionsToday: 2, live: [{ id: "s2" }], waitingCodes: [{ id: "c1", value: "••••••" }] });
+    expect(calls.find((c) => c.url.startsWith("/api/sessions"))?.url).toContain(`from=${encodeURIComponent(new Date(2026, 11, 1).toISOString())}`);
+  });
+
+  it("remembers the value of a code issued here", async () => {
+    const issued = { id: "c1", code: "482913", ticket: "10495", expiresAt: iso(NOW + 15 * MIN) };
+    const { api, calls } = fakeServer({ ...BASE, "POST /quick-codes": () => ({ status: 201, data: issued }), "GET /sessions": [], "GET /quick-codes/active": [issued] });
+    await expect(api.createQuickCode("10495")).resolves.toEqual({ id: "c1", value: "482913", ticket: "10495", expiresAt: NOW + 15 * MIN });
+    expect(calls[0].body).toEqual({ ticket: "10495" });
+    expect((await api.getOverview()).waitingCodes[0].value).toBe("482913");
+  });
+
+  it("issues a code without a ticket", async () => {
+    const { api, calls } = fakeServer({ "POST /quick-codes": { id: "c2", code: "000111", ticket: null, expiresAt: iso(NOW) } });
+    await expect(api.createQuickCode()).resolves.toMatchObject({ ticket: undefined });
+    expect(calls[0].body).toEqual({});
+  });
+
+  it("lists sessions and the journal", async () => {
+    const { api, calls } = fakeServer({
+      "GET /sessions": [SESSION],
+      "GET /journal": [{ id: "j1", at: iso(NOW), engineerId: "e1", engineerName: "Иван", action: "auth.login", targetType: null, targetId: null, details: {}, ip: null }],
+    });
+    await expect(api.listSessions()).resolves.toMatchObject([{ id: "s1", durationMin: 20 }]);
+    await expect(api.listJournal()).resolves.toMatchObject([{ id: "j1", action: "auth.login" }]);
+    expect(calls.map((c) => c.url)).toEqual(["/api/sessions?limit=200", "/api/journal?limit=200"]);
+  });
+});
+
+describe("httpApi: session window", () => {
+  it("starts a session when the window opens and ends it with minutes and a note", async () => {
+    const started = { ...LIVE, id: "s9", deviceId: "d2" };
+    const { api, calls } = fakeServer({
+      ...BASE,
+      "GET /sessions": [],
+      "POST /sessions": () => ({ status: 201, data: started }),
+      "POST /sessions/s9/end": { ...started, endedAt: iso(NOW) },
+    });
+    const window = await api.getSessionWindow("730 118 442");
+    expect(window).toMatchObject({ name: "SRV-1C", engineer: "Иван Демо" });
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ deviceId: "d2", unattended: true });
+    await api.endSession("730 118 442", { billMinutes: 12, attachSummary: false, resolveTicket: false, note: "  Перезапущена служба " });
+    expect(calls.at(-1)).toMatchObject({ url: "/api/sessions/s9/end", body: { billMinutes: 12, note: "Перезапущена служба" } });
+  });
+
+  it("asks for consent when the engineer may not connect unattended", async () => {
+    const { api, calls } = fakeServer({ ...BASE, "GET /auth/me": { ...ME, role: "engineer" }, "GET /sessions": [], "POST /sessions": { ...LIVE, deviceId: "d2" } });
+    await api.getSessionWindow("730 118 442");
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ deviceId: "d2", unattended: false });
+  });
+
+  it("opens a single session even if the window asks twice at once", async () => {
+    const { api, calls } = fakeServer({ ...BASE, "GET /sessions": [], "POST /sessions": LIVE });
+    await Promise.all([api.getSessionWindow("184 220 517"), api.getSessionWindow("184 220 517")]);
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
+  });
+
+  it("returns to the engineer's own open session after a page reload", async () => {
+    const { api, calls } = fakeServer({ ...BASE, "GET /sessions": [LIVE, { ...LIVE, id: "s-other", engineerId: "e7" }], "POST /sessions/s2/end": LIVE });
+    await api.getSessionWindow("184 220 517");
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+    expect(calls.find((c) => c.url.startsWith("/api/sessions"))?.url).toBe("/api/sessions?deviceId=d1&engineerId=e1&limit=20");
+  });
+
+  it("ends a session opened in another tab", async () => {
+    const { api, calls } = fakeServer({ ...BASE, "GET /sessions": [LIVE], "POST /sessions/s2/end": LIVE });
+    await api.endSession("184 220 517", { attachSummary: false, resolveTicket: false, note: "" });
+    expect(calls.at(-1)).toMatchObject({ url: "/api/sessions/s2/end", body: {} });
+  });
+
+  it("says when there is no open session to end", async () => {
+    const { api } = fakeServer({ ...BASE, "GET /sessions": [] });
+    await expect(api.endSession("184 220 517", { attachSummary: false, resolveTicket: false, note: "" })).rejects.toMatchObject({ status: 409, message: "Открытый сеанс не найден" });
+  });
+});
+
+describe("httpApi: what the service does not have yet", () => {
+  it("takes the wall, settings and security switches from the test data", async () => {
+    const { api, calls } = fakeServer({});
+    await expect(api.getWall()).resolves.toHaveProperty("tiles");
+    const settings = await api.getSettings();
+    const option = settings.security[0];
+    await expect(api.setSecurityOption(option.id, !option.enabled)).resolves.toMatchObject({ enabled: !option.enabled });
+    expect(calls).toHaveLength(0);
+  });
+
+  it("says that screen recordings are not kept yet", async () => {
+    await expect(fakeServer({}).api.getRecording("s1")).rejects.toThrow(/Записи экрана пока не ведутся/);
+  });
+});

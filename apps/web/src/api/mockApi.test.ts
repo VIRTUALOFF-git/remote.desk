@@ -1,0 +1,82 @@
+import { createMockApi } from "./mockApi";
+
+const NOW = new Date(2026, 11, 14, 12, 0).getTime();
+const api = (signedIn = true) => createMockApi(() => NOW, { signedIn });
+
+describe("mockApi: sign-in", () => {
+  it("is signed in by default as an admin", async () => {
+    await expect(api().getProfile()).resolves.toMatchObject({ role: "admin", login: "demo" });
+  });
+
+  it("asks to sign in, accepts the demo login and signs out", async () => {
+    const mock = api(false);
+    await expect(mock.getProfile()).rejects.toMatchObject({ status: 401 });
+    await expect(mock.login("demo", "any-long-password")).resolves.toMatchObject({ login: "demo" });
+    await expect(mock.getProfile()).resolves.toMatchObject({ login: "demo" });
+    await mock.logout();
+    await expect(mock.getProfile()).rejects.toMatchObject({ status: 401 });
+  });
+
+  it("rejects a wrong login and locks after five attempts", async () => {
+    const mock = api(false);
+    for (let i = 0; i < 5; i += 1) await expect(mock.login("demo", "short")).rejects.toMatchObject({ status: 401, message: "Неверный логин или пароль" });
+    await expect(mock.login("demo", "any-long-password")).rejects.toMatchObject({ status: 429 });
+  });
+});
+
+describe("mockApi: engineers", () => {
+  it("adds, changes and resets the password, refusing duplicates", async () => {
+    const mock = api();
+    const before = await mock.listEngineers();
+    const added = await mock.createEngineer({ login: "new", name: "Новый", role: "engineer", password: "long-enough" });
+    expect(await mock.listEngineers()).toHaveLength(before.length + 1);
+    await expect(mock.createEngineer({ login: "new", name: "Дубль", role: "engineer", password: "long-enough" })).rejects.toMatchObject({ status: 409 });
+    await expect(mock.updateEngineer(added.id, { role: "senior", active: false })).resolves.toMatchObject({ role: "senior", active: false });
+    await expect(mock.setEngineerPassword(added.id, "other-password")).resolves.toBeUndefined();
+    await expect(mock.updateEngineer("nobody", { active: true })).rejects.toMatchObject({ status: 404 });
+    await expect(mock.setEngineerPassword("nobody", "x")).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("mockApi: organizations and unassigned devices", () => {
+  it("lists organizations with groups and creates a new one", async () => {
+    const mock = api();
+    const orgs = await mock.listOrganizations();
+    expect(orgs.length).toBeGreaterThan(0);
+    expect((await mock.listGroups(orgs[0].id)).length).toBeGreaterThan(0);
+    await expect(mock.listGroups("nobody")).resolves.toEqual([]);
+    await expect(mock.createOrganization("  Новая ")).resolves.toMatchObject({ name: "Новая" });
+    await expect(mock.createOrganization("Новая")).rejects.toMatchObject({ status: 409 });
+    await expect(mock.createOrganization(" ")).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("assigns an unassigned device", async () => {
+    const mock = api();
+    const [first, ...rest] = await mock.listUnassigned();
+    const [org] = await mock.listOrganizations();
+    await mock.assignDevice(first.id, { organizationId: org.id });
+    expect(await mock.listUnassigned()).toHaveLength(rest.length);
+    await expect(mock.assignDevice(first.id, { organizationId: org.id })).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("adds a PC by ID and refuses a taken or malformed ID", async () => {
+    const mock = api();
+    const [org] = await mock.listOrganizations();
+    await mock.addDevice({ engineId: "111 222 333", name: "NEW", organizationId: org.id, kind: "workstation" });
+    await expect(mock.addDevice({ engineId: "111222333", name: "NEW", organizationId: org.id, kind: "workstation" })).rejects.toMatchObject({ status: 409 });
+    await expect(mock.addDevice({ engineId: "184 220 517", name: "X", organizationId: org.id, kind: "workstation" })).rejects.toMatchObject({ status: 409 });
+    await expect(mock.addDevice({ engineId: "12", name: "X", organizationId: org.id, kind: "workstation" })).rejects.toMatchObject({ status: 400 });
+  });
+});
+
+describe("mockApi: codes and journal", () => {
+  it("issues a 15-minute code bound to the ticket", async () => {
+    const code = await api().createQuickCode("10495");
+    expect(code).toMatchObject({ ticket: "10495", expiresAt: NOW + 15 * 60_000 });
+    expect(code.value).toMatch(/^\d{6}$/);
+  });
+
+  it("has journal entries", async () => {
+    expect((await api().listJournal()).length).toBeGreaterThan(0);
+  });
+});
