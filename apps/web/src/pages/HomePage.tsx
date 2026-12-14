@@ -103,7 +103,7 @@ function WaitingCodes({ codes, now }: { codes: readonly WaitingCode[]; now: numb
     <Card title="Коды, ждут клиента">
       {active.length === 0 && <p className="text-sm text-ink-muted">Активных кодов нет.</p>}
       {active.map((code) => (
-        <div key={code.value} className="flex items-center justify-between text-sm">
+        <div key={code.id ?? code.value} className="flex items-center justify-between text-sm">
           <b className="tracking-[0.08em] tabular-nums">{formatCode(code.value)}</b>
           <span className="tabular-nums text-ink-muted">
             {code.ticket ? `#${code.ticket}` : "без заявки"} · {remainingLabel(code, now)}

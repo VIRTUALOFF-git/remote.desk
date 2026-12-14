@@ -1,7 +1,8 @@
 /**
  * Код быстрого подключения: 6 цифр, 15 минут, одноразовый, привязан к инженеру.
- * Настоящий код будет выдавать и проверять remote-service; здесь — те же правила для экрана.
+ * Настоящий код выдаёт и проверяет remote-service; здесь — те же правила для экрана и тестовых данных.
  */
+import type { IssuedCode } from "../api/types";
 import { secureRandom } from "./random";
 
 export const CODE_TTL_MS = 15 * 60 * 1000;
@@ -26,6 +27,11 @@ interface CreateOptions {
 export function createQuickCode({ engineer, ticket, now = Date.now(), random = secureRandom }: CreateOptions): QuickCode {
   const value = String(Math.floor(random() * CODE_SPACE)).padStart(6, "0");
   return { value, engineer, ticket, createdAt: now, expiresAt: now + CODE_TTL_MS };
+}
+
+/** Код от сервиса → код для экрана. Сервис отдаёт срок; начало — за 15 минут до него. */
+export function fromIssued({ value, ticket, expiresAt }: IssuedCode, engineer: string): QuickCode {
+  return { value, engineer, ticket, createdAt: expiresAt - CODE_TTL_MS, expiresAt };
 }
 
 export function isExpired(code: QuickCode, now: number = Date.now()): boolean {

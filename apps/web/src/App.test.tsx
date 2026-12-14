@@ -1,6 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "./App";
+import { createMockApi } from "./api/mockApi";
 import { FIXED_NOW, failingApi, renderWithApi } from "./test/render";
 import { DevicesPage } from "./pages/DevicesPage";
 import { HomePage } from "./pages/HomePage";
@@ -131,7 +132,7 @@ describe("quick connect", () => {
     renderWithApi(<QuickConnectPage clock={() => FIXED_NOW} />);
     await user.type(screen.getByPlaceholderText("Номер заявки"), "10495");
     await user.click(screen.getByRole("button", { name: "Создать код" }));
-    const card = screen.getByRole("region", { name: "Код для клиента" });
+    const card = await screen.findByRole("region", { name: "Код для клиента" });
     expect(within(card).getByText(/^\d{3} \d{3}$/)).toBeInTheDocument();
     expect(within(card).getByText("15:00")).toBeInTheDocument();
     expect(within(card).getByText(/заявка #10495/)).toBeInTheDocument();
@@ -139,6 +140,30 @@ describe("quick connect", () => {
     await user.click(screen.getByRole("button", { name: "Скопировать код" }));
     expect(await screen.findByText(/Скопировано|Не удалось скопировать/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Отменить код" }));
+    expect(screen.queryByRole("region", { name: "Код для клиента" })).not.toBeInTheDocument();
+  });
+
+  it("asks the service for the code and sends the ticket", async () => {
+    const user = userEvent.setup();
+    const api = createMockApi(() => FIXED_NOW);
+    const issue = vi.spyOn(api, "createQuickCode").mockResolvedValue({ id: "c1", value: "482913", ticket: "10495", expiresAt: FIXED_NOW + 10 * 60_000 });
+    renderWithApi(<QuickConnectPage clock={() => FIXED_NOW} />, { api });
+    await user.type(screen.getByPlaceholderText("Номер заявки"), "10495");
+    await user.click(screen.getByRole("button", { name: "Создать код" }));
+    expect(issue).toHaveBeenCalledWith("10495");
+    const card = await screen.findByRole("region", { name: "Код для клиента" });
+    expect(within(card).getByText("482 913")).toBeInTheDocument();
+    expect(within(card).getByText("10:00")).toBeInTheDocument();
+  });
+
+  it("issues a code without a ticket and shows a service error", async () => {
+    const user = userEvent.setup();
+    const api = createMockApi(() => FIXED_NOW);
+    const issue = vi.spyOn(api, "createQuickCode").mockRejectedValueOnce(new Error("Сервис недоступен"));
+    renderWithApi(<QuickConnectPage clock={() => FIXED_NOW} />, { api });
+    await user.click(screen.getByRole("button", { name: "Создать код" }));
+    expect(issue).toHaveBeenCalledWith(undefined);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Не удалось создать код: Сервис недоступен");
     expect(screen.queryByRole("region", { name: "Код для клиента" })).not.toBeInTheDocument();
   });
 

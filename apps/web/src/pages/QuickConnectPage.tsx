@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useLoad } from "../api/ApiContext";
-import { clientLink, connectionSteps, createQuickCode, formatCode, isExpired, remainingLabel, type QuickCode, type QuickMethod } from "../domain/quickCode";
+import { useApi, useLoad } from "../api/ApiContext";
+import { clientLink, connectionSteps, formatCode, fromIssued, isExpired, remainingLabel, type QuickCode, type QuickMethod } from "../domain/quickCode";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
+import { ErrorText, errorMessage } from "../ui/Field";
 import { Select, withAll } from "../ui/Select";
 import { useNow } from "../ui/useNow";
 import { NEEDS_SERVICE } from "./common";
@@ -167,6 +168,9 @@ export function QuickConnectPage({ engineer = "current-engineer", clock = Date.n
   const [ticket, setTicket] = useState("");
   const [org, setOrg] = useState("");
   const [code, setCode] = useState<QuickCode | null>(null);
+  const [issuing, setIssuing] = useState(false);
+  const [error, setError] = useState("");
+  const api = useApi();
   const now = useNow(1000, { active: code !== null, clock });
   const lookups = useLoad(async (api) => {
     const [overview, profile] = await Promise.all([api.getOverview(), api.getProfile()]);
@@ -176,7 +180,18 @@ export function QuickConnectPage({ engineer = "current-engineer", clock = Date.n
   const name = lookups.status === "ready" ? lookups.data.name : "инженер";
   const link = clientLink(window.location.origin, code?.value ?? "••••••");
 
-  const create = () => setCode(createQuickCode({ engineer, ticket: ticket.trim() || undefined, now: clock() }));
+  /** Код выдаёт сервис и показывает его один раз: значение живёт только на этом экране. */
+  const create = async () => {
+    setIssuing(true);
+    setError("");
+    try {
+      setCode(fromIssued(await api.createQuickCode(ticket.trim() || undefined), engineer));
+    } catch (failure) {
+      setError(`Не удалось создать код: ${errorMessage(failure)}`);
+    } finally {
+      setIssuing(false);
+    }
+  };
 
   return (
     <>
@@ -217,9 +232,10 @@ export function QuickConnectPage({ engineer = "current-engineer", clock = Date.n
               <Select label="Клиент" value={org} options={withAll(orgs, "Не выбран")} onChange={setOrg} className="min-w-[200px] flex-1 [&>button]:min-h-10" />
             </div>
             <p className="text-xs text-ink-muted">Можно без заявки — в конце сеанса сервис попросит выбрать или создать её.</p>
-            <Button variant="primary" className="self-start" onClick={create} disabled={code !== null && !isExpired(code, now)}>
+            <Button variant="primary" className="self-start" onClick={create} disabled={issuing || (code !== null && !isExpired(code, now))}>
               Создать код
             </Button>
+            <ErrorText>{error}</ErrorText>
           </Card>
           {code ? (
             <>
