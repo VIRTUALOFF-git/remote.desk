@@ -18,7 +18,7 @@ server {
     # Подключение к ПК из браузера: https://PUBLIC_HOST/control/ (веб-клиент ядра, engine/web).
     # Адрес сервера соединения страница получает из local-config.js, код engine/web не меняем.
     location = /control {
-        return 301 /control/;
+        return 301 /control/$is_args$args;
     }
 
     location = /control/local-config.js {

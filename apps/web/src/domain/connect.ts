@@ -14,7 +14,7 @@ const CLIENT_CODE = /^\d{6}$/;
 const DEVICE_ID = /^\d{7,12}$/;
 
 /** Адрес просмотрщика на нашем сервере. */
-export const DEFAULT_VIEWER_PATH = "/control";
+export const DEFAULT_VIEWER_PATH = "/control/";
 
 export function parseConnectTarget(input: string): ConnectTarget {
   const trimmed = input.trim();

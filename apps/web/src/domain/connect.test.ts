@@ -26,7 +26,7 @@ describe("what the engineer typed in the connect field", () => {
 
 describe("viewer address", () => {
   it("passes only the device ID to the viewer", () => {
-    expect(viewerUrl("184220517")).toBe("/control?id=184220517");
+    expect(viewerUrl("184220517")).toBe("/control/?id=184220517");
   });
 
   it("uses a different viewer address when configured", () => {
@@ -64,7 +64,7 @@ describe("launching the viewer with a password", () => {
     const assign = vi.fn();
     launchViewer({ id: "184220517", password: " ab12cd " }, { storage, open, assign, now: 5_000 });
 
-    expect(open).toHaveBeenCalledWith("/control?id=184220517");
+    expect(open).toHaveBeenCalledWith("/control/?id=184220517");
     expect(open.mock.calls[0][0]).not.toContain("ab12cd");
     expect(JSON.parse(seen[0])).toEqual({ id: "184220517", pwd: "ab12cd", at: 5_000 });
     expect(storage.map.has(HANDOFF_KEY)).toBe(false);
@@ -81,7 +81,7 @@ describe("launching the viewer with a password", () => {
     const storage = fakeStorage();
     const assign = vi.fn();
     launchViewer({ id: "184220517", password: "ab12cd" }, { storage, open: () => null, assign, now: 0 });
-    expect(assign).toHaveBeenCalledWith("/control?id=184220517");
+    expect(assign).toHaveBeenCalledWith("/control/?id=184220517");
     expect(storage.map.has(HANDOFF_KEY)).toBe(true);
   });
 });
