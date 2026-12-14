@@ -1,4 +1,4 @@
-import { CODE_TTL_MS, createQuickCode, formatCode, isExpired, remainingLabel } from "./quickCode";
+import { CODE_TTL_MS, clientLink, connectionSteps, createQuickCode, formatCode, isExpired, remainingLabel } from "./quickCode";
 
 describe("quick connect code", () => {
   it("has exactly six digits, including leading zeros", () => {
@@ -40,5 +40,26 @@ describe("default randomness", () => {
     expect(spy).toHaveBeenCalled();
     expect(code.value).toMatch(/^\d{6}$/);
     spy.mockRestore();
+  });
+});
+
+describe("client link", () => {
+  it("joins the console address and the code without a double slash", () => {
+    expect(clientLink("https://console.example/", "482913")).toBe("https://console.example/c/482913");
+    expect(clientLink("https://console.example", "482913")).toBe("https://console.example/c/482913");
+  });
+});
+
+describe("connection steps", () => {
+  it("marks steps before the current one as done", () => {
+    const steps = connectionSteps("program", 1);
+    expect(steps.map((s) => s.state)).toEqual(["done", "current", "pending", "pending", "pending"]);
+    expect(steps[0].label).toBe("Код создан");
+    expect(steps[2].label).toBe("Программа скачана и запущена");
+  });
+
+  it("describes the browser-only and permanent flows differently", () => {
+    expect(connectionSteps("view-only", 0)[2].label).toBe("Клиент выбирает, что показать");
+    expect(connectionSteps("keep", 0)[2].label).toBe("Агент установлен");
   });
 });

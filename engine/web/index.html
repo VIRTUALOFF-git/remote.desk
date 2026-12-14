@@ -20,10 +20,10 @@
     />
     <meta name="application-name" content="VIRTUALOFF Remote" />
     <meta name="author" content="VIRTUALOFF Remote" />
-    <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1" />
+    <meta name="robots" content="noindex,nofollow" />
     <link rel="canonical" href="https://remote.virtualoff.ru/" />
 
-    <!-- 搜索和社交分享展示 -->
+    <!-- Search and social previews -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="VIRTUALOFF Remote" />
     <meta property="og:title" data-i18n-attr="content:meta.title" content="VIRTUALOFF Remote — удалённый рабочий стол в браузере" />
@@ -33,7 +33,7 @@
       content="Подключение к удалённому рабочему столу из браузера: видео по WebRTC, управление мышью и клавиатурой, работа с телефона и планшета."
     />
     <meta property="og:url" content="https://remote.virtualoff.ru/" />
-    <meta property="og:image" content="https://remote.virtualoff.ru/icons/crossdesk-180-square.png" />
+    <meta property="og:image" content="https://remote.virtualoff.ru/icons/app-180.png" />
     <meta property="og:image:alt" content="VIRTUALOFF Remote" />
     <meta property="og:locale" data-i18n-attr="content:meta.locale" content="ru_RU" />
     <meta property="og:locale:alternate" content="en_US" />
@@ -44,7 +44,7 @@
       data-i18n-attr="content:meta.shortDescription"
       content="Подключение к удалённому рабочему столу из браузера: видео по WebRTC, управление мышью и клавиатурой, работа с телефона и планшета."
     />
-    <meta name="twitter:image" content="https://remote.virtualoff.ru/icons/crossdesk-180-square.png" />
+    <meta name="twitter:image" content="https://remote.virtualoff.ru/icons/app-180.png" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -57,7 +57,7 @@
         "operatingSystem": "Windows, macOS, Linux, Android, iOS",
         "browserRequirements": "Requires a modern browser with WebRTC support",
         "inLanguage": ["ru", "en"],
-        "image": "https://remote.virtualoff.ru/icons/crossdesk-180-square.png",
+        "image": "https://remote.virtualoff.ru/icons/app-180.png",
         "offers": {
           "@type": "Offer",
           "price": "0",
@@ -66,7 +66,7 @@
       }
     </script>
 
-    <!-- iOS Web App 配置 -->
+    <!-- iOS web app -->
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta
@@ -74,24 +74,27 @@
       content="black-translucent"
     />
     <meta name="apple-mobile-web-app-title" content="VIRTUALOFF Remote" />
-    <meta name="theme-color" content="#edf4fc" />
+    <meta name="theme-color" content="#f6f7f9" />
 
-    <!-- 图标配置 -->
+    <!-- Icons -->
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
-    <link rel="apple-touch-icon" sizes="120x120" href="icons/crossdesk-120-square.png">
-    <link rel="apple-touch-icon" sizes="152x152" href="icons/crossdesk-152-square.png">
-    <link rel="apple-touch-icon" sizes="167x167" href="icons/crossdesk-167-square.png">
-    <link rel="apple-touch-icon" sizes="180x180" href="icons/crossdesk-180-square.png">
+    <link rel="apple-touch-icon" sizes="120x120" href="icons/app-120.png">
+    <link rel="apple-touch-icon" sizes="152x152" href="icons/app-152.png">
+    <link rel="apple-touch-icon" sizes="167x167" href="icons/app-167.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/app-180.png">
 
-    <!-- PWA Manifest (可选，用于更好的Web App体验) -->
+    <!-- PWA manifest -->
     <link rel="manifest" href="manifest.json" />
 
-    <link rel="stylesheet" href="file_manager.css?v=2026.12.13.vo1">
-    <link rel="stylesheet" href="styles.css?v=2026.12.13.vo1" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
+    <link rel="stylesheet" href="file_manager.css?v=2026.12.14.vo2">
+    <link rel="stylesheet" href="styles.css?v=2026.12.14.vo2" />
     <script
       src="vendor/adapter-9.0.1.min.js"
-      onload="console.info('[CrossDesk] Loaded WebRTC adapter from local: vendor/adapter-9.0.1.min.js');"
-      onerror="console.warn('[CrossDesk] Failed to load local WebRTC adapter. Falling back to pinned CDN version.');(function(){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/webrtc-adapter@9.0.1/out/adapter.min.js';s.onload=function(){console.warn('[CrossDesk] Loaded WebRTC adapter from CDN fallback: https://cdn.jsdelivr.net/npm/webrtc-adapter@9.0.1/out/adapter.min.js');};s.onerror=function(){console.error('[CrossDesk] Failed to load WebRTC adapter from both local and CDN fallback.');};document.head.appendChild(s);}());"
+      onload="console.info('[VIRTUALOFF Remote] Loaded WebRTC adapter from local: vendor/adapter-9.0.1.min.js');"
+      onerror="console.warn('[VIRTUALOFF Remote] Failed to load local WebRTC adapter. Falling back to pinned CDN version.');(function(){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/webrtc-adapter@9.0.1/out/adapter.min.js';s.onload=function(){console.warn('[VIRTUALOFF Remote] Loaded WebRTC adapter from CDN fallback: https://cdn.jsdelivr.net/npm/webrtc-adapter@9.0.1/out/adapter.min.js');};s.onerror=function(){console.error('[VIRTUALOFF Remote] Failed to load WebRTC adapter from both local and CDN fallback.');};document.head.appendChild(s);}());"
     ></script>
   </head>
   <body>
@@ -100,6 +103,7 @@
       <div id="connection-overlay" class="connection-overlay">
         <main class="connection-layout" aria-labelledby="connection-title">
           <div class="connection-intro">
+            <div class="brand"><img src="icons/app-120.png" alt="" width="40" height="40" /><span>VIRTUALOFF Remote</span></div>
             <h1 id="connection-title"><span class="intro-lead" data-i18n="intro.title1">Удалённый рабочий стол</span> <span data-i18n="intro.title2">прямо в браузере.</span></h1>
             <p data-i18n="intro.text">Бесплатный кроссплатформенный удалённый рабочий стол с открытым кодом. Через MCP можно поручить ИИ работу на удалённом устройстве обычными словами.</p>
           </div>
@@ -162,10 +166,6 @@
             <p id="client-version" class="client-version" aria-label="Версия веб-клиента" data-i18n-attr="aria-label:connect.versionLabel" hidden></p>
           </section>
           <nav class="connection-resources" aria-label="Ресурсы" data-i18n-attr="aria-label:resources.nav">
-            <div class="resource-actions">
-              <a href="https://github.com/VIRTUALOFF-git/remote.desk/actions" data-i18n="resources.download">Скачать программу</a>
-              <a href="#transmission-id" data-i18n="resources.openWeb">Открыть веб-клиент</a>
-            </div>
             <div class="resource-links">
               <a href="https://github.com/VIRTUALOFF-git/remote.desk/tree/main/engine/web" data-i18n="resources.source">Исходный код</a>
             </div>
@@ -210,7 +210,7 @@
             </div>
             <button id="panel-collapsed-bar" class="panel-collapsed-bar" type="button"
               aria-label="Меню удалённого управления" data-i18n-attr="aria-label:session.menu" aria-expanded="false" aria-controls="connected-panel">
-              <img src="icons/crossdesk-180-circle.png" alt="" class="collapsed-bar-icon" draggable="false" />
+              <img src="icons/app-180.png" alt="" class="collapsed-bar-icon" draggable="false" />
             </button>
             <section class="connected-panel" id="connected-panel" role="dialog" aria-labelledby="session-menu-title" hidden>
               <header class="session-menu-header">
@@ -420,16 +420,17 @@
     </div>
 
 
-    <script src="i18n.js?v=2026.12.13.vo1"></script>
-    <script src="control.js?v=2026.12.13.vo1"></script>
-    <script src="turn_credentials.js?v=2026.12.13.vo1"></script>
-    <script src="file_download.js?v=2026.12.13.vo1"></script>
-    <script src="file_browser.js?v=2026.12.13.vo1"></script>
-    <script src="file_transfer.js?v=2026.12.13.vo1"></script>
-    <script src="file_manager.js?v=2026.12.13.vo1"></script>
-    <script src="clipboard.js?v=2026.12.13.vo1"></script>
-    <script src="display_resolutions.js?v=2026.12.13.vo1"></script>
-    <script src="web_client.js?v=2026.12.13.vo1"></script>
-    <script src="session_controls.js?v=2026.12.13.vo1"></script>
+    <script src="i18n.js?v=2026.12.14.vo2"></script>
+    <script src="control.js?v=2026.12.14.vo2"></script>
+    <script src="turn_credentials.js?v=2026.12.14.vo2"></script>
+    <script src="file_download.js?v=2026.12.14.vo2"></script>
+    <script src="file_browser.js?v=2026.12.14.vo2"></script>
+    <script src="file_transfer.js?v=2026.12.14.vo2"></script>
+    <script src="file_manager.js?v=2026.12.14.vo2"></script>
+    <script src="clipboard.js?v=2026.12.14.vo2"></script>
+    <script src="display_resolutions.js?v=2026.12.14.vo2"></script>
+    <script src="web_client.js?v=2026.12.14.vo2"></script>
+    <script src="session_controls.js?v=2026.12.14.vo2"></script>
+    <script src="prefill.js?v=2026.12.14.vo3"></script>
   </body>
 </html>

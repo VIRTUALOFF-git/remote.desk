@@ -27,11 +27,18 @@
   const PINCH_SPAN_TOLERANCE = 6;
   const MOUSE_MODE_STORAGE_KEY = "crossdesk.mouseMode";
 
+  // A mouse works directly in the browser window (no Pointer Lock, no Esc to
+  // leave, no edge panning); touch screens keep the touchpad-style mode.
   function loadMouseMode() {
     try {
-      if (window.localStorage.getItem(MOUSE_MODE_STORAGE_KEY) === "absolute") return "absolute";
+      const stored = window.localStorage.getItem(MOUSE_MODE_STORAGE_KEY);
+      if (stored === "absolute" || stored === "relative") return stored;
     } catch (_) { /* Storage may be disabled. */ }
-    return "relative";
+    let finePointer = false;
+    try {
+      finePointer = Boolean(window.matchMedia?.("(pointer: fine)")?.matches);
+    } catch (_) { /* Treat an unknown device as touch. */ }
+    return finePointer ? "absolute" : "relative";
   }
 
   const POINTER_INSET = 18;
@@ -435,7 +442,7 @@
     init() {
       const { video } = this.elements;
       if (!video) {
-        console.warn("CrossDeskControl: video element not found");
+        console.warn("[VIRTUALOFF Remote] control: video element not found");
         return;
       }
 
@@ -584,7 +591,7 @@
         this.dataChannel.send(payload);
         return true;
       } catch (err) {
-        console.error("CrossDeskControl: failed to send action", err);
+        console.error("[VIRTUALOFF Remote] control: failed to send action", err);
         return false;
       }
     }
@@ -673,7 +680,7 @@
         this.dataChannel.send(raw);
         return true;
       } catch (err) {
-        console.error("CrossDeskControl: failed to send raw message", err);
+        console.error("[VIRTUALOFF Remote] control: failed to send raw message", err);
         return false;
       }
     }

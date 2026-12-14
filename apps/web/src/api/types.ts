@@ -1,8 +1,25 @@
 import type { Device } from "../domain/devices";
 import type { SessionRecord } from "../domain/sessions";
+import type { VersionCount } from "../domain/settings";
+import type { WallTile } from "../domain/wall";
 
 /** Откуда пришла запись: из Service Desk, заведена у нас или разовый ПК по коду. */
 export type Source = "service-desk" | "own" | "one-time";
+
+/** Тон подсветки в таблицах и плашках. */
+export type Tone = "green" | "blue" | "gray" | "red" | "orange";
+
+export interface Profile {
+  readonly name: string;
+  readonly firstName: string;
+  readonly initials: string;
+}
+
+/** Связь с Service Desk: без неё сервис работает сам по себе. */
+export interface Integration {
+  readonly connected: boolean;
+  readonly lastSyncAt?: number;
+}
 
 export interface Organization {
   readonly name: string;
@@ -14,6 +31,7 @@ export interface Organization {
 
 export interface LiveSession {
   readonly id: string;
+  readonly deviceId: string;
   readonly device: string;
   readonly org: string;
   readonly engineer: string;
@@ -26,16 +44,136 @@ export interface Attention {
   readonly id: string;
   readonly level: "critical" | "warning" | "info";
   readonly text: string;
+  /** Куда ведёт ссылка «привязать», «обновить»… */
+  readonly action?: { readonly label: string; readonly to: string };
+}
+
+/** Код быстрого подключения, который ещё ждёт клиента. */
+export interface WaitingCode {
+  readonly value: string;
+  readonly ticket?: string;
+  readonly expiresAt: number;
 }
 
 export interface Overview {
   readonly devicesOnline: number;
   readonly devicesTotal: number;
   readonly sessionsToday: number;
+  readonly minutesToday: number;
+  readonly noTicketToday: number;
   readonly oneTimeToday: number;
   readonly live: readonly LiveSession[];
   readonly organizations: readonly Organization[];
   readonly attention: readonly Attention[];
+  readonly waitingCodes: readonly WaitingCode[];
+}
+
+export type Route = "p2p" | "turn" | "none";
+
+export interface DeviceDetails extends Device {
+  /** Адрес в сети клиента. */
+  readonly ip?: string;
+  readonly route: Route;
+  readonly latencyMs?: number;
+  /** Карточка оборудования в Service Desk. */
+  readonly cmdb?: string;
+  readonly agent: string;
+  readonly ticket?: { readonly id: string; readonly title: string };
+  readonly recent: readonly { readonly when: string; readonly engineer: string; readonly durationMin: number; readonly recorded: boolean }[];
+}
+
+export type RecordingEventKind = "consent" | "action" | "script" | "snapshot" | "file" | "end";
+
+export interface Recording {
+  readonly sessionId: string;
+  readonly durationSec: number;
+  readonly events: readonly { readonly atSec: number; readonly kind: RecordingEventKind; readonly text: string }[];
+}
+
+export interface ChatMessage {
+  readonly from: "client" | "engineer";
+  readonly text: string;
+}
+
+/** Всё, что показывает окно сеанса (кроме самого видео). */
+export interface SessionWindow {
+  readonly deviceId: string;
+  readonly name: string;
+  readonly user: string;
+  readonly org: string;
+  readonly engineer: string;
+  readonly startedAt: number;
+  readonly monitors: number;
+  readonly recording: boolean;
+  readonly channel: {
+    readonly route: Route;
+    readonly latencyMs: number;
+    readonly codec: string;
+    readonly resolution: string;
+    readonly fps: number;
+    readonly mbps: number;
+    readonly encryption: string;
+  };
+  readonly ticket?: {
+    readonly id: string;
+    readonly title: string;
+    readonly checklist: readonly { readonly text: string; readonly done: boolean }[];
+    readonly hint?: string;
+  };
+  readonly system: readonly { readonly label: string; readonly value: string; readonly warn?: boolean }[];
+  readonly chat: readonly ChatMessage[];
+  readonly scripts: readonly { readonly name: string; readonly shell: string }[];
+}
+
+export interface EndSessionOptions {
+  readonly billMinutes?: number;
+  readonly attachSummary: boolean;
+  readonly resolveTicket: boolean;
+  readonly note: string;
+}
+
+export interface WallData {
+  readonly org: string;
+  readonly groups: readonly string[];
+  readonly tiles: readonly WallTile[];
+  /** Общий канал на всю стену. */
+  readonly channelMbps: number;
+}
+
+/** Ячейка таблицы правил: текст и подсветка. */
+export interface Cell {
+  readonly text: string;
+  readonly tone?: Tone;
+}
+
+export interface Policy {
+  readonly org: string;
+  readonly summary: string;
+  readonly cells: readonly Cell[];
+}
+
+export interface SecurityOption {
+  readonly id: string;
+  readonly label: string;
+  readonly enabled: boolean;
+}
+
+export interface ServerStatus {
+  readonly name: string;
+  readonly state: "ok" | "warning" | "down";
+  readonly detail: string;
+}
+
+export interface Settings {
+  readonly policyColumns: readonly string[];
+  readonly policies: readonly Policy[];
+  readonly roles: readonly string[];
+  readonly permissions: readonly { readonly label: string; readonly code: string; readonly values: readonly Cell[] }[];
+  readonly security: readonly SecurityOption[];
+  readonly retention: { readonly recordingsDays: number; readonly journalYears: number };
+  readonly installer: { readonly command: string; readonly latest: string; readonly versions: readonly VersionCount[] };
+  readonly servers: readonly ServerStatus[];
+  readonly routesToday: { readonly direct: number; readonly relay: number };
 }
 
 /**
@@ -43,7 +181,16 @@ export interface Overview {
  * тестовая реализация (mockApi), потом подменим на настоящую без правки экранов.
  */
 export interface RemoteApi {
+  getProfile(): Promise<Profile>;
+  getIntegration(): Promise<Integration>;
   getOverview(): Promise<Overview>;
   listDevices(): Promise<Device[]>;
+  getDevice(id: string): Promise<DeviceDetails>;
   listSessions(): Promise<SessionRecord[]>;
+  getRecording(sessionId: string): Promise<Recording>;
+  getSessionWindow(deviceId: string): Promise<SessionWindow>;
+  endSession(deviceId: string, options: EndSessionOptions): Promise<void>;
+  getWall(org?: string): Promise<WallData>;
+  getSettings(): Promise<Settings>;
+  setSecurityOption(id: string, enabled: boolean): Promise<SecurityOption>;
 }

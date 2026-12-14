@@ -1,0 +1,161 @@
+"use strict";
+
+// Консоль инженера открывает просмотрщик как /control?id=123456789:
+// поле ID заполняется само, курсор встаёт в поле пароля.
+// Пароль через адрес не принимается никогда.
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const { readPrefillId, applyPrefill } = require("../prefill.js");
+
+test("берёт ID из адреса и убирает пробелы и дефисы", () => {
+  assert.equal(readPrefillId("?id=123456789"), "123456789");
+  assert.equal(readPrefillId("?id=123%20456%20789"), "123456789");
+  assert.equal(readPrefillId("?id=123-456-789"), "123456789");
+});
+
+test("пустой или чужой адрес — ничего не заполняем", () => {
+  assert.equal(readPrefillId(""), "");
+  assert.equal(readPrefillId("?foo=1"), "");
+  assert.equal(readPrefillId("?id="), "");
+});
+
+test("отбрасывает всё, что не похоже на ID устройства", () => {
+  assert.equal(readPrefillId("?id=abc123"), "");
+  assert.equal(readPrefillId("?id=<script>"), "");
+  assert.equal(readPrefillId("?id=12345"), "", "слишком короткий");
+  assert.equal(readPrefillId(`?id=${"1".repeat(13)}`), "", "слишком длинный");
+});
+
+function fakeForm() {
+  const events = [];
+  const idInput = { value: "", dispatchEvent: (event) => events.push(event.type) };
+  const pwdInput = { value: "", focused: false, focus() { this.focused = true; } };
+  return { idInput, pwdInput, events };
+}
+
+test("заполняет поле ID, сообщает об этом форме и ставит курсор в пароль", () => {
+  const form = fakeForm();
+  const ok = applyPrefill("?id=987654321", form.idInput, form.pwdInput, (type) => ({ type }));
+  assert.equal(ok, true);
+  assert.equal(form.idInput.value, "987654321");
+  assert.deepEqual(form.events, ["input"]);
+  assert.equal(form.pwdInput.focused, true);
+});
+
+test("пароль из адреса не подставляется", () => {
+  const form = fakeForm();
+  applyPrefill("?id=987654321&pwd=123456&password=123456", form.idInput, form.pwdInput, (type) => ({ type }));
+  assert.equal(form.pwdInput.value, "");
+});
+
+test("без ID в адресе форма не трогается", () => {
+  const form = fakeForm();
+  const ok = applyPrefill("", form.idInput, form.pwdInput, (type) => ({ type }));
+  assert.equal(ok, false);
+  assert.equal(form.idInput.value, "");
+  assert.deepEqual(form.events, []);
+  assert.equal(form.pwdInput.focused, false);
+});
+
+// Пароль приходит из консоли через sessionStorage вкладки (не через адрес),
+// читается один раз и сразу стирается.
+const { readHandoff, whenEnabled, HANDOFF_KEY, HANDOFF_TTL_MS } = require("../prefill.js");
+
+function fakeStorage(entries = {}) {
+  const map = new Map(Object.entries(entries));
+  return {
+    getItem: (key) => (map.has(key) ? map.get(key) : null),
+    removeItem: (key) => map.delete(key),
+    has: (key) => map.has(key),
+  };
+}
+
+const handoff = (data) => ({ [HANDOFF_KEY]: JSON.stringify(data) });
+
+test("берёт пароль, переданный консолью для этого же ID, и стирает его", () => {
+  const storage = fakeStorage(handoff({ id: "987654321", pwd: "ab12cd", at: 1_000 }));
+  assert.equal(readHandoff(storage, "987654321", 2_000), "ab12cd");
+  assert.equal(storage.has(HANDOFF_KEY), false);
+});
+
+test("не берёт пароль для другого ID, просроченный или испорченный — и всё равно стирает", () => {
+  const other = fakeStorage(handoff({ id: "111111111", pwd: "ab12cd", at: 1_000 }));
+  assert.equal(readHandoff(other, "987654321", 2_000), "");
+  assert.equal(other.has(HANDOFF_KEY), false);
+
+  const stale = fakeStorage(handoff({ id: "987654321", pwd: "ab12cd", at: 1_000 }));
+  assert.equal(readHandoff(stale, "987654321", 1_000 + HANDOFF_TTL_MS + 1), "");
+
+  const broken = fakeStorage({ [HANDOFF_KEY]: "{не json" });
+  assert.equal(readHandoff(broken, "987654321", 2_000), "");
+  assert.equal(broken.has(HANDOFF_KEY), false);
+
+  const wrongLength = fakeStorage(handoff({ id: "987654321", pwd: "123", at: 1_000 }));
+  assert.equal(readHandoff(wrongLength, "987654321", 2_000), "");
+});
+
+test("без хранилища или без записи — пароля нет", () => {
+  assert.equal(readHandoff(null, "987654321", 0), "");
+  assert.equal(readHandoff(fakeStorage(), "987654321", 0), "");
+  const throwing = { getItem() { throw new Error("blocked"); }, removeItem() {} };
+  assert.equal(readHandoff(throwing, "987654321", 0), "");
+});
+
+test("с паролем из консоли форма заполняется полностью и подключение запускается само", () => {
+  const form = fakeForm();
+  const storage = fakeStorage(handoff({ id: "987654321", pwd: "ab12cd", at: 1_000 }));
+  let connected = 0;
+  const ok = applyPrefill("?id=987654321", form.idInput, form.pwdInput, (type) => ({ type }), {
+    storage, now: 2_000, connect: () => { connected += 1; },
+  });
+  assert.equal(ok, true);
+  assert.equal(form.pwdInput.value, "ab12cd");
+  assert.equal(connected, 1);
+});
+
+test("без пароля из консоли подключение само не запускается", () => {
+  const form = fakeForm();
+  let connected = 0;
+  applyPrefill("?id=987654321", form.idInput, form.pwdInput, (type) => ({ type }), {
+    storage: fakeStorage(), now: 2_000, connect: () => { connected += 1; },
+  });
+  assert.equal(connected, 0);
+  assert.equal(form.pwdInput.focused, true);
+});
+
+function fakeButton(disabled) {
+  let callback = null;
+  const button = { disabled };
+  const Observer = class {
+    constructor(cb) { callback = cb; }
+    observe() {}
+    disconnect() { callback = null; }
+  };
+  const enable = () => { button.disabled = false; callback?.(); };
+  return { button, Observer, enable };
+}
+
+test("ждёт, пока кнопка подключения станет доступной, и срабатывает один раз", () => {
+  const { button, Observer, enable } = fakeButton(true);
+  let calls = 0;
+  whenEnabled(button, () => { calls += 1; }, { Observer, setTimer: () => 0, clearTimer() {} });
+  assert.equal(calls, 0);
+  enable();
+  enable();
+  assert.equal(calls, 1);
+});
+
+test("если кнопка уже доступна — срабатывает сразу; по истечении ожидания — не срабатывает", () => {
+  const ready = fakeButton(false);
+  let calls = 0;
+  whenEnabled(ready.button, () => { calls += 1; }, { Observer: ready.Observer, setTimer: () => 0, clearTimer() {} });
+  assert.equal(calls, 1);
+
+  const slow = fakeButton(true);
+  let timeout = null;
+  let late = 0;
+  whenEnabled(slow.button, () => { late += 1; }, { Observer: slow.Observer, setTimer: (fn) => { timeout = fn; return 1; }, clearTimer() {} });
+  timeout();
+  slow.enable();
+  assert.equal(late, 0);
+});

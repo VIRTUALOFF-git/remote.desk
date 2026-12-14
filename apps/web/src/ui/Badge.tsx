@@ -1,9 +1,7 @@
 import type { ReactNode } from "react";
-import type { Source } from "../api/types";
+import type { Source, Tone } from "../api/types";
 
-type Tone = "green" | "blue" | "gray" | "red" | "orange";
-
-const TONES: Record<Tone, string> = {
+export const TONES: Record<Tone, string> = {
   green: "bg-brand-soft text-brand-darker",
   blue: "bg-blue-50 text-blue-700",
   gray: "bg-gray-100 text-gray-700",

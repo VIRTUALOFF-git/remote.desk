@@ -1,0 +1,70 @@
+# Веб-консоль инженера. Все пути отдают index.html — переходы между экранами делает сама страница.
+# Заголовки повторены в каждом location: nginx не наследует add_header, если он есть ниже.
+server {
+    listen 8444 ssl;
+    http2 on;
+    server_tokens off;
+    # Перенаправления без внутреннего порта контейнера (8444).
+    absolute_redirect off;
+    server_name ${PUBLIC_HOST};
+
+    ssl_certificate     /certs/api.crossdesk.cn_bundle.crt;
+    ssl_certificate_key /certs/api.crossdesk.cn.key;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+
+    root  /usr/share/nginx/html;
+    index index.html;
+
+    # Подключение к ПК из браузера: https://PUBLIC_HOST/control/ (веб-клиент ядра, engine/web).
+    # Адрес сервера соединения страница получает из local-config.js, код engine/web не меняем.
+    location = /control {
+        return 301 /control/$is_args$args;
+    }
+
+    location = /control/local-config.js {
+        default_type application/javascript;
+        add_header Cache-Control "no-store" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        return 200 'window.CROSSDESK_CONFIG={signalingUrl:"wss://${PUBLIC_HOST}:${SIGNALING_PORT}",iceServers:[{urls:["stun:${PUBLIC_HOST}:${TURN_PORT}"]}]};';
+    }
+
+    location ^~ /control/ {
+        root /usr/share/nginx/sites;
+        index index.html;
+        sub_filter_once on;
+        sub_filter '<script src="control.js' '<script src="local-config.js"></script><script src="control.js';
+        add_header Cache-Control "no-cache" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options DENY always;
+        add_header Referrer-Policy no-referrer always;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        try_files $uri $uri/ =404;
+    }
+
+    location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        try_files $uri =404;
+    }
+
+    location / {
+        add_header Cache-Control "no-cache" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options DENY always;
+        add_header Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
+        add_header Referrer-Policy no-referrer always;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        try_files $uri /index.html;
+    }
+}
+
+# Проверка здоровья — только изнутри контейнера, наружу не опубликована.
+server {
+    listen 127.0.0.1:8081;
+    location = /health {
+        default_type text/plain;
+        return 200 'ok';
+    }
+}
