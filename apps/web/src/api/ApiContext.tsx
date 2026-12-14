@@ -1,5 +1,22 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createHttpApi } from "./httpApi";
+import { createMockApi } from "./mockApi";
 import type { RemoteApi } from "./types";
+
+/** Событие «сервис ответил 401»: консоль уводит на экран входа. */
+export const UNAUTHORIZED_EVENT = "remote:unauthorized";
+
+export type ApiMode = "mock" | "http";
+
+/** VITE_API=mock — тестовые данные (тесты, разработка); иначе — настоящий remote-service. */
+export function apiMode(value: string | undefined): ApiMode {
+  return value === "mock" ? "mock" : "http";
+}
+
+export function createApi(mode: ApiMode = apiMode(import.meta.env.VITE_API)): RemoteApi {
+  if (mode === "mock") return createMockApi();
+  return createHttpApi({ onUnauthorized: () => window.dispatchEvent(new Event(UNAUTHORIZED_EVENT)) });
+}
 
 const ApiContext = createContext<RemoteApi | null>(null);
 

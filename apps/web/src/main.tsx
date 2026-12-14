@@ -1,18 +1,17 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
-import { ApiProvider } from "./api/ApiContext";
-import { createMockApi } from "./api/mockApi";
+import { ApiProvider, createApi } from "./api/ApiContext";
 import { App } from "./App";
 import "./index.css";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Нет элемента #root в index.html");
 
-// Пока remote-service нет, консоль работает на тестовых данных.
+// Настоящий remote-service или тестовые данные — по VITE_API (см. vite.config.ts).
 createRoot(root).render(
   <StrictMode>
-    <ApiProvider api={createMockApi()}>
+    <ApiProvider api={createApi()}>
       <BrowserRouter>
         <App />
       </BrowserRouter>
