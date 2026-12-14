@@ -63,6 +63,37 @@ test("после 5 неудач — блок даже с верным парол
   expect(await service.login("ivanov", "пароль-ивана-1", "192.0.2.5")).toEqual({ ok: false, reason: "blocked" });
 });
 
+test("параллельные неверные попытки: пароль проверяется не больше 5 раз", async () => {
+  const results = await Promise.all(
+    Array.from({ length: 20 }, (_, i) => service.login("ivanov", `не-тот-${i}`, `198.51.100.${i + 1}`)),
+  );
+  expect(results.filter((r) => !r.ok && r.reason === "invalid")).toHaveLength(5);
+  expect(results.filter((r) => !r.ok && r.reason === "blocked")).toHaveLength(15);
+});
+
+test("удачные входы с одного адреса не блокируют этот адрес", async () => {
+  for (let i = 0; i < 8; i += 1) {
+    expect((await service.login("ivanov", "пароль-ивана-1", "192.0.2.77")).ok).toBe(true);
+  }
+});
+
+test("попытки во время блока пишутся в журнал один раз за окно", async () => {
+  const blockedRows = async () =>
+    (await t.db.select().from(journal).where(eq(journal.action, "auth.login_failed"))).filter(
+      (row) => (row.details as { reason?: string }).reason === "blocked" && row.targetId === "blocked-one",
+    ).length;
+  for (let i = 0; i < 5; i += 1) await service.login("blocked-one", "не-тот", "192.0.2.90");
+  for (let i = 0; i < 10; i += 1) await service.login("blocked-one", "не-тот", "192.0.2.90");
+  expect(await blockedRows()).toBe(1);
+});
+
+test("если вместо логина ввели что-то другое (например, пароль) — в журнал оно не попадает", async () => {
+  await service.login("Мой Пароль 123!", "что-то", "192.0.2.91");
+  const rows = await t.db.select().from(journal).where(eq(journal.action, "auth.login_failed"));
+  expect(rows.some((row) => row.targetId?.includes("пароль"))).toBe(false);
+  expect(rows.some((row) => row.targetId === "<не логин>")).toBe(true);
+});
+
 test("вход продлевается при активности и истекает через 12 часов тишины", async () => {
   const { token } = await loginOk();
   clock.current = new Date(clock.current.getTime() + SESSION_IDLE_MS - 1000);

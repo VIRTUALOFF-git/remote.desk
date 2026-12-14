@@ -6,7 +6,13 @@ import type { CurrentEngineer } from "../auth/auth.service";
 import { LoginLimiter } from "../auth/login-limiter";
 import { engineers, journal, quickCodes, remoteSessions } from "../db/schema";
 import { hashCode } from "./quick-code";
-import { QUICK_CODE_TTL_MS, QuickCodesService, REDEEM_MAX_ATTEMPTS, REDEEM_WINDOW_MS } from "./quick-codes.service";
+import {
+  QUICK_CODE_TTL_MS,
+  QuickCodesService,
+  REDEEM_GLOBAL_MAX_ATTEMPTS,
+  REDEEM_MAX_ATTEMPTS,
+  REDEEM_WINDOW_MS,
+} from "./quick-codes.service";
 
 const SECRET = "секрет-для-теста-0123456789abcdefgh";
 const START = new Date("2026-12-14T09:00:00Z");
@@ -23,8 +29,12 @@ function scripted(...codes: string[]): () => string {
   return () => codes[Math.min(i++, codes.length - 1)];
 }
 
-function newService(generate: () => string, limiter = new LoginLimiter(() => clock.now().getTime(), 1000)) {
-  return new QuickCodesService(t.db, clock, SECRET, limiter, generate);
+function newService(
+  generate: () => string,
+  perIp = new LoginLimiter(() => clock.now().getTime(), 1000),
+  global = new LoginLimiter(() => clock.now().getTime(), 100000),
+) {
+  return new QuickCodesService(t.db, clock, SECRET, { perIp, global }, generate);
 }
 
 beforeAll(async () => {
@@ -76,9 +86,9 @@ test("свои живые коды — без самих кодов, без чу
   try {
     const a = await addEngineer(fresh.db, "a", "А");
     const b = await addEngineer(fresh.db, "b", "Б");
-    const service = new QuickCodesService(fresh.db, clock, SECRET, new LoginLimiter(), scripted("1"));
+    const service = new QuickCodesService(fresh.db, clock, SECRET, { perIp: new LoginLimiter(), global: new LoginLimiter() }, scripted("1"));
     const make = (who: CurrentEngineer, code: string, ticket: string | null) =>
-      new QuickCodesService(fresh.db, clock, SECRET, new LoginLimiter(), scripted(code)).issue(who, ticket, null);
+      new QuickCodesService(fresh.db, clock, SECRET, { perIp: new LoginLimiter(), global: new LoginLimiter() }, scripted(code)).issue(who, ticket, null);
     await make(a, "500000", "старый");
     clock.advance(10 * MINUTE);
     const live = await make(a, "500001", "SD-1");
@@ -169,5 +179,16 @@ describe("ввод кода", () => {
     await expect(service.redeem("000000", "203.0.113.50")).rejects.toBeInstanceOf(NotFoundException);
     expect(REDEEM_MAX_ATTEMPTS).toBe(10);
     expect(REDEEM_WINDOW_MS).toBe(15 * MINUTE);
+  });
+
+  test("общий потолок попыток на весь сервис: смена адреса не помогает перебору", async () => {
+    const global = new LoginLimiter(() => clock.now().getTime(), 3, REDEEM_WINDOW_MS);
+    const service = newService(scripted("0"), undefined, global);
+    for (let i = 0; i < 3; i += 1) {
+      await expect(service.redeem("000000", `203.0.113.${60 + i}`)).rejects.toBeInstanceOf(NotFoundException);
+    }
+    const blocked = await service.redeem("000000", "203.0.113.70").catch((e: unknown) => e);
+    expect((blocked as HttpException).getStatus()).toBe(429);
+    expect(REDEEM_GLOBAL_MAX_ATTEMPTS).toBeGreaterThanOrEqual(100);
   });
 });

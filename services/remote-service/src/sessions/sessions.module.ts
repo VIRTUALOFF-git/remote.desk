@@ -4,7 +4,12 @@ import { APP_CONFIG, type AppConfig } from "../config";
 import { CLOCK, type Clock, DB, type Db } from "../db/types";
 import { JournalController } from "../journal/journal.controller";
 import { QuickCodesController } from "../quick-codes/quick-codes.controller";
-import { QuickCodesService, REDEEM_MAX_ATTEMPTS, REDEEM_WINDOW_MS } from "../quick-codes/quick-codes.service";
+import {
+  QuickCodesService,
+  REDEEM_GLOBAL_MAX_ATTEMPTS,
+  REDEEM_MAX_ATTEMPTS,
+  REDEEM_WINDOW_MS,
+} from "../quick-codes/quick-codes.service";
 import { SessionAutoCloser } from "./auto-closer";
 import { SessionsController } from "./sessions.controller";
 import { SessionsService } from "./sessions.service";
@@ -17,14 +22,14 @@ import { SessionsService } from "./sessions.service";
     SessionAutoCloser,
     {
       provide: QuickCodesService,
-      // Свой ограничитель попыток ввода кода — отдельно от ограничителя входа.
-      useFactory: (db: Db, clock: Clock, config: AppConfig) =>
-        new QuickCodesService(
-          db,
-          clock,
-          config.QUICK_CODE_SECRET,
-          new LoginLimiter(() => clock.now().getTime(), REDEEM_MAX_ATTEMPTS, REDEEM_WINDOW_MS),
-        ),
+      // Свои ограничители попыток ввода кода — отдельно от ограничителя входа.
+      useFactory: (db: Db, clock: Clock, config: AppConfig) => {
+        const now = () => clock.now().getTime();
+        return new QuickCodesService(db, clock, config.QUICK_CODE_SECRET, {
+          perIp: new LoginLimiter(now, REDEEM_MAX_ATTEMPTS, REDEEM_WINDOW_MS),
+          global: new LoginLimiter(now, REDEEM_GLOBAL_MAX_ATTEMPTS, REDEEM_WINDOW_MS),
+        });
+      },
       inject: [DB, CLOCK, APP_CONFIG],
     },
   ],

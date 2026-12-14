@@ -10,6 +10,11 @@ import { generateCode, hashCode, isUniqueViolation } from "./quick-code";
 export const QUICK_CODE_TTL_MS = 15 * 60 * 1000;
 export const REDEEM_MAX_ATTEMPTS = 10;
 export const REDEEM_WINDOW_MS = 15 * 60 * 1000;
+/**
+ * Общий потолок попыток ввода на весь сервис за то же окно: перебор с множества адресов
+ * упирается в него (300 попыток при миллионе вариантов — шанс угадать один живой код 0,03%).
+ */
+export const REDEEM_GLOBAL_MAX_ATTEMPTS = 300;
 /** Сколько раз пробовать новый код, если выпал совпадающий с живым. */
 const ISSUE_ATTEMPTS = 5;
 
@@ -27,6 +32,12 @@ export interface ActiveCode {
   readonly expiresAt: string;
 }
 
+/** Ограничители ввода кода: с одного адреса и на весь сервис. */
+export interface RedeemLimits {
+  readonly perIp: LoginLimiter;
+  readonly global: LoginLimiter;
+}
+
 export interface Redeemed {
   readonly sessionId: string;
   readonly engineerName: string;
@@ -34,14 +45,14 @@ export interface Redeemed {
 
 /**
  * Коды быстрого подключения. Собирается в SessionsModule фабрикой: секрет — из настроек,
- * ограничитель попыток — отдельный экземпляр (10 попыток за 15 минут с адреса).
+ * ограничители попыток — свои экземпляры (10 попыток за 15 минут с адреса, 300 — на всех).
  */
 export class QuickCodesService {
   constructor(
     private readonly db: Db,
     private readonly clock: Clock,
     private readonly secret: string,
-    private readonly limiter: LoginLimiter,
+    private readonly limits: RedeemLimits,
     private readonly generate: () => string = generateCode,
   ) {}
 
@@ -74,9 +85,12 @@ export class QuickCodesService {
 
   /** Открытый путь: клиент вводит код. Каждая попытка считается — и удачная, и нет. */
   async redeem(code: string, ip: string | null): Promise<Redeemed> {
-    const keys = [`ip:${ip ?? "unknown"}`];
-    if (this.limiter.isBlocked(keys)) throw new HttpException("Слишком много попыток. Подождите 15 минут", 429);
-    this.limiter.recordFailure(keys);
+    const ipKeys = [`ip:${ip ?? "unknown"}`];
+    if (this.limits.perIp.isBlocked(ipKeys) || this.limits.global.isBlocked(["all"])) {
+      throw new HttpException("Слишком много попыток. Подождите 15 минут", 429);
+    }
+    this.limits.perIp.recordFailure(ipKeys);
+    this.limits.global.recordFailure(["all"]);
 
     const result = await this.db.transaction((tx) => this.consume(tx, hashCode(this.secret, code), ip));
     if (result !== null) return result;

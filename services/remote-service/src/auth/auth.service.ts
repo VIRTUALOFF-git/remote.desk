@@ -27,6 +27,12 @@ export function normalizeLogin(login: string): string {
   return login.trim().toLowerCase();
 }
 
+/** Логин для журнала: только если похож на логин — иначе это может быть пароль, введённый не в то поле. */
+const LOGIN_SHAPE = /^[a-z0-9._-]{1,64}$/;
+export function journalLogin(login: string): string {
+  return LOGIN_SHAPE.test(login) ? login : "<не логин>";
+}
+
 function toCurrent(row: EngineerRow): CurrentEngineer {
   return { id: row.id, login: row.login, name: row.name, role: row.role };
 }
@@ -49,22 +55,26 @@ export class AuthService {
 
   async login(rawLogin: string, password: string, ip: string | null): Promise<LoginResult> {
     const login = normalizeLogin(rawLogin);
-    const keys = [`login:${login}`, `ip:${ip ?? "unknown"}`];
-    if (this.limiter.isBlocked(keys)) {
-      await this.recordFailure(null, login, "blocked", ip);
+    const loginKey = `login:${login}`;
+    const keys = [loginKey, `ip:${ip ?? "unknown"}`];
+    // Попытка занимается до первого await: параллельные запросы не проскочат лимит.
+    const ticket = this.limiter.attempt(keys);
+    if (ticket === null) {
+      // Во время блока — одна запись в журнал за окно, а не на каждый запрос.
+      if (this.limiter.firstBlockNotice(loginKey)) await this.recordFailure(null, login, "blocked", ip);
       return { ok: false, reason: "blocked" };
     }
 
     const [row] = await this.db.select().from(engineers).where(eq(engineers.login, login)).limit(1);
     const passwordOk = await verifyPassword(row?.passwordHash ?? (await getDummyHash()), password);
     if (row === undefined || !row.active || !passwordOk) {
-      this.limiter.recordFailure(keys);
       await this.recordFailure(row?.id ?? null, login, row?.active === false ? "inactive" : "invalid", ip);
       return { ok: false, reason: "invalid" };
     }
 
-    // Сбрасываем только счётчик логина: адрес остаётся под наблюдением.
-    this.limiter.reset([`login:${login}`]);
+    // Удачная попытка не копится против адреса; счётчик логина сбрасывается целиком.
+    this.limiter.forgive(keys, ticket);
+    this.limiter.reset([loginKey]);
     const token = newToken();
     const now = this.clock.now();
     await this.db.transaction(async (tx) => {
@@ -113,7 +123,7 @@ export class AuthService {
       engineerId,
       action: "auth.login_failed",
       targetType: "engineer",
-      targetId: login,
+      targetId: journalLogin(login),
       details: { reason },
       ip,
     });
