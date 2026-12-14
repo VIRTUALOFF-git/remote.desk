@@ -31,3 +31,11 @@ Thumbs.db
 
 # Ядро: тестовые сертификаты из исходного кода — публичные заглушки, храним как есть
 !engine/client/apps/android/test/android/assets/tls/*
+
+# Боевой сервер: сертификаты, база и журналы — только на сервере
+engine/public/letsencrypt/
+engine/public/data/
+engine/public/log/
+engine/public/acme/
+engine/public/web/
+engine/public/console-src/

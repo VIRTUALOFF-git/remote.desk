@@ -1,0 +1,209 @@
+# Боевой сервер в DMZ: доступен из интернета по имени PUBLIC_HOST.
+# Основа — engine/office-test/compose.yaml, отличия:
+#   - настоящий сертификат Let's Encrypt на домен (сервис certbot + edge на порту 80),
+#     сам продлевается; сервер соединения подхватывает новый файл без перезапуска,
+#     nginx перечитывает его раз в 12 часов;
+#   - ретранслятору задан белый IP (PUBLIC_IP), шифрование самого ретранслятора
+#     выключено — программы ходят к нему только по stun:/turn:, а картинка и так
+#     зашифрована внутри соединения;
+#   - сети для регистрации новых ПК — обязательная настройка, без значения по умолчанию;
+#   - строгий HTTPS (HSTS) в браузере.
+# Все адреса и секреты — только в .env на сервере (образец: .env.example).
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+# nginx: раз в 12 часов перечитать сертификат, затем обычный запуск образа.
+x-nginx-entrypoint: &nginx-entrypoint
+  - /bin/sh
+  - -c
+  - "(while :; do sleep 12h; nginx -s reload; done) & exec /docker-entrypoint.sh nginx -g 'daemon off;'"
+
+services:
+  engine-server:
+    image: "${ENGINE_SERVER_IMAGE:?Set ENGINE_SERVER_IMAGE in .env}"
+    container_name: engine_server
+    network_mode: host
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 20s
+    ulimits:
+      nofile:
+        soft: 32768
+        hard: 32768
+    environment:
+      # Нужен только для запасного самоподписанного сертификата, если настоящего ещё нет.
+      EXTERNAL_IP: "${PUBLIC_IP:?Set PUBLIC_IP in .env}"
+      CROSSDESK_SERVER_PORT: "${SIGNALING_PORT:-9099}"
+      CROSSDESK_LOG_RETENTION_DAYS: "${LOG_RETENTION_DAYS:-30}"
+      CROSSDESK_OFFLINE_RETENTION_DAYS: "${OFFLINE_RETENTION_DAYS:-30}"
+      CROSSDESK_ADMIN_BIND: "127.0.0.1"
+      COTURN_PUBLIC_HOST: "${PUBLIC_HOST:?Set PUBLIC_HOST in .env}"
+      COTURN_PORT: "${TURN_PORT:-3478}"
+      COTURN_AUTH_SECRET: "${TURN_AUTH_SECRET:?Set TURN_AUTH_SECRET in .env}"
+      COTURN_CREDENTIAL_TTL_SECONDS: "3600"
+      # Регистрация новых ПК — только из перечисленных сетей. Значения по умолчанию нет:
+      # сервер в интернете, и открывать регистрацию всем нужно осознанно.
+      VO_REGISTRATION_ALLOWED_NETWORKS: "${REGISTRATION_ALLOWED_NETWORKS:?Set REGISTRATION_ALLOWED_NETWORKS in .env}"
+      ADMIN_USERNAME: "${ADMIN_USERNAME:-}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
+    volumes:
+      - ./data:/var/lib/crossdesk
+      - ./log:/var/log/crossdesk
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - test -s /var/lib/crossdesk/certs/api.crossdesk.cn.key && test -s /var/lib/crossdesk/certs/api.crossdesk.cn_bundle.crt
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+    logging: *logging
+
+  turn:
+    image: "coturn/coturn:4.17.2-r0-debian@sha256:aa68aab64a3b929d57fc2924c98ea447bf996cf8dade2508e7b71eaf23f1f14e"
+    container_name: engine_turn
+    network_mode: host
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    user: "0:0"
+    entrypoint:
+      - turnserver
+    depends_on:
+      engine-server:
+        condition: service_healthy
+    volumes:
+      - ./log/coturn:/var/log/coturn
+    command:
+      - -n
+      - "--listening-port=${TURN_PORT:-3478}"
+      - "--listening-ip=${INTERNAL_IP:?Set INTERNAL_IP in .env}"
+      - "--relay-ip=${INTERNAL_IP:?Set INTERNAL_IP in .env}"
+      # Белый IP / внутренний адрес в DMZ: программам сообщается белый.
+      - "--external-ip=${PUBLIC_IP:?Set PUBLIC_IP in .env}/${INTERNAL_IP:?Set INTERNAL_IP in .env}"
+      - "--min-port=${RELAY_MIN_PORT:-49160}"
+      - "--max-port=${RELAY_MAX_PORT:-49200}"
+      - --fingerprint
+      - --use-auth-secret
+      - "--static-auth-secret=${TURN_AUTH_SECRET:?Set TURN_AUTH_SECRET in .env}"
+      - --realm=engine
+      - "--stateless-nonce-secret=${TURN_NONCE_SECRET:?Set TURN_NONCE_SECRET in .env}"
+      - --no-tls
+      # Только UDP: TCP-ретрансляция позволила бы стучаться на порты самого сервера.
+      - --no-tcp-relay
+      # Защита от захвата всех портов ретранслятора одним клиентом.
+      - --user-quota=12
+      - --total-quota=100
+      - --log-file=/var/log/coturn/turn.log
+      - --no-stdout-log
+      - --log-min-level=warning
+      - --new-log-timestamp
+      - --no-multicast-peers
+      # Через ретранслятор нельзя попасть ни в DMZ, ни в офис, ни на сам сервер.
+      # Исключение — адрес самого ретранслятора (ретранслятор ↔ ретранслятор).
+      - "--allowed-peer-ip=${INTERNAL_IP:?Set INTERNAL_IP in .env}"
+      - --denied-peer-ip=0.0.0.0-0.255.255.255
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=100.64.0.0-100.127.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
+      - --denied-peer-ip=169.254.0.0-169.254.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --denied-peer-ip=::1
+      - --denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+      - --denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+      - --proc-user=nobody
+      - --proc-group=nogroup
+    mem_limit: 512m
+    pids_limit: 256
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    logging:
+      driver: none
+
+  # Порт 80: только проверка Let's Encrypt и перевод на HTTPS. Не зависит от
+  # остальных сервисов — нужен, чтобы получить самый первый сертификат.
+  edge:
+    image: "nginx:1.27.3-alpine@sha256:814a8e88df978ade80e584cc5b333144b9372a8e3c98872d07137dbf3b44d0e4"
+    container_name: vo_edge
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "80:8080"
+    environment:
+      PUBLIC_HOST: "${PUBLIC_HOST:?Set PUBLIC_HOST in .env}"
+    volumes:
+      - ./edge.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./acme:/var/www/acme:ro
+    logging: *logging
+
+  # Получает и продлевает сертификат. Первый раз запускается вручную (см. README.md),
+  # дальше раз в 12 часов проверяет срок и при продлении кладёт файлы в ./data/certs.
+  certbot:
+    image: "certbot/certbot:v3.0.1@sha256:4d8875e85a2af373262914e15c0a149e1985c5bbd05ac433fe4763f465020fcf"
+    container_name: vo_certbot
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      - edge
+    entrypoint:
+      - /bin/sh
+      - -c
+      - "trap exit TERM; while :; do certbot renew --quiet --webroot -w /var/www/acme --deploy-hook /hooks/install-cert.sh; sleep 12h & wait $${!}; done"
+    volumes:
+      - ./letsencrypt:/etc/letsencrypt
+      - ./acme:/var/www/acme
+      - ./install-cert.sh:/hooks/install-cert.sh:ro
+      - ./data/certs:/engine-certs
+    logging: *logging
+
+  web:
+    image: "nginx:1.27.3-alpine@sha256:814a8e88df978ade80e584cc5b333144b9372a8e3c98872d07137dbf3b44d0e4"
+    container_name: engine_web
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      engine-server:
+        condition: service_healthy
+    entrypoint: *nginx-entrypoint
+    ports:
+      - "${WEB_PORT:-8443}:8443"
+    environment:
+      PUBLIC_HOST: "${PUBLIC_HOST:?Set PUBLIC_HOST in .env}"
+      SIGNALING_PORT: "${SIGNALING_PORT:-9099}"
+      TURN_PORT: "${TURN_PORT:-3478}"
+    volumes:
+      - ./web:/usr/share/nginx/html:ro
+      - ./web.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./data/certs:/certs:ro
+    logging: *logging
+
+  # Веб-консоль инженера (apps/web). Исходники кладутся в ./console-src,
+  # образ собирается на сервере вместе с тестами.
+  console:
+    build: ./console-src
+    image: vo/console:prod
+    container_name: vo_console
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      engine-server:
+        condition: service_healthy
+    entrypoint: *nginx-entrypoint
+    ports:
+      - "443:8444"
+    environment:
+      PUBLIC_HOST: "${PUBLIC_HOST:?Set PUBLIC_HOST in .env}"
+    volumes:
+      - ./console.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./data/certs:/certs:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    logging: *logging

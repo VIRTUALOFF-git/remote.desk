@@ -47,7 +47,7 @@
 #file-manager .fm-viewport { min-height: 0; flex: 1; overflow: auto; scrollbar-gutter: stable; padding: 2px 8px 0 0; }
 #file-manager .fm-rows, #file-manager .fm-task-rows { position: relative; }
 #file-manager .fm-row { position: absolute; left: 0; right: 0; height: 28px; border-radius: 4px; cursor: default; }
-#file-manager .fm-row:hover { background: #f5f8fc; }
+#file-manager .fm-row:hover { background: #f6f7f9; }
 #file-manager .fm-row.selected { background: #edf3ff; }
 #file-manager .fm-entry-name { display: flex; gap: 7px; align-items: center; min-width: 0; }
 #file-manager .fm-entry-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

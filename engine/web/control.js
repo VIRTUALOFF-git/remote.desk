@@ -435,7 +435,7 @@
     init() {
       const { video } = this.elements;
       if (!video) {
-        console.warn("CrossDeskControl: video element not found");
+        console.warn("[VIRTUALOFF Remote] control: video element not found");
         return;
       }
 
@@ -584,7 +584,7 @@
         this.dataChannel.send(payload);
         return true;
       } catch (err) {
-        console.error("CrossDeskControl: failed to send action", err);
+        console.error("[VIRTUALOFF Remote] control: failed to send action", err);
         return false;
       }
     }
@@ -673,7 +673,7 @@
         this.dataChannel.send(raw);
         return true;
       } catch (err) {
-        console.error("CrossDeskControl: failed to send raw message", err);
+        console.error("[VIRTUALOFF Remote] control: failed to send raw message", err);
         return false;
       }
     }
