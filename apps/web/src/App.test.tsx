@@ -36,9 +36,21 @@ describe("home", () => {
     const openViewer = vi.fn();
     renderWithApi(<HomePage now={FIXED_NOW} openViewer={openViewer} />);
     await user.type(await screen.findByLabelText("Подключиться"), "184 220 517");
+    await user.type(screen.getByLabelText("Пароль"), "ab12cd");
     await user.click(screen.getByRole("button", { name: "Подключиться" }));
-    expect(openViewer).toHaveBeenCalledWith("/control?id=184220517");
+    expect(openViewer).toHaveBeenCalledWith({ id: "184220517", password: "ab12cd" });
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("asks for the six-character password before connecting by ID", async () => {
+    const user = userEvent.setup();
+    const openViewer = vi.fn();
+    renderWithApi(<HomePage now={FIXED_NOW} openViewer={openViewer} />);
+    await user.type(await screen.findByLabelText("Подключиться"), "184220517{Enter}");
+    expect(screen.getByRole("status")).toHaveTextContent(/пароль/i);
+    await user.type(screen.getByLabelText("Пароль"), "ab1{Enter}");
+    expect(screen.getByRole("status")).toHaveTextContent(/6 символов/);
+    expect(openViewer).not.toHaveBeenCalled();
   });
 
   it("explains why a PC name or client code cannot be used yet", async () => {

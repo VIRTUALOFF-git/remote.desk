@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLoad } from "../api/ApiContext";
 import type { Attention, LiveSession, Organization, Overview } from "../api/types";
-import { parseConnectTarget, viewerUrl, type ConnectTarget } from "../domain/connect";
+import { isDevicePassword, launchViewer, parseConnectTarget, type ConnectTarget } from "../domain/connect";
 import { plural } from "../domain/plural";
 import { Button } from "../ui/Button";
 import { Card, Stat } from "../ui/Card";
@@ -24,11 +24,21 @@ function elapsed(startedAt: number, now: number): string {
   return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 }
 
-/** Открывает просмотрщик в новой вкладке, чтобы консоль оставалась под рукой. */
-export type OpenViewer = (url: string) => void;
+/** Открывает удалённый рабочий стол в новой вкладке, чтобы консоль оставалась под рукой. */
+export type OpenViewer = (target: { id: string; password: string }) => void;
 
-const openInNewTab: OpenViewer = (url) => {
-  window.open(url, "_blank", "noopener");
+const openInNewTab: OpenViewer = (target) => {
+  launchViewer(target, {
+    storage: window.sessionStorage,
+    open: (url) => window.open(url, "_blank"),
+    assign: (url) => window.location.assign(url),
+    now: Date.now(),
+  });
+};
+
+const PASSWORD_HINT = {
+  missing: "Введите пароль — он показан в программе на компьютере клиента.",
+  invalid: "Пароль — 6 символов без пробелов, как в программе у клиента.",
 };
 
 const CONNECT_HINT: Record<Exclude<ConnectTarget["kind"], "device">, string> = {
@@ -40,14 +50,20 @@ const CONNECT_HINT: Record<Exclude<ConnectTarget["kind"], "device">, string> = {
 function ConnectCard({ openViewer }: { openViewer: OpenViewer }) {
   const navigate = useNavigate();
   const [value, setValue] = useState("");
+  const [password, setPassword] = useState("");
   const [hint, setHint] = useState<string | null>(null);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const target = parseConnectTarget(value);
     if (target.kind === "device") {
+      if (!isDevicePassword(password)) {
+        setHint(password.trim() ? PASSWORD_HINT.invalid : PASSWORD_HINT.missing);
+        return;
+      }
       setHint(null);
-      openViewer(viewerUrl(target.id));
+      openViewer({ id: target.id, password: password.trim() });
+      setPassword("");
       return;
     }
     setHint(CONNECT_HINT[target.kind]);
@@ -69,7 +85,22 @@ function ConnectCard({ openViewer }: { openViewer: OpenViewer }) {
           autoComplete="off"
           aria-describedby={hint ? "connect-hint" : undefined}
           placeholder="ID устройства, имя ПК или код клиента"
-          className="h-[46px] min-w-[200px] flex-1 rounded-control border border-gray-700 bg-gray-800 px-3 text-[15px] text-white placeholder:text-gray-400"
+          className="h-[46px] min-w-[200px] flex-[2_1_220px] rounded-control border border-gray-700 bg-gray-800 px-3 text-[15px] text-white placeholder:text-gray-400"
+        />
+        <input
+          id="connect-password"
+          type="password"
+          aria-label="Пароль"
+          value={password}
+          onChange={(event) => {
+            setPassword(event.target.value);
+            setHint(null);
+          }}
+          maxLength={6}
+          autoComplete="off"
+          aria-describedby={hint ? "connect-hint" : undefined}
+          placeholder="Пароль"
+          className="h-[46px] min-w-[120px] flex-[1_1_120px] rounded-control border border-gray-700 bg-gray-800 px-3 text-[15px] tracking-wider text-white placeholder:tracking-normal placeholder:text-gray-400"
         />
         <Button type="submit" variant="primary" className="min-h-[46px]">
           Подключиться

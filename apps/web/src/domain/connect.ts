@@ -29,3 +29,48 @@ export function parseConnectTarget(input: string): ConnectTarget {
 export function viewerUrl(id: string, base: string = DEFAULT_VIEWER_PATH): string {
   return `${base}?${new URLSearchParams({ id }).toString()}`;
 }
+
+/** Пароль устройства в ядре — ровно 6 символов без пробелов. */
+const DEVICE_PASSWORD = /^\S{6}$/;
+
+export function isDevicePassword(input: string): boolean {
+  return DEVICE_PASSWORD.test(input.trim());
+}
+
+/**
+ * Ключ, по которому просмотрщик (engine/web/prefill.js) забирает пароль.
+ * sessionStorage копируется в вкладку, открытую через window.open, и живёт только в ней;
+ * просмотрщик стирает запись сразу после чтения.
+ */
+export const HANDOFF_KEY = "vo.connect.handoff";
+
+interface HandoffStorage {
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+interface OpenedTab {
+  opener: unknown;
+}
+
+export interface LaunchDeps {
+  readonly storage: HandoffStorage;
+  readonly open: (url: string) => OpenedTab | null;
+  readonly assign: (url: string) => void;
+  readonly now: number;
+}
+
+/** Открывает просмотрщик и передаёт ему пароль мимо адресной строки. */
+export function launchViewer({ id, password }: { id: string; password: string }, deps: LaunchDeps): void {
+  const url = viewerUrl(id);
+  deps.storage.setItem(HANDOFF_KEY, JSON.stringify({ id, pwd: password.trim(), at: deps.now }));
+  const tab = deps.open(url);
+  if (!tab) {
+    // Новые вкладки заблокированы — открываем здесь же, запись нужна этой вкладке.
+    deps.assign(url);
+    return;
+  }
+  tab.opener = null;
+  // Новая вкладка уже получила свою копию, в консоли пароль не храним.
+  deps.storage.removeItem(HANDOFF_KEY);
+}

@@ -1,10 +1,15 @@
 "use strict";
 
 // Консоль инженера открывает просмотрщик как /control?id=123456789.
-// Подставляем ID в форму и ставим курсор в поле пароля.
-// Пароль из адреса не берём никогда: адреса остаются в истории и журналах.
+// ID берём из адреса. Пароль из адреса не берём никогда (адреса остаются
+// в истории и журналах): консоль кладёт его в sessionStorage вкладки,
+// мы читаем его один раз, сразу стираем и сами нажимаем «Подключиться».
 (function (root) {
   const ID_PATTERN = /^\d{6,12}$/;
+  const PWD_PATTERN = /^\S{6}$/;
+  const HANDOFF_KEY = "vo.connect.handoff";
+  const HANDOFF_TTL_MS = 60_000;
+  const CONNECT_WAIT_MS = 20_000;
 
   function readPrefillId(search) {
     let raw;
@@ -17,25 +22,92 @@
     return ID_PATTERN.test(id) ? id : "";
   }
 
-  function applyPrefill(search, idInput, pwdInput, makeEvent) {
+  /** Пароль, переданный консолью для этого ID. Запись стирается в любом случае. */
+  function readHandoff(storage, id, now) {
+    if (!storage) return "";
+    let raw = null;
+    try {
+      raw = storage.getItem(HANDOFF_KEY);
+      storage.removeItem(HANDOFF_KEY);
+    } catch (_) {
+      return "";
+    }
+    if (!raw) return "";
+    let data;
+    try {
+      data = JSON.parse(raw);
+    } catch (_) {
+      return "";
+    }
+    const fresh = typeof data?.at === "number" && now - data.at >= 0 && now - data.at <= HANDOFF_TTL_MS;
+    if (!fresh || data.id !== id || !PWD_PATTERN.test(String(data.pwd || ""))) return "";
+    return data.pwd;
+  }
+
+  /** Вызывает action один раз, когда кнопка станет доступной; через timeoutMs сдаётся. */
+  function whenEnabled(button, action, { Observer, setTimer, clearTimer, timeoutMs = CONNECT_WAIT_MS }) {
+    if (!button) return;
+    if (!button.disabled) {
+      action();
+      return;
+    }
+    let done = false;
+    const observer = new Observer(() => {
+      if (done || button.disabled) return;
+      finish();
+      action();
+    });
+    const timer = setTimer(() => finish(), timeoutMs);
+    function finish() {
+      done = true;
+      observer.disconnect();
+      clearTimer(timer);
+    }
+    observer.observe(button, { attributes: true, attributeFilter: ["disabled"] });
+  }
+
+  function applyPrefill(search, idInput, pwdInput, makeEvent, { storage = null, now = 0, connect = null } = {}) {
     const id = readPrefillId(search);
     if (!id || !idInput) return false;
     idInput.value = id;
     // Форма пересчитывает доступность кнопки «Подключиться» по событию input.
     idInput.dispatchEvent(makeEvent("input"));
+    const pwd = readHandoff(storage, id, now);
+    if (pwd && pwdInput) {
+      pwdInput.value = pwd;
+      pwdInput.dispatchEvent?.(makeEvent("input"));
+      connect?.();
+      return true;
+    }
     pwdInput?.focus();
     return true;
   }
 
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { readPrefillId, applyPrefill };
+    module.exports = { readPrefillId, readHandoff, whenEnabled, applyPrefill, HANDOFF_KEY, HANDOFF_TTL_MS };
     return;
   }
 
+  let storage = null;
+  try {
+    storage = root.sessionStorage;
+  } catch (_) {
+    storage = null;
+  }
+  const connectBtn = root.document.getElementById("connect");
   applyPrefill(
     root.location.search,
     root.document.getElementById("transmission-id"),
     root.document.getElementById("transmission-pwd"),
     (type) => new Event(type, { bubbles: true }),
+    {
+      storage,
+      now: Date.now(),
+      connect: () => whenEnabled(connectBtn, () => connectBtn.click(), {
+        Observer: root.MutationObserver,
+        setTimer: root.setTimeout.bind(root),
+        clearTimer: root.clearTimeout.bind(root),
+      }),
+    },
   );
 })(typeof window !== "undefined" ? window : globalThis);

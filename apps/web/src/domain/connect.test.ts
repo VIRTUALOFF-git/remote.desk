@@ -1,4 +1,4 @@
-import { parseConnectTarget, viewerUrl } from "./connect";
+import { HANDOFF_KEY, isDevicePassword, launchViewer, parseConnectTarget, viewerUrl } from "./connect";
 
 describe("what the engineer typed in the connect field", () => {
   it("recognises a device ID with or without spaces and dashes", () => {
@@ -31,5 +31,57 @@ describe("viewer address", () => {
 
   it("uses a different viewer address when configured", () => {
     expect(viewerUrl("184220517", "https://example.test/control/")).toBe("https://example.test/control/?id=184220517");
+  });
+});
+
+describe("device password", () => {
+  it("accepts exactly six characters without spaces", () => {
+    expect(isDevicePassword("ab12cd")).toBe(true);
+    expect(isDevicePassword(" ab12cd ")).toBe(true);
+    expect(isDevicePassword("ab12c")).toBe(false);
+    expect(isDevicePassword("ab 12cd")).toBe(false);
+    expect(isDevicePassword("")).toBe(false);
+  });
+});
+
+describe("launching the viewer with a password", () => {
+  function fakeStorage() {
+    const map = new Map<string, string>();
+    return {
+      map,
+      setItem: (key: string, value: string) => void map.set(key, value),
+      removeItem: (key: string) => void map.delete(key),
+    };
+  }
+
+  it("hands the password over through tab storage, never through the address", () => {
+    const storage = fakeStorage();
+    const seen: string[] = [];
+    const open = vi.fn((_url: string) => {
+      seen.push(storage.map.get(HANDOFF_KEY) ?? "");
+      return { opener: {} as unknown };
+    });
+    const assign = vi.fn();
+    launchViewer({ id: "184220517", password: " ab12cd " }, { storage, open, assign, now: 5_000 });
+
+    expect(open).toHaveBeenCalledWith("/control?id=184220517");
+    expect(open.mock.calls[0][0]).not.toContain("ab12cd");
+    expect(JSON.parse(seen[0])).toEqual({ id: "184220517", pwd: "ab12cd", at: 5_000 });
+    expect(storage.map.has(HANDOFF_KEY)).toBe(false);
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it("cuts the new tab off from the console", () => {
+    const tab = { opener: {} as unknown };
+    launchViewer({ id: "184220517", password: "ab12cd" }, { storage: fakeStorage(), open: () => tab, assign: vi.fn(), now: 0 });
+    expect(tab.opener).toBeNull();
+  });
+
+  it("opens the viewer in the same tab when new tabs are blocked, keeping the password for it", () => {
+    const storage = fakeStorage();
+    const assign = vi.fn();
+    launchViewer({ id: "184220517", password: "ab12cd" }, { storage, open: () => null, assign, now: 0 });
+    expect(assign).toHaveBeenCalledWith("/control?id=184220517");
+    expect(storage.map.has(HANDOFF_KEY)).toBe(true);
   });
 });
