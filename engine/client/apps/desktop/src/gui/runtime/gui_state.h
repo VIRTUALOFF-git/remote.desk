@@ -10,10 +10,10 @@
 #include "application/application_state.h"
 #include "runtime/runtime_state.h"
 
-namespace crossdesk::gui_detail {
+namespace virtualoff::gui_detail {
 
 struct GuiState : ApplicationState, RuntimeState {};
 
-} // namespace crossdesk::gui_detail
+} // namespace virtualoff::gui_detail
 
 #endif

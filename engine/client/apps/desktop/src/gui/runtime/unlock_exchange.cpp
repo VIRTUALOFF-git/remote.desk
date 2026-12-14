@@ -8,7 +8,7 @@
 #include <stdexcept>
 #include <vector>
 
-namespace crossdesk::unlock {
+namespace virtualoff::unlock {
 namespace {
 constexpr OSSL_HPKE_SUITE suite{OSSL_HPKE_KEM_ID_X25519, OSSL_HPKE_KDF_ID_HKDF_SHA256,
                                 OSSL_HPKE_AEAD_ID_AES_GCM_128};
@@ -51,13 +51,13 @@ bool Offer::ValidAccount() const {
 }
 
 std::string Offer::Receipt(const std::string& outcome) const {
-  const char* domain = IsLinux() ? "crossdesk.linux-unlock.result.v1" : "crossdesk.windows-unlock.result.v2";
+  const char* domain = IsLinux() ? "virtualoff.linux-unlock.result.v1" : "virtualoff.windows-unlock.result.v2";
   return nlohmann::json::array({domain, nonce, outcome}).dump();
 }
 
 std::string Offer::Transcript(const std::string& route) const {
   auto transcript = nlohmann::json::array(
-      {IsLinux() ? "crossdesk.linux-unlock.v1" : "crossdesk.windows-unlock.v2",
+      {IsLinux() ? "virtualoff.linux-unlock.v1" : "virtualoff.windows-unlock.v2",
        nonce, host_key, recipient, account, route});
   if (allow_blank) transcript.push_back("blank_password");
   return transcript.dump();
@@ -66,7 +66,7 @@ std::string VaultTarget(const Offer& offer, const std::string& device) {
   auto scope = nlohmann::json::array({device, offer.host_key, offer.account}).dump();
   unsigned char digest[SHA256_DIGEST_LENGTH];
   SHA256(reinterpret_cast<const unsigned char*>(scope.data()), scope.size(), digest);
-  return (offer.IsLinux() ? "CrossDesk/LinuxUnlock/viewer/" : "CrossDesk/WindowsUnlock/viewer/") +
+  return (offer.IsLinux() ? "Virtualoff/LinuxUnlock/viewer/" : "Virtualoff/WindowsUnlock/viewer/") +
          Hex(digest, sizeof(digest));
 }
 Recipient Generate() {
@@ -118,4 +118,4 @@ bool Open(const Recipient& recipient, const Offer& offer, const std::string& rou
   if (result.blank) result.text.clear();
   return result.Valid();
 }
-}  // namespace crossdesk::unlock
+}  // namespace virtualoff::unlock

@@ -23,21 +23,21 @@
 #include "rd_log.h"
 
 // Input belongs to the Slint surface and the native window frame.
-@interface CrossDeskDecorationView : NSView
+@interface VirtualoffDecorationView : NSView
 @end
 
-@implementation CrossDeskDecorationView
+@implementation VirtualoffDecorationView
 - (NSView*)hitTest:(NSPoint)point {
   return nil;
 }
 @end
 
-@interface CrossDeskMetalVideoView : CrossDeskDecorationView
+@interface VirtualoffMetalVideoView : VirtualoffDecorationView
 @property(nonatomic, readonly) CAMetalLayer* surface;
 - (NSSize)updateViewport;
 @end
 
-@interface CrossDeskDisplayTab : NSView
+@interface VirtualoffDisplayTab : NSView
 @property(nonatomic, strong) NSButton* selectorButton;
 @property(nonatomic, strong) NSButton* openButton;
 @property(nonatomic, strong) NSView* separator;
@@ -46,7 +46,7 @@
 - (void)layoutInStripOfHeight:(CGFloat)height;
 @end
 
-@implementation CrossDeskDisplayTab
+@implementation VirtualoffDisplayTab
 
 + (NSFont*)labelFontForSelection:(BOOL)selected {
   return [NSFont systemFontOfSize:12.5 weight:selected ? NSFontWeightMedium : NSFontWeightRegular];
@@ -85,13 +85,13 @@
 
 @end
 
-@interface CrossDeskStreamTitleView : NSView
+@interface VirtualoffStreamTitleView : NSView
 @property(nonatomic, copy) BOOL (^windowLayoutHandler)(NSWindow* window);
 @property(nonatomic, copy) void (^surfaceInvalidationHandler)(void);
 @property(nonatomic, copy) void (^resizeVideoHandler)(NSWindow*);
 @property(nonatomic) BOOL windowLayoutPending;
 - (instancetype)initWithWindow:(NSWindow*)window;
-- (crossdesk::MacMetalVideoRenderer::DisplayTabHover)hoveredDisplayTab;
+- (virtualoff::MacMetalVideoRenderer::DisplayTabHover)hoveredDisplayTab;
 - (void)setSelectedDisplay:(int)selected animated:(BOOL)animated;
 - (void)addDetachedFullscreenButton:(NSString*)label;
 - (void)setDisplays:(const std::vector<std::string>&)labels fullNames:(const std::vector<std::string>&)fullNames selected:(int)selected
@@ -99,7 +99,7 @@
           activate:(std::function<void(int, bool)>)activate;
 @end
 
-@implementation CrossDeskMetalVideoView
+@implementation VirtualoffMetalVideoView
 
 - (instancetype)initWithFrame:(NSRect)frame {
   self = [super initWithFrame:frame];
@@ -122,7 +122,7 @@
 - (NSSize)updateViewport {
   const NSSize content = self.window.contentView.bounds.size;
   bool transitioning = false;
-  const CGFloat inset = crossdesk::StreamWindowVideoTransitionInset(
+  const CGFloat inset = virtualoff::StreamWindowVideoTransitionInset(
       (__bridge void*)self, content.width, content.height, &transitioning);
   NSRect viewport = self.bounds;
   viewport.size.height = std::max<CGFloat>(1, NSHeight(viewport) - inset);
@@ -142,9 +142,9 @@
 
 @end
 
-@implementation CrossDeskStreamTitleView {
+@implementation VirtualoffStreamTitleView {
   NSScrollView* _displayTabs;
-  NSMutableArray<CrossDeskDisplayTab*>* _displayGroups;
+  NSMutableArray<VirtualoffDisplayTab*>* _displayGroups;
   int _selectedDisplay;
   NSInteger _hoveredDisplay;
   std::function<void(int, bool)> _activateDisplay;
@@ -160,9 +160,9 @@
     // backing behind the floating controls while it composites two Space sizes.
     NSView* content = window.contentView;
     NSView* frame = content.superview;
-    _titlebarBackground = [[CrossDeskDecorationView alloc] initWithFrame:NSZeroRect];
+    _titlebarBackground = [[VirtualoffDecorationView alloc] initWithFrame:NSZeroRect];
     _titlebarBackground.wantsLayer = YES;
-    _titlebarBackground.layer.backgroundColor = crossdesk::TitlebarColor(window.effectiveAppearance).CGColor;
+    _titlebarBackground.layer.backgroundColor = virtualoff::TitlebarColor(window.effectiveAppearance).CGColor;
     _titlebarBackground.translatesAutoresizingMaskIntoConstraints = NO;
     _titlebarBackground.alphaValue =
         (window.styleMask & NSWindowStyleMaskFullScreen) ? 0 : 1;
@@ -204,7 +204,7 @@
   const CGFloat height = NSHeight(self.bounds);
   if (NSHeight(strip.frame) == height) return;
   [strip setFrameSize:NSMakeSize(NSWidth(strip.frame), height)];
-  for (CrossDeskDisplayTab* group in _displayGroups) [group layoutInStripOfHeight:height];
+  for (VirtualoffDisplayTab* group in _displayGroups) [group layoutInStripOfHeight:height];
 }
 
 - (void)resizeSubviewsWithOldSize:(NSSize)oldSize {
@@ -276,7 +276,7 @@
   return [NSWindow windowNumberAtPoint:*screen belowWindowWithWindowNumber:0] == window.windowNumber ? button : nil;
 }
 
-- (crossdesk::MacMetalVideoRenderer::DisplayTabHover)hoveredDisplayTab {
+- (virtualoff::MacMetalVideoRenderer::DisplayTabHover)hoveredDisplayTab {
   NSPoint screen = NSZeroPoint;
   NSButton* button = [self displayButtonUnderPointer:&screen];
   const NSInteger hovered = button ? button.tag : -1;
@@ -300,17 +300,17 @@
   _selectedDisplay = selected;
   NSAppearance* appearance = _streamWindow.effectiveAppearance;
   const bool multiple = _displayGroups.count > 1;
-  const bool dark = crossdesk::IsDarkTitlebar(appearance);
-  NSColor* background = multiple ? crossdesk::TitlebarRGB(dark ? 0x1d1f24 : 0xedf0f5)
-                                 : crossdesk::TitlebarColor(appearance);
-  NSColor* active = multiple ? crossdesk::TitlebarRGB(dark ? 0x363b46 : 0xffffff)
-                             : crossdesk::TitlebarColor(appearance, true);
-  NSColor* hover = crossdesk::TitlebarRGB(dark ? 0x2b2e36 : 0xe0e5ed);
+  const bool dark = virtualoff::IsDarkTitlebar(appearance);
+  NSColor* background = multiple ? virtualoff::TitlebarRGB(dark ? 0x1d1f24 : 0xedf0f5)
+                                 : virtualoff::TitlebarColor(appearance);
+  NSColor* active = multiple ? virtualoff::TitlebarRGB(dark ? 0x363b46 : 0xffffff)
+                             : virtualoff::TitlebarColor(appearance, true);
+  NSColor* hover = virtualoff::TitlebarRGB(dark ? 0x2b2e36 : 0xe0e5ed);
   const BOOL fade = animated && !NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;
   [CATransaction begin];
   [CATransaction setDisableActions:YES];
   _titlebarBackground.layer.backgroundColor = background.CGColor;
-  for (CrossDeskDisplayTab* group in _displayGroups) {
+  for (VirtualoffDisplayTab* group in _displayGroups) {
     NSButton* tab = group.selectorButton;
     const bool current = tab.tag == selected;
     const bool hovered = multiple && tab.tag == _hoveredDisplay;
@@ -319,17 +319,17 @@
     NSColor* fill = current ? active : hovered ? hover : background;
     if (animated && layer.backgroundColor && CGColorEqualToColor(layer.backgroundColor, fill.CGColor)) continue;
     if (multiple) {
-      NSColor* text = current ? crossdesk::TitlebarRGB(dark ? 0xf0f4ff : 0x172236)
-                              : crossdesk::TitlebarRGB(dark ? 0xc1c6d0 : 0x48515f);
+      NSColor* text = current ? virtualoff::TitlebarRGB(dark ? 0xf0f4ff : 0x172236)
+                              : virtualoff::TitlebarRGB(dark ? 0xc1c6d0 : 0x48515f);
       group.separator.layer.backgroundColor = [text colorWithAlphaComponent:0.18].CGColor;
-      tab.font = [CrossDeskDisplayTab labelFontForSelection:current];
+      tab.font = [VirtualoffDisplayTab labelFontForSelection:current];
       tab.attributedTitle = [[NSAttributedString alloc] initWithString:tab.title attributes:@{
         NSFontAttributeName: tab.font, NSForegroundColorAttributeName: text
       }];
       NSButton* open = group.openButton;
       // Transparent buttons still track clicks and can reveal their own tooltip.
       open.transparent = !current && !hovered && !NSApp.fullKeyboardAccessEnabled;
-      NSColor* icon = current ? crossdesk::TitlebarRGB(dark ? 0xaec6ee : 0x537be0) : text;
+      NSColor* icon = current ? virtualoff::TitlebarRGB(dark ? 0xaec6ee : 0x537be0) : text;
       open.contentTintColor = open.enabled ? icon : [icon colorWithAlphaComponent:0.55];
       layer.borderWidth = current ? 1 : 0;
       layer.borderColor = [NSColor colorWithWhite:dark ? 1 : 0 alpha:0.065].CGColor;
@@ -365,7 +365,7 @@
     NSView* strip = [[NSView alloc] initWithFrame:NSZeroRect];
     NSColor* textColor = NSColor.labelColor;
     const bool multiple = labels.size() > 1;
-    NSImage* openIcon = multiple ? [CrossDeskDisplayTab openIcon] : nil;
+    NSImage* openIcon = multiple ? [VirtualoffDisplayTab openIcon] : nil;
     CGFloat x = multiple ? 3 : 0;
     for (size_t i = 0; i < labels.size(); ++i) {
       NSString* label = [NSString stringWithUTF8String:labels[i].c_str()];
@@ -374,7 +374,7 @@
       tab.tag = i;
       tab.accessibilityLabel = fullName;
       if (!_activateDisplay) tab.toolTip = fullName;
-      tab.font = multiple ? [CrossDeskDisplayTab labelFontForSelection:YES] : [NSFont systemFontOfSize:12];
+      tab.font = multiple ? [VirtualoffDisplayTab labelFontForSelection:YES] : [NSFont systemFontOfSize:12];
       tab.contentTintColor = textColor;
       tab.attributedTitle = [[NSAttributedString alloc] initWithString:label attributes:@{
         NSFontAttributeName: tab.font, NSForegroundColorAttributeName: textColor
@@ -384,13 +384,13 @@
       // Reserve equal space on both sides, independent of the open button's visibility.
       const CGFloat width = multiple ? std::max<CGFloat>(112, std::ceil(tab.fittingSize.width) + 52)
                                      : std::clamp<CGFloat>(tab.fittingSize.width + 18, 56, 210);
-      CrossDeskDisplayTab* group = [[CrossDeskDisplayTab alloc] initWithFrame:NSMakeRect(x, 1, width, 25)];
+      VirtualoffDisplayTab* group = [[VirtualoffDisplayTab alloc] initWithFrame:NSMakeRect(x, 1, width, 25)];
       group.wantsLayer = YES;
       group.layer.cornerRadius = multiple ? 7 : 6;
       if (!multiple) {
         group.layer.maskedCorners = kCALayerMinXMaxYCorner | kCALayerMaxXMaxYCorner;
       } else if (i > 0) {
-        group.separator = [[CrossDeskDecorationView alloc] initWithFrame:NSZeroRect];
+        group.separator = [[VirtualoffDecorationView alloc] initWithFrame:NSZeroRect];
         group.separator.wantsLayer = YES;
         [strip addSubview:group.separator];
       }
@@ -445,7 +445,7 @@
   if (self.resizeVideoHandler) self.resizeVideoHandler(notification.object);
   // The compositor scales the existing image during the Space animation.
   // The titlebar and cached frame only need refreshing at its final size.
-  if (crossdesk::IsStreamWindowFullscreenTransitioning(
+  if (virtualoff::IsStreamWindowFullscreenTransitioning(
           (__bridge void*)_streamWindow.contentView)) return;
   [self invalidateVideoSurface];
   self.windowLayoutPending = YES;
@@ -497,7 +497,7 @@
 
 @end
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
 
 // Six pending frames cover 50 ms of 120 Hz presentation. Metal can own two
@@ -624,7 +624,7 @@ bool ConfigureStreamWindowChrome(NSWindow* window) {
 NSTitlebarAccessoryViewController* InstallStreamTitlebar(NSWindow* window) {
   auto* controller = [[NSTitlebarAccessoryViewController alloc] init];
   controller.layoutAttribute = NSLayoutAttributeLeading;
-  auto* title = [[CrossDeskStreamTitleView alloc] initWithWindow:window];
+  auto* title = [[VirtualoffStreamTitleView alloc] initWithWindow:window];
   controller.view = title;
   [window addTitlebarAccessoryViewController:controller];
   window.titleVisibility = NSWindowTitleHidden;
@@ -917,16 +917,16 @@ bool ConfigureDetachedDisplayTab(void* slint_view, const std::string& label,
   @autoreleasepool {
     NSWindow* window = ((__bridge NSView*)slint_view).window;
     if (!window.contentView.superview || !(window.styleMask & NSWindowStyleMaskTitled)) return false;
-    CrossDeskStreamTitleView* title = nil;
+    VirtualoffStreamTitleView* title = nil;
     for (NSTitlebarAccessoryViewController* controller in window.titlebarAccessoryViewControllers) {
-      if ([controller.view isKindOfClass:CrossDeskStreamTitleView.class]) {
-        title = static_cast<CrossDeskStreamTitleView*>(controller.view);
+      if ([controller.view isKindOfClass:VirtualoffStreamTitleView.class]) {
+        title = static_cast<VirtualoffStreamTitleView*>(controller.view);
         break;
       }
     }
     if (!title) {
       ConfigureStreamWindowChrome(window);
-      title = static_cast<CrossDeskStreamTitleView*>(InstallStreamTitlebar(window).view);
+      title = static_cast<VirtualoffStreamTitleView*>(InstallStreamTitlebar(window).view);
     }
     [title setDisplays:{label} fullNames:{full_name} selected:0 canOpen:NO openLabel:{} openHelp:{} activate:{}];
     [title addDetachedFullscreenButton:[NSString stringWithUTF8String:fullscreen_label.c_str()]];
@@ -946,7 +946,7 @@ struct MacMetalVideoRenderer::Impl {
   std::shared_ptr<SharedFrameState> frames =
       std::make_shared<SharedFrameState>();
   NSView* slint_view = nil;
-  CrossDeskMetalVideoView* video_view = nil;
+  VirtualoffMetalVideoView* video_view = nil;
   NSLayoutConstraint* video_top = nil;
   NSTitlebarAccessoryViewController* title_accessory_controller = nil;
   CAMetalLayer* metal_layer = nil;
@@ -1081,7 +1081,7 @@ struct MacMetalVideoRenderer::Impl {
       drawable_request.reset();
       drawable_ready = {};
       NSWindow* window = slint_view.window;
-      ((CrossDeskStreamTitleView*)title_accessory_controller.view).resizeVideoHandler = nil;
+      ((VirtualoffStreamTitleView*)title_accessory_controller.view).resizeVideoHandler = nil;
       if (video_view != nil) {
         [video_view removeFromSuperview];
       }
@@ -1468,7 +1468,7 @@ bool MacMetalVideoRenderer::Attach(void* opaque_slint_view,
     impl_->slint_view.layer.backgroundColor = NSColor.clearColor.CGColor;
 
     impl_->video_view =
-        [[CrossDeskMetalVideoView alloc] initWithFrame:requested_view.frame];
+        [[VirtualoffMetalVideoView alloc] initWithFrame:requested_view.frame];
     impl_->video_view.translatesAutoresizingMaskIntoConstraints = NO;
     impl_->metal_layer = impl_->video_view.surface;
     impl_->metal_layer.device = impl_->device;
@@ -1501,7 +1501,7 @@ bool MacMetalVideoRenderer::Attach(void* opaque_slint_view,
 
     if (main_window) {
       impl_->title_accessory_controller = InstallStreamTitlebar(window);
-      auto* title_view = static_cast<CrossDeskStreamTitleView*>(impl_->title_accessory_controller.view);
+      auto* title_view = static_cast<VirtualoffStreamTitleView*>(impl_->title_accessory_controller.view);
       const auto surface_dirty_flag = impl_->native_surface_needs_redraw;
       title_view.surfaceInvalidationHandler = ^{
         surface_dirty_flag->store(true, std::memory_order_release);
@@ -1536,18 +1536,18 @@ void MacMetalVideoRenderer::SetDisplayTabs(const std::vector<std::string>& label
                                            bool can_open, const std::string& open_label,
                                            const std::string& open_help,
                                            std::function<void(int, bool)> activate) {
-  auto* title = static_cast<CrossDeskStreamTitleView*>(impl_->title_accessory_controller.view);
+  auto* title = static_cast<VirtualoffStreamTitleView*>(impl_->title_accessory_controller.view);
   [title setDisplays:labels fullNames:full_names selected:selected canOpen:can_open openLabel:open_label
             openHelp:open_help activate:std::move(activate)];
 }
 
 void MacMetalVideoRenderer::SetSelectedDisplayTab(int selected) {
-  auto* title = static_cast<CrossDeskStreamTitleView*>(impl_->title_accessory_controller.view);
+  auto* title = static_cast<VirtualoffStreamTitleView*>(impl_->title_accessory_controller.view);
   [title setSelectedDisplay:selected animated:YES];
 }
 
 MacMetalVideoRenderer::DisplayTabHover MacMetalVideoRenderer::HoveredDisplayTab() const {
-  auto* title = static_cast<CrossDeskStreamTitleView*>(impl_->title_accessory_controller.view);
+  auto* title = static_cast<VirtualoffStreamTitleView*>(impl_->title_accessory_controller.view);
   return title ? [title hoveredDisplayTab] : DisplayTabHover{};
 }
 
@@ -1872,4 +1872,4 @@ bool MacMetalVideoRenderer::CopyLatestNv12(
          0;
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff

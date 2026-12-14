@@ -4,8 +4,8 @@
  * Copyright (c) 2026 by DI JUNKUN, All Rights Reserved.
  */
 
-#ifndef CROSSDESK_USBMMIDD_POLICY_H_
-#define CROSSDESK_USBMMIDD_POLICY_H_
+#ifndef VIRTUALOFF_USBMMIDD_POLICY_H_
+#define VIRTUALOFF_USBMMIDD_POLICY_H_
 
 #include <algorithm>
 #include <cstddef>
@@ -14,16 +14,16 @@
 #include <string>
 #include <vector>
 
-namespace crossdesk {
+namespace virtualoff {
 
 // Amyuni "USB Mobile Monitor" indirect display driver (usbmmidd_v2). The
 // package ships x86/x64 installers, usbmmIdd.inf/.cat and usbmmIdd.dll. It
 // is bundled from apps/desktop/resources/windows/usbmmidd_v2 by the installer
 // and the portable archive; a user may also drop it next to the executables.
 inline constexpr wchar_t kUsbmmiddHardwareId[] = L"usbmmidd";
-// Set when CrossDesk itself installed the driver. The NSIS uninstaller reads
+// Set when Virtualoff itself installed the driver. The NSIS uninstaller reads
 // it (64-bit registry view) and removes the driver only in that case.
-inline constexpr wchar_t kUsbmmiddInstallMarkerKey[] = L"SOFTWARE\\CrossDesk";
+inline constexpr wchar_t kUsbmmiddInstallMarkerKey[] = L"SOFTWARE\\Virtualoff";
 inline constexpr wchar_t kUsbmmiddInstallMarkerValue[] =
     L"UsbmmiddDriverInstalled";
 inline constexpr wchar_t kUsbmmiddAdapterDescription[] =
@@ -36,14 +36,14 @@ inline constexpr int kUsbmmiddMaxMonitors = 4;
 
 // Session helper IPC sub-protocol (see session_helper_shared.h for the pipe).
 // Plug/unplug run asynchronously in the helper; poll the status command.
-inline constexpr char kCrossDeskVirtualDisplayStatusCommand[] =
+inline constexpr char kVirtualoffVirtualDisplayStatusCommand[] =
     "virtual-display-status";
-inline constexpr char kCrossDeskVirtualDisplayPlugCommandPrefix[] =
+inline constexpr char kVirtualoffVirtualDisplayPlugCommandPrefix[] =
     "virtual-display-plug:";
-inline constexpr char kCrossDeskPrivacyDisplayPlugCommand[] = "virtual-display-plug:privacy";
-inline constexpr char kCrossDeskVirtualDisplayUnplugCommand[] =
+inline constexpr char kVirtualoffPrivacyDisplayPlugCommand[] = "virtual-display-plug:privacy";
+inline constexpr char kVirtualoffVirtualDisplayUnplugCommand[] =
     "virtual-display-unplug";
-inline constexpr char kCrossDeskPrivacyDisplayUnplugCommand[] = "virtual-display-unplug:privacy";
+inline constexpr char kVirtualoffPrivacyDisplayUnplugCommand[] = "virtual-display-unplug:privacy";
 
 struct VirtualDisplayMode {
   int width = 0;
@@ -115,8 +115,8 @@ inline bool ChooseVirtualDisplayMode(
 // "virtual-display-plug:1920x1080"
 inline std::string BuildVirtualDisplayPlugCommand(VirtualDisplayMode mode,
                                                   bool for_privacy = false) {
-  return (for_privacy ? std::string(kCrossDeskPrivacyDisplayPlugCommand) + ":"
-                      : std::string(kCrossDeskVirtualDisplayPlugCommandPrefix)) +
+  return (for_privacy ? std::string(kVirtualoffPrivacyDisplayPlugCommand) + ":"
+                      : std::string(kVirtualoffVirtualDisplayPlugCommandPrefix)) +
          std::to_string(mode.width) + "x" + std::to_string(mode.height);
 }
 
@@ -124,8 +124,8 @@ inline bool ParseVirtualDisplayPlugCommand(const std::string& command,
                                            VirtualDisplayMode* mode,
                                            bool for_privacy = false) {
   if (mode == nullptr) return false;
-  const std::string prefix = for_privacy ? std::string(kCrossDeskPrivacyDisplayPlugCommand) + ":"
-                                         : kCrossDeskVirtualDisplayPlugCommandPrefix;
+  const std::string prefix = for_privacy ? std::string(kVirtualoffPrivacyDisplayPlugCommand) + ":"
+                                         : kVirtualoffVirtualDisplayPlugCommandPrefix;
   if (command.rfind(prefix, 0) != 0) return false;
   const std::string payload = command.substr(prefix.size());
   const size_t separator = payload.find('x');
@@ -144,6 +144,6 @@ inline bool ParseVirtualDisplayPlugCommand(const std::string& command,
   return true;
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
-#endif  // CROSSDESK_USBMMIDD_POLICY_H_
+#endif  // VIRTUALOFF_USBMMIDD_POLICY_H_

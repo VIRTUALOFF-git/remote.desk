@@ -1,0 +1,4 @@
+#define VIRTUALOFF_FILE_DESCRIPTION "VIRTUALOFF Remote Service"
+#define VIRTUALOFF_ORIGINAL_FILENAME "virtualoff_service.exe"
+
+#include "version_info.rcinc"

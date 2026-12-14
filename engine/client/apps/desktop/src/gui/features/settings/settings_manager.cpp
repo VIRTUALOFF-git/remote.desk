@@ -35,7 +35,7 @@
 #include "rd_log.h"
 #include "runtime/gui_runtime.h"
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
 
 #if defined(__linux__) && !defined(__OHOS__)
@@ -552,7 +552,7 @@ int SettingsManager::Load() {
   owner_.enable_self_hosted_ = owner_.config_center_->IsSelfHosted();
   owner_.enable_autostart_ = owner_.config_center_->IsEnableAutostart();
   owner_.enable_daemon_ = owner_.config_center_->IsEnableDaemon();
-#if _WIN32 && CROSSDESK_PORTABLE
+#if _WIN32 && VIRTUALOFF_PORTABLE
   owner_.portable_service_prompt_suppressed_ =
       owner_.config_center_->IsPortableServicePromptSuppressed();
   owner_.portable_service_do_not_remind_ =
@@ -983,4 +983,4 @@ void SettingsManager::EraseRecentConnectionAlias(const std::string &remote_id) {
   recent_connection_aliases_.erase(remote_id);
 }
 
-} // namespace crossdesk
+} // namespace virtualoff

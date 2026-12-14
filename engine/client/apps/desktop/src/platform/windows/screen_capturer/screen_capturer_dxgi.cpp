@@ -22,7 +22,7 @@
 #include "windows_thread_dpi.h"
 #include "../virtual_display/usbmmidd_virtual_display.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 namespace {
 std::wstring GetOutputDeviceId(const std::wstring& device_name) {
@@ -970,4 +970,4 @@ void ScreenCapturerDxgi::CaptureLoop() {
   }
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff

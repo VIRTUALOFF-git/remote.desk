@@ -22,14 +22,14 @@ def git(*args, cwd=ROOT):
 
 def write_pages(output, catalog, additional, revision, minirtc):
     """Small navigation catalog and separate, offline-selectable license documents."""
-    source = f'https://github.com/kunkundi/crossdesk/tree/{revision}'
+    source = f'https://github.com/VIRTUALOFF-git/remote.desk'
     mini_source = f'https://github.com/kunkundi/minirtc/tree/{minirtc}'
     components = []
     for entry in catalog['components']:
-        if entry['id'] not in COMPONENTS | {'crossdesk'}:
+        if entry['id'] not in COMPONENTS | {'virtualoff'}:
             continue
         component = dict(entry)
-        if component['id'] == 'crossdesk':
+        if component['id'] == 'virtualoff':
             component['sourceURL'] = source
             component['documents'] = [
                 {'title': 'LICENSE', 'text': (ROOT / 'LICENSE').read_text()},
@@ -74,20 +74,20 @@ def write_pages(output, catalog, additional, revision, minirtc):
     (output / 'ThirdPartyLicenses.json').write_text(json.dumps(
         {'schemaVersion': 1, 'components': components}, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
     tags = git('tag', '--points-at', 'HEAD').splitlines()
-    tag = os.environ.get('CROSSDESK_SOURCE_TAG')
+    tag = os.environ.get('VIRTUALOFF_SOURCE_TAG')
     if tag and tag not in tags:
         raise ValueError(f'Source tag {tag!r} does not point to the build commit')
     if not tag:
         versions = sorted(value for value in tags if value.startswith(('v', 'android-v')))
         tag = versions[0] if versions else None
     dirty = bool(git('status', '--porcelain', '--untracked-files=normal', '--ignore-submodules=none'))
-    if os.environ.get('CROSSDESK_RELEASE_BUILD') == 'YES' and (dirty or not tag or not tag.startswith(('v', 'android-v'))):
+    if os.environ.get('VIRTUALOFF_RELEASE_BUILD') == 'YES' and (dirty or not tag or not tag.startswith(('v', 'android-v'))):
         raise ValueError('Release source must be a clean checkout of a version tag, with matching submodules')
     metadata = {
         'schemaVersion': 1, 'revision': revision, 'tag': tag,
         'isModified': dirty,
         'sourceURL': source,
-        'buildInstructionsURL': f'https://github.com/kunkundi/crossdesk/blob/{quote(revision, safe="")}/apps/android/README.md',
+        'buildInstructionsURL': f'https://github.com/VIRTUALOFF-git/remote.desk safe="")}/apps/android/README.md',
         'buildDocuments': build_documents, 'miniRTCRevision': minirtc,
     }
     (output / 'SourceMetadata.json').write_text(json.dumps(metadata, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
@@ -97,17 +97,17 @@ def main():
     output = ANDROID / 'app/build/generated/notices'
     output.mkdir(parents=True, exist_ok=True)
     (output / 'PRIVACY.md').write_text((ROOT / 'PRIVACY.md').read_text(encoding='utf-8'), encoding='utf-8')
-    catalog = json.loads((ROOT / 'apps/ios/CrossDeskMobile/Resources/ThirdPartyLicenses.json').read_text())
+    catalog = json.loads((ROOT / 'apps/ios/VirtualoffMobile/Resources/ThirdPartyLicenses.json').read_text())
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
     minirtc = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT / 'deps/submodules/minirtc', text=True).strip()
     parts = [
-        'CrossDesk Android — open-source notices\n',
-        'CrossDesk: GPL-3.0-only; MiniRTC: LGPL-3.0-only. Other components retain their own licenses.\n'
+        'VIRTUALOFF Remote Android — open-source notices\n',
+        'VIRTUALOFF Remote: GPL-3.0-only; MiniRTC: LGPL-3.0-only. Other components retain their own licenses.\n'
         'Open-source licenses govern use, modification and redistribution; their warranty limitations apply.\n'
         'You can rebuild/relink modified libraries and install an APK signed with your own key.\n',
         f'Application base revision: {revision}\nMiniRTC base revision: {minirtc}\n'
-        'This development build may contain local changes in CrossDesk and the MiniRTC submodule.\n'
-        'Source: https://github.com/kunkundi/crossdesk\n'
+        'This development build may contain local changes in VIRTUALOFF Remote and the MiniRTC submodule.\n'
+        'Source: https://github.com/VIRTUALOFF-git/remote.desk'
         'Build: apps/android/README.md; native source: deps/submodules/minirtc\n',
         (ROOT / 'LICENSE').read_text(),
     ]

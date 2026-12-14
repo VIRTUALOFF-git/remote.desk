@@ -9,7 +9,7 @@
 
 #include "file_transfer_core.h"
 
-namespace crossdesk::mobile_controller {
+namespace virtualoff::mobile_controller {
 
 // Mobile pickers provide disposable copies and expose completed files through
 // their existing per-transfer directories. The transfer engine is shared with PC.
@@ -20,6 +20,6 @@ class FileTransferSession : public file_transfer::Session {
       : Session(std::move(send), std::move(progress), {true, true, 4}) {}
 };
 
-}  // namespace crossdesk::mobile_controller
+}  // namespace virtualoff::mobile_controller
 
 #endif

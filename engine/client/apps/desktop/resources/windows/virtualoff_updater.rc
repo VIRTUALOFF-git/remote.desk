@@ -1,0 +1,5 @@
+1 24 "virtualoff_updater.manifest"
+IDI_ICON1 ICON "virtualoff.ico"
+#define VIRTUALOFF_FILE_DESCRIPTION "VIRTUALOFF Remote Updater"
+#define VIRTUALOFF_ORIGINAL_FILENAME "virtualoff_updater.exe"
+#include "version_info.rcinc"

@@ -15,7 +15,7 @@
 
 #include "headless_settings.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 // Enabled before display discovery and fork, with no input thread. The GUI
 // thread polls commands; transport callbacks only publish credential snapshots.
@@ -78,6 +78,6 @@ class HeadlessConsole {
   std::string selected_setting_;
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

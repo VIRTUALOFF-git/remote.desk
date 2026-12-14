@@ -421,11 +421,11 @@ component ServicePromptDialog inherits DialogSurface {
             Text {
                 text: root.message; color: WorkbenchStyle.text;
                 font-size: 14px; wrap: word-wrap;
-                font-family: "CrossDesk Message Spacing";
+                font-family: "VIRTUALOFF Remote Message Spacing";
             }
             if root.status != "": Text {
                 text: root.status; font-size: 12px; wrap: word-wrap;
-                font-family: "CrossDesk Message Spacing";
+                font-family: "VIRTUALOFF Remote Message Spacing";
                 color: root.succeeded ? WorkbenchStyle.success
                     : root.busy ? WorkbenchStyle.muted-text : UiSurface.error;
             }
@@ -526,7 +526,7 @@ export component MainWindow inherits Window {
     default-font-family: "Inter";
     title: root.window-title;
     out property <string> window-title: root.gallery-mode ? "VIRTUALOFF Remote " + GalleryStrings.texts[54] : "VIRTUALOFF Remote";
-    icon: @image-url("../../../resources/linux/crossdesk_256x256.png");
+    icon: @image-url("../../../resources/linux/virtualoff_256x256.png");
     preferred-width: root.minimum-window-width;
     preferred-height: root.minimum-window-height;
     min-width: root.minimum-window-width;
@@ -3398,7 +3398,7 @@ export component MainWindow inherits Window {
                     text: warning-dialog.pairing ? TrustStrings.pairing-required : root.offline-warning;
                     color: WorkbenchStyle.text;
                     font-size: warning-dialog.pairing ? 14px : 13px;
-                    font-family: "CrossDesk Message Spacing";
+                    font-family: "VIRTUALOFF Remote Message Spacing";
                     horizontal-alignment: center; wrap: word-wrap;
                 }
                 HorizontalLayout {
@@ -4305,7 +4305,7 @@ export component MainWindow inherits Window {
                                     x: 16px; width: notes-scroll.content-width - self.x - 4px;
                                     height: self.preferred-height;
                                     text: note; font-size: 13px; wrap: word-wrap;
-                                    font-family: "CrossDesk Message Spacing";
+                                    font-family: "VIRTUALOFF Remote Message Spacing";
                                     color: WorkbenchStyle.text;
                                 }
                             }
@@ -4396,7 +4396,7 @@ export component MainWindow inherits Window {
                             height: self.preferred-height; spacing: 10px;
                             Image {
                                 width: 32px; height: 32px;
-                                source: @image-url("../../../resources/linux/crossdesk_128x128.png");
+                                source: @image-url("../../../resources/linux/virtualoff_128x128.png");
                                 image-fit: contain;
                             }
                             Text {
@@ -4630,7 +4630,7 @@ export component MainWindow inherits Window {
                                         default-color: WorkbenchStyle.text;
                                         default-font-size: 13px;
                                         // Match the 1.5em line height of message bodies.
-                                        default-font-family: "CrossDesk Message Spacing";
+                                        default-font-family: "VIRTUALOFF Remote Message Spacing";
                                     }
                                 }
                             }

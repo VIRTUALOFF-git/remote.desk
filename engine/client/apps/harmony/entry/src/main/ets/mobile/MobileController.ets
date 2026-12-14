@@ -2,7 +2,7 @@ import { RemoteShortcuts } from './RemoteShortcuts';
 import { tr } from './Localization';
 import { RemoteDisplayResolutions, RemoteResolutionStore, ResolutionDisplay, ResolutionMode, ResolutionRequest, ResolutionPreference, resolutionLabel } from './RemoteDisplayResolutions';
 import { RemotePrivacyScreen, PrivacyStatus } from './RemotePrivacyScreen';
-import bridge from 'libcrossdesk.so';
+import bridge from 'libvirtualoff.so';
 import { common, abilityAccessCtrl, bundleManager } from '@kit.AbilityKit';
 import { display, promptAction } from '@kit.ArkUI';
 import { util } from '@kit.ArkTS';
@@ -76,7 +76,7 @@ export class MobileState {
   privacyAvailable: boolean = false;
   modal: string = '';
   notice: string = '';
-  server: string = 'api.crossdesk.cn';
+  server: string = 'remote.virtualoff.ru';
   proxyRemoteSession: boolean = false;
   signalingProxy: string = '';
   port: string = '9099';
@@ -226,7 +226,7 @@ export class MobileController {
     this.context = context; this.store = new MobileStore(context);
     this.resolutionStore = new RemoteResolutionStore((key: string) => this.store.text(key, '[]'),
       (key: string, value: string) => this.store.put(key, value));
-    this.state.consent = this.store.flag('consent'); this.state.server = this.store.text('server', 'api.crossdesk.cn');
+    this.state.consent = this.store.flag('consent'); this.state.server = this.store.text('server', 'remote.virtualoff.ru');
     this.state.signalingProxy = this.store.text('signalingProxy');
     this.state.proxyRemoteSession = this.store.flag('proxyRemoteSession');
     this.state.port = this.store.text('port', '9099'); this.state.remote = this.store.text('lastRemote');
@@ -350,7 +350,7 @@ export class MobileController {
         host: this.state.server, port: Number(this.state.port), failure: failure }));
       if (!report) throw new Error('diagnostics unavailable');
       await pasteboard.getSystemPasteboard().setData(pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN,
-        `CrossDesk ${this.state.version} (HarmonyOS)\n${report}`));
+        `VIRTUALOFF Remote ${this.state.version} (HarmonyOS)\n${report}`));
       this.toast(tr("已复制到剪贴板"));
     } catch { this.toast(tr("复制失败，请重试")); }
   }
@@ -740,7 +740,7 @@ export class MobileController {
   }
   sas(): void {
     if (this.state.viewOnly || this.state.platform !== 'windows') return;
-    if (!this.serviceAvailable) { this.toast(tr("请在远端启用 CrossDesk 系统服务后重试")); return; }
+    if (!this.serviceAvailable) { this.toast(tr("请在远端启用 VIRTUALOFF Remote 系统服务后重试")); return; }
     this.send({ op: 'sas' });
   }
   async chooseFile(): Promise<void> {

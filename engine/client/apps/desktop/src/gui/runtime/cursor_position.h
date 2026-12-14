@@ -14,7 +14,7 @@
 
 #include "display_info.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 inline void ResetCursorPosition(CursorState* state) {
   if (!state) return;
@@ -68,6 +68,6 @@ inline bool NormalizeCursorPosition(
   return true;
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

@@ -14,7 +14,7 @@ x64 / amd64：
 
 ```sh
 git submodule update --init --recursive
-docker build -f docker/linux-build/Dockerfile -t crossdesk-build:local .
+docker build -f docker/linux-build/Dockerfile -t virtualoff-build:local .
 ```
 
 arm64 使用 Ubuntu 基础镜像，不包含 CUDA SDK：
@@ -22,7 +22,7 @@ arm64 使用 Ubuntu 基础镜像，不包含 CUDA SDK：
 ```sh
 git submodule update --init --recursive
 docker build -f docker/linux-build/Dockerfile \
-  --build-arg BASE_IMAGE=ubuntu:20.04 -t crossdesk-build:local .
+  --build-arg BASE_IMAGE=ubuntu:20.04 -t virtualoff-build:local .
 ```
 
 以上命令在当前架构构建，不自动生成两个架构的安装包。需要另一架构时，在对应环境构建。
@@ -32,15 +32,15 @@ docker build -f docker/linux-build/Dockerfile \
 从仓库根目录启动：
 
 ```sh
-docker run --rm -it -v "$PWD:/workspace" -w /workspace crossdesk-build:local
+docker run --rm -it -v "$PWD:/workspace" -w /workspace virtualoff-build:local
 ```
 
 在容器中执行：
 
 ```sh
-verify-crossdesk-build-image
+verify-virtualoff-build-image
 xmake f -c -m release --USE_CUDA=false --toolchain=gcc-10 -y
-xmake b crossdesk
+xmake b virtualoff
 ```
 
 源码目录挂载到容器中，编译输出会保留在主机的 `build/` 中。容器默认以 root 运行，Linux 主机上的产物可能归 root 所有。更换架构或工具链后需重新配置，避免使用不匹配的旧产物。
@@ -51,7 +51,7 @@ xmake b crossdesk
 
 镜像提供编译用的 PipeWire 0.3 / SPA 头文件，不会把 PipeWire 动态库打进安装包。运行 Wayland 采集需要被控主机提供 PipeWire 0.3 和桌面授权组件；没有它们时可使用 X11。
 
-构建容器不是远程桌面运行环境。要在无显示器的 Linux 主机运行 CrossDesk，请按 [无头运行指南](../../docs/HEADLESS.md) 准备现有桌面或独立虚拟桌面。
+构建容器不是远程桌面运行环境。要在无显示器的 Linux 主机运行 VIRTUALOFF Remote，请按 [无头运行指南](../../docs/HEADLESS.md) 准备现有桌面或独立虚拟桌面。
 
 ## 镜像发布与维护
 
@@ -64,7 +64,7 @@ xmake b crossdesk
 全部通过后再合并为同一个 multi-arch 镜像：
 
 ```text
-crossdesk/ubuntu20.04:buildenv-cuda12.6.3-gcc10-cmake3.31.6-pipewire0.3.48-xmake3.1.1-rust1.95.0
+virtualoff/ubuntu20.04:buildenv-cuda12.6.3-gcc10-cmake3.31.6-pipewire0.3.48-xmake3.1.1-rust1.95.0
 ```
 
 Docker 会根据运行机器自动选择正确架构。amd64 变体以
@@ -74,7 +74,7 @@ Docker 会根据运行机器自动选择正确架构。amd64 变体以
 
 Ubuntu 20.04 仓库只提供 PipeWire 0.2。镜像通过
 `install-pipewire-sdk.sh` 安装固定版本的 PipeWire 0.3.48/SPA 头文件，但不
-安装或打包 PipeWire 动态库。CrossDesk 在运行时通过 `dlopen()` 使用宿主系统
+安装或打包 PipeWire 动态库。VIRTUALOFF Remote 在运行时通过 `dlopen()` 使用宿主系统
 提供的 PipeWire 0.3：Ubuntu 20.04 没有该运行库时仍可使用 X11（以及构建时
 启用的 DRM），Ubuntu 22.04 及更高版本则可使用 Wayland 捕获。
 
@@ -85,7 +85,7 @@ Ubuntu 20.04 仓库只提供 PipeWire 0.2。镜像通过
 
 在仓库的 Actions secrets 中配置：
 
-- `DOCKERHUB_USERNAME`：有权推送 `crossdesk/ubuntu20.04` 的 Docker Hub 用户名
+- `DOCKERHUB_USERNAME`：有权推送 `virtualoff/ubuntu20.04` 的 Docker Hub 用户名
 - `DOCKERHUB_TOKEN`：该用户的 Docker Hub access token
 
 工作流文件进入默认分支后，也可以从 Actions 页面手动运行。为了避免首次发布

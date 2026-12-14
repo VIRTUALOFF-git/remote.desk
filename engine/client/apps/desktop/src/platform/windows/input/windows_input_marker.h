@@ -1,16 +1,16 @@
-#ifndef CROSSDESK_COMMON_WINDOWS_INPUT_MARKER_H_
-#define CROSSDESK_COMMON_WINDOWS_INPUT_MARKER_H_
+#ifndef VIRTUALOFF_COMMON_WINDOWS_INPUT_MARKER_H_
+#define VIRTUALOFF_COMMON_WINDOWS_INPUT_MARKER_H_
 
 #include <cstdint>
 
-namespace crossdesk {
+namespace virtualoff {
 
-// SendInput copies dwExtraInfo into KBDLLHOOKSTRUCT. Tag CrossDesk-generated
+// SendInput copies dwExtraInfo into KBDLLHOOKSTRUCT. Tag Virtualoff-generated
 // keyboard input so the controller hook can ignore only its own injections
 // while still accepting input from accessibility tools or remote sessions.
 inline constexpr std::uintptr_t kInjectedKeyboardInputMarker = 0x4353444B;
 inline constexpr std::uintptr_t kInjectedMouseInputMarker = 0x4353444D;
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
-#endif  // CROSSDESK_COMMON_WINDOWS_INPUT_MARKER_H_
+#endif  // VIRTUALOFF_COMMON_WINDOWS_INPUT_MARKER_H_

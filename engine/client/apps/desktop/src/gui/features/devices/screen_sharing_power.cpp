@@ -22,7 +22,7 @@
 #include <SDL3/SDL.h>
 #endif
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
 
 bool OnExternalPower() {
@@ -47,7 +47,7 @@ bool OnExternalPower() {
 
 #if defined(__linux__) && !defined(__OHOS__)
 
-constexpr const char* kApplication = "CrossDesk";
+constexpr const char* kApplication = "Virtualoff";
 constexpr const char* kSystemReason = "Keeping the computer available for remote access";
 constexpr const char* kDisplayReason = "Sharing the desktop with a remote controller";
 constexpr int kDbusTimeoutMs = 1000;
@@ -265,7 +265,7 @@ struct ScreenSharingPower::Impl {
   }
 
   bool StartSystem() {
-    wchar_t reason[] = L"CrossDesk is available for remote access";
+    wchar_t reason[] = L"VIRTUALOFF Remote is available for remote access";
     system = Request(PowerRequestSystemRequired, reason);
     return system != INVALID_HANDLE_VALUE;
   }
@@ -275,7 +275,7 @@ struct ScreenSharingPower::Impl {
   void StartDisplay() {
     if (!SetThreadExecutionState(ES_DISPLAY_REQUIRED))
       LOG_WARN("Cannot wake the display for screen sharing");
-    wchar_t reason[] = L"CrossDesk is sharing the desktop";
+    wchar_t reason[] = L"VIRTUALOFF Remote is sharing the desktop";
     display = Request(PowerRequestDisplayRequired, reason);
   }
 
@@ -288,7 +288,7 @@ struct ScreenSharingPower::Impl {
   bool StartSystem() {
     const auto result = IOPMAssertionCreateWithName(
         kIOPMAssertionTypePreventUserIdleSystemSleep, kIOPMAssertionLevelOn,
-        CFSTR("CrossDesk is available for remote access"), &system);
+        CFSTR("VIRTUALOFF Remote is available for remote access"), &system);
     if (result != kIOReturnSuccess)
       LOG_WARN("Cannot prevent system idle sleep: {}", result);
     return result == kIOReturnSuccess;
@@ -302,14 +302,14 @@ struct ScreenSharingPower::Impl {
   void StartDisplay() {
     auto result = IOPMAssertionCreateWithName(
         kIOPMAssertionTypePreventUserIdleDisplaySleep, kIOPMAssertionLevelOn,
-        CFSTR("CrossDesk is sharing the desktop"), &display);
+        CFSTR("VIRTUALOFF Remote is sharing the desktop"), &display);
     if (result != kIOReturnSuccess)
       LOG_WARN("Cannot prevent display idle sleep: {}", result);
 
     // The idle-sleep assertion cannot turn an already sleeping display on.
     // Wake it so ScreenCaptureKit can enumerate it on a locked reconnect.
     result = IOPMAssertionDeclareUserActivity(
-        CFSTR("CrossDesk remote controller connected"), kIOPMUserActiveRemote,
+        CFSTR("VIRTUALOFF Remote remote controller connected"), kIOPMUserActiveRemote,
         &user_activity);
     if (result != kIOReturnSuccess)
       LOG_WARN("Cannot wake the display for screen sharing: {}", result);
@@ -439,4 +439,4 @@ void ScreenSharingPower::Update(bool sharing, KeepAwakeMode mode) {
   }
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff

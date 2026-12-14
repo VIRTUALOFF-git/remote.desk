@@ -50,13 +50,13 @@
       ]
     },
     {
-      "id": "crossdesk",
-      "name": "CrossDesk",
+      "id": "virtualoff",
+      "name": "Virtualoff",
       "version": "application source",
       "license": "GPL-3.0-only",
       "source": {
         "kind": "repository",
-        "url": "https://github.com/kunkundi/crossdesk",
+        "url": "https://github.com/VIRTUALOFF-git/remote.desk",
         "revision": null
       },
       "documents": [

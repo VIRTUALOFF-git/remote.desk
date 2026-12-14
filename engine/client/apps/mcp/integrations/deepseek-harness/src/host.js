@@ -1,14 +1,14 @@
 import { randomUUID } from "node:crypto";
 
-export const name = "crossdesk-sidebar";
+export const name = "virtualoff-sidebar";
 export const inject = ["connection", "tools"];
-const route = "/api/crossdesk.sidebar";
+const route = "/api/virtualoff.sidebar";
 
 // Only results from this configured MCP namespace can request navigation.
 export function apply(ctx, config = {}) {
-  const serverName = config.serverName ?? "crossdesk";
-  if (!/^[a-zA-Z0-9_-]{1,24}$/.test(serverName)) throw new Error("Invalid CrossDesk MCP serverName");
-  const tools = new Set(["crossdesk_open", "crossdesk_connect", "crossdesk_open_browser", "crossdesk_unlock"]
+  const serverName = config.serverName ?? "virtualoff";
+  if (!/^[a-zA-Z0-9_-]{1,24}$/.test(serverName)) throw new Error("Invalid VIRTUALOFF Remote MCP serverName");
+  const tools = new Set(["virtualoff_open", "virtualoff_connect", "virtualoff_open_browser", "virtualoff_unlock"]
     .map(tool => `mcp__${serverName}__${tool}`));
   const pending = new Map();
   const prune = () => {

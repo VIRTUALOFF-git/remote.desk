@@ -13,7 +13,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace crossdesk {
+namespace virtualoff {
 
 // One cache per capture desktop/resource lifetime. DXGI can report a pointer
 // update or timeout without changing any pixels. Keep publishing those frames
@@ -54,6 +54,6 @@ class SecureDesktopNv12Cache {
   std::vector<uint8_t> pixels_;
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif  // _SECURE_DESKTOP_NV12_CACHE_H_

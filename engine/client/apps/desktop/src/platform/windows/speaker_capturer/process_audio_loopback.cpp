@@ -14,7 +14,7 @@
 #include <audioclientactivationparams.h>
 #endif
 
-namespace crossdesk {
+namespace virtualoff {
 #ifdef VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK
 namespace {
 using Microsoft::WRL::ComPtr;
@@ -153,4 +153,4 @@ void ProcessAudioLoopback::Stop() {
   }
   stop_.Close();
 }
-}  // namespace crossdesk
+}  // namespace virtualoff

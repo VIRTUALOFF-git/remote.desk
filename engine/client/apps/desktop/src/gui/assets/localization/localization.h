@@ -18,7 +18,7 @@
 #include <Windows.h>
 #endif
 
-namespace crossdesk {
+namespace virtualoff {
 namespace localization {
 
 struct LanguageOption {
@@ -107,10 +107,10 @@ inline std::string FormatDisplayLabel(size_t display_index,
   return label;
 }
 
-#define CROSSDESK_DECLARE_LOCALIZED_STRING(name) \
+#define VIRTUALOFF_DECLARE_LOCALIZED_STRING(name) \
   inline const LocalizedString name(#name);
-CROSSDESK_LOCALIZATION_ALL(CROSSDESK_DECLARE_LOCALIZED_STRING)
-#undef CROSSDESK_DECLARE_LOCALIZED_STRING
+VIRTUALOFF_LOCALIZATION_ALL(VIRTUALOFF_DECLARE_LOCALIZED_STRING)
+#undef VIRTUALOFF_DECLARE_LOCALIZED_STRING
 
 #if _WIN32
 inline const wchar_t* GetWindowsLocalizedLabel(
@@ -161,7 +161,7 @@ inline const wchar_t* GetSettingsLabel(int language_index) {
 inline const wchar_t* GetTrayServiceStopError(int language_index) {
   static std::vector<std::wstring> cache(GetSupportedLanguages().size());
   return GetWindowsLocalizedLabel(language_index, "tray_service_stop_error",
-                                 L"Could not confirm the CrossDesk service stopped.", cache);
+                                 L"Could not confirm the VIRTUALOFF Remote service stopped.", cache);
 }
 
 inline const wchar_t* GetExitProgramLabel(int language_index) {
@@ -172,6 +172,6 @@ inline const wchar_t* GetExitProgramLabel(int language_index) {
 #endif
 
 }  // namespace localization
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

@@ -29,11 +29,11 @@ Wide screens show a sidebar. On narrower screens, scroll the navigation bar hori
 Keep the existing `.env` during an upgrade to keep both URLs unchanged. To isolate the dashboard, use the matching `compose.yaml` from a version supporting this feature. Keep the admin credentials and add these settings to `.env`.
 
 ```dotenv
-CROSSDESK_ADMIN_PORT=9100
-CROSSDESK_ADMIN_BIND=127.0.0.1
+VIRTUALOFF_ADMIN_PORT=9100
+VIRTUALOFF_ADMIN_BIND=127.0.0.1
 ```
 
-Apply with `sudo docker compose up -d --no-build crossdesk-server`. For native installations, set the same variables in the service environment and restart the service. Restarting signaling briefly interrupts connections. Choose a port different from the signaling port. The bind address defaults to loopback and accepts a local IPv4 or IPv6 address. Invalid settings and bind failures stop startup. To restore the shared port, review your public access rules, clear `CROSSDESK_ADMIN_PORT` and restart.
+Apply with `sudo docker compose up -d --no-build virtualoff-server`. For native installations, set the same variables in the service environment and restart the service. Restarting signaling briefly interrupts connections. Choose a port different from the signaling port. The bind address defaults to loopback and accepts a local IPv4 or IPv6 address. Invalid settings and bind failures stop startup. To restore the shared port, review your public access rules, clear `VIRTUALOFF_ADMIN_PORT` and restart.
 
 | Listener | Routes |
 | --- | --- |
@@ -48,12 +48,12 @@ The dedicated listener has its own I/O thread, 16 connection slots and reserved 
 
 Open **Server resources** to see host and process CPU (100% per core for the process), available and total host memory, process RSS, default IPv4 interface traffic, open file descriptors and signaling connections. On Linux, host and network metrics reflect the namespaces visible to the service. Rates require two consecutive samples. Unavailable readings appear as `—`. Only authenticated admin responses include these metrics.
 
-Open **Settings → Change connection limit** to apply a new admission limit immediately and persist it in SQLite. Existing deployments initially use `CROSSDESK_MAX_CONNECTIONS`. **Use startup default** clears the override. The console reads back the effective limit from the running server and identifies its source as a saved override, a valid environment variable, or the built-in default when the variable is absent or invalid. It also indicates when the process file descriptor budget caps the limit. Lowering the limit preserves existing connections and pauses new admissions until usage falls below the new limit.
+Open **Settings → Change connection limit** to apply a new admission limit immediately and persist it in SQLite. Existing deployments initially use `VIRTUALOFF_MAX_CONNECTIONS`. **Use startup default** clears the override. The console reads back the effective limit from the running server and identifies its source as a saved override, a valid environment variable, or the built-in default when the variable is absent or invalid. It also indicates when the process file descriptor budget caps the limit. Lowering the limit preserves existing connections and pauses new admissions until usage falls below the new limit.
 
 If a full shared listener prevents dashboard access, use SSH and the host's SQLite CLI against the **live, mounted database**. Replace the path and example value with the actual database and desired limit (1–65536, or 0 to restore the environment default). The maintenance loop picks up the change, normally within about five seconds, and applies the file descriptor ceiling.
 
 ```sh
-sqlite3 -cmd '.timeout 3000' /var/lib/crossdesk/db/crossdesk-server.db 'UPDATE server_runtime SET max_connections=22528 WHERE id=1;'
+sqlite3 -cmd '.timeout 3000' /var/lib/virtualoff/db/virtualoff-server.db 'UPDATE server_runtime SET max_connections=22528 WHERE id=1;'
 ```
 
 ### Runtime settings
@@ -81,7 +81,7 @@ Open **Risk controls** (`/admin/risk`) to inspect controller/source-IP totals an
 
 Signature login, valid legacy reconnect credentials, existing sessions and administrator login remain unaffected. Manual rules persist; automatic counts are process-local and reset on restart. Upgrade preserves old IP rules and **removes old destination-device rules**, rather than silently converting them into controller bans.
 
-`GET /api/admin/risk` accepts `search`, `scope=all|controller|ip|pair`, `kind=all|manual|auto` and `offset` (50 rows per page). Manual and automatic records for the same source are merged and classified as manual. `POST /api/admin/risk` requires authentication, JSON and `X-CrossDesk-CSRF` from `/api/admin/data-session`:
+`GET /api/admin/risk` accepts `search`, `scope=all|controller|ip|pair`, `kind=all|manual|auto` and `offset` (50 rows per page). Manual and automatic records for the same source are merged and classified as manual. `POST /api/admin/risk` requires authentication, JSON and `X-Virtualoff-CSRF` from `/api/admin/data-session`:
 
 ```json
 {"action":"restrict","scope":"controller","target":"123456789","duration_seconds":3600,"reason":"Repeated password attempts"}
@@ -113,9 +113,9 @@ The source is the TCP peer IP; `X-Forwarded-For` and source fields in request bo
 
 Transport peer IPs are used in memory for connection handling and authentication rate limits. They are not returned through the admin API, displayed in the dashboard or recorded in new signaling connection logs. The server does not query external IP geolocation services or display regional distributions. Historical logs and logs from the separate Coturn service retain their respective retention policies.
 
-Frontend source lives in [src/admin/web](../src/admin/web), installed at `/crossdesk-server/admin` in the container. A custom `CROSSDESK_ADMIN_WEB_DIR` must also be explicitly passed through Compose's `environment` and its directory mounted. Adding it to `.env` alone does not pass it into the container. Restart the service after frontend changes to refresh its asset cache.
+Frontend source lives in [src/admin/web](../src/admin/web), installed at `/virtualoff-server/admin` in the container. A custom `VIRTUALOFF_ADMIN_WEB_DIR` must also be explicitly passed through Compose's `environment` and its directory mounted. Adding it to `.env` alone does not pass it into the container. Restart the service after frontend changes to refresh its asset cache.
 
-Upgrading requires deploying the new server binary/image and matching admin assets. Remove obsolete `CROSSDESK_GEOIP_*` variables and the unused API key from your deployment environment. Existing database files remain compatible; legacy location columns, if present, are no longer read or written.
+Upgrading requires deploying the new server binary/image and matching admin assets. Remove obsolete `VIRTUALOFF_GEOIP_*` variables and the unused API key from your deployment environment. Existing database files remain compatible; legacy location columns, if present, are no longer read or written.
 
 ### Device data requests
 
@@ -132,8 +132,8 @@ Query a preview before cleanup, select a scope, and re-enter the device ID:
 
 Both identities must be offline with no active or recovering session. Disconnecting a session does not log the device out; exit its client or close its signaling connection first. Otherwise the API returns `409 device_busy`. Cleanup is serialized with signaling writes and rechecks state and the preview version inside a transaction. Changes since the preview return `409 stale_preview`; query again. Associated in-memory subscriptions, network information, and password-change result caches are also removed without changing other devices' identities or counts.
 
-`GET /api/admin/data-session` obtains the session CSRF token. `POST /api/admin/device-data/query|export|cleanup` requires JSON, a valid admin session, and `X-CrossDesk-CSRF`; export/cleanup also verify the admin password. Five failed password checks pause verification for one minute across all admin sessions. Parameterized SQL, transactions, and preview checks protect cleanup. Operations reject more than 10,000 related associations or sessions rather than truncating results or partially deleting. A one-second SQL execution budget causes a failed operation to roll back; query state again before retrying.
+`GET /api/admin/data-session` obtains the session CSRF token. `POST /api/admin/device-data/query|export|cleanup` requires JSON, a valid admin session, and `X-Virtualoff-CSRF`; export/cleanup also verify the admin password. Five failed password checks pause verification for one minute across all admin sessions. Parameterized SQL, transactions, and preview checks protect cleanup. Operations reject more than 10,000 related associations or sessions rather than truncating results or partially deleting. A one-second SQL execution budget causes a failed operation to roll back; query state again before retrying.
 
-Successful queries, exports, and cleanup commit with an `admin_data_audit` entry in the same transaction. If audit writing fails, data is not returned and cleanup is not committed. Audits include time, administrator, request reference, action, scope, and deletion counts, excluding device IDs, IPs, credentials, and data snapshots. They expire according to `CROSSDESK_LOG_RETENTION_DAYS` (185 days by default). Operators manage verification materials separately using the request reference.
+Successful queries, exports, and cleanup commit with an `admin_data_audit` entry in the same transaction. If audit writing fails, data is not returned and cleanup is not committed. Audits include time, administrator, request reference, action, scope, and deletion counts, excluding device IDs, IPs, credentials, and data snapshots. They expire according to `VIRTUALOFF_LOG_RETENTION_DAYS` (185 days by default). Operators manage verification materials separately using the request reference.
 
 **Scope:** exports exclude legacy location fields, runtime subscriptions, logs, and backups. Cleanup removes matching database rows, including any legacy location fields within them, but does not scan logs, backups, snapshots, external log copies, or client-local records. Handle those copies separately when required; a successful cleanup does not mean every copy is erased. Exports download to the administrator's browser without a separate server-side export file. Verify the recipient before delivery and store downloads appropriately.

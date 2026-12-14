@@ -24,7 +24,7 @@
 #include <set>
 #include <vector>
 
-namespace crossdesk {
+namespace virtualoff {
 
 // Filesystem work is serialized off the UI and RTC threads. The adapter owns
 // connection authorization and the existing reliable file transfer engine.
@@ -153,6 +153,6 @@ class FileBrowser {
   std::thread worker_;
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

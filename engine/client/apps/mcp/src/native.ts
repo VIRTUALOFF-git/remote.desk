@@ -24,9 +24,9 @@ function nativeEnvironment(): NodeJS.ProcessEnv {
     "TMPDIR",
     "LANG",
     "LC_ALL",
-    "CROSSDESK_NETWORK_PROXY",
-    "CROSSDESK_PROXY_USERNAME",
-    "CROSSDESK_PROXY_PASSWORD",
+    "VIRTUALOFF_NETWORK_PROXY",
+    "VIRTUALOFF_PROXY_USERNAME",
+    "VIRTUALOFF_PROXY_PASSWORD",
     "SSL_CERT_FILE",
     "SSL_CERT_DIR",
   ])
@@ -56,16 +56,16 @@ export async function nativeBinary(override?: string): Promise<string> {
     try {
       const bundled = fileURLToPath(new URL(`../native/${target}/package.json`, import.meta.url));
       const manifest = existsSync(bundled) ? bundled : require.resolve(
-        `@chunkdash/crossdesk-cli-${target}/package.json`,
+        `@chunkdash/virtualoff-cli-${target}/package.json`,
       );
-      if (require(manifest).name !== `@chunkdash/crossdesk-cli-${target}`)
+      if (require(manifest).name !== `@chunkdash/virtualoff-cli-${target}`)
         throw new Failure("NATIVE_VERSION_MISMATCH");
       if (require(manifest).version !== NATIVE_VERSION)
         throw new Failure("NATIVE_VERSION_MISMATCH");
       binary = join(
         dirname(manifest),
         "bin",
-        process.platform === "win32" ? "crossdesk-cli.exe" : "crossdesk-cli",
+        process.platform === "win32" ? "virtualoff-cli.exe" : "virtualoff-cli",
       );
     } catch (error) {
       throw error instanceof Failure
@@ -81,7 +81,7 @@ export async function nativeBinary(override?: string): Promise<string> {
       env: nativeEnvironment(),
     });
     const doctor = JSON.parse(stdout);
-    if (doctor.automation_protocol !== "crossdesk-automation/1" ||
+    if (doctor.automation_protocol !== "virtualoff-automation/1" ||
         doctor.automation_terminal_protocol !== "ansi/1" ||
         doctor.automation_video_transport !== "loopback-websocket/1" ||
         !["h264-annexb/1", "nv12/1"].every((p) => doctor.automation_video_protocols?.includes(p)) ||
@@ -156,7 +156,7 @@ export class NativeClient {
       throw new Failure("INVALID_CREDENTIAL");
     const hello = await this.request(
       "hello",
-      { protocol: "crossdesk-automation/1" },
+      { protocol: "virtualoff-automation/1" },
       5000,
       signal,
     );
@@ -164,7 +164,7 @@ export class NativeClient {
     this.viewerInputSupported = hello.viewer_input_protocol === "events/1";
     this.sequenceSupported = hello.action_sequence_protocol === "sequence/1";
     this.waitAfterFrameSupported = hello.wait_after_frame_supported === true;
-    if (hello.protocol !== "crossdesk-automation/1" ||
+    if (hello.protocol !== "virtualoff-automation/1" ||
         hello.terminal_protocol !== "ansi/1" ||
         hello.video_transport !== "loopback-websocket/1" ||
         !hello.video_protocols?.includes(this.videoOptions.decode_path === "minirtc" ? "nv12/1" : "h264-annexb/1") ||

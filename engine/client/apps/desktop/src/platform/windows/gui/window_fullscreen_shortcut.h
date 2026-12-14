@@ -12,7 +12,7 @@
 
 #include "windows_fullscreen_shortcut.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 // Inspect the Slint UI thread's key messages before TranslateMessage/IME.
 class WindowFullscreenShortcut {
@@ -40,6 +40,6 @@ class WindowFullscreenShortcut {
   std::function<void()> keyboard_wakeup_;
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

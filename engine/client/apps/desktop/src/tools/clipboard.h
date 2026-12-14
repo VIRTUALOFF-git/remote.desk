@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-namespace crossdesk {
+namespace virtualoff {
 
 class Clipboard {
  public:
@@ -69,6 +69,6 @@ class Clipboard {
   static bool IsMonitoring();
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

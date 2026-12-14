@@ -23,7 +23,7 @@ int main() {
 
   const auto db_path =
       std::filesystem::temp_directory_path() /
-      ("crossdesk_signal_negotiation_test_" +
+      ("virtualoff_signal_negotiation_test_" +
        std::to_string(std::chrono::steady_clock::now()
                           .time_since_epoch()
                           .count()) +

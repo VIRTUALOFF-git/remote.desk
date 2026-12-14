@@ -12,7 +12,7 @@
 #include <variant>
 #include "network/https_proxy.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 inline constexpr char kUpdateServerHost[] = "remote.virtualoff.ru";  // VIRTUALOFF: чужие обновления не проверяем
 enum class UpdateCheckError { Failed, CertificateVerification };
@@ -22,6 +22,6 @@ std::optional<VersionInfo> ParseVersionInfo(const nlohmann::json& json);
 UpdateCheckResult CheckUpdate();
 UpdateCheckResult CheckUpdateViaProxy(const HttpProxyRoute& proxy);
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

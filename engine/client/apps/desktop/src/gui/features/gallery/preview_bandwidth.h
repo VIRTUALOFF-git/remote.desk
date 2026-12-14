@@ -14,7 +14,7 @@
 
 #include <minirtc.h>
 
-namespace crossdesk::gallery {
+namespace virtualoff::gallery {
 struct PreviewBandwidthDemand {
   int width = 0;
   int height = 0;
@@ -101,6 +101,6 @@ class PreviewBandwidthAllocator {
   std::vector<PreviewBandwidthDemand> demands_;
   std::vector<int> allocations_;
 };
-}  // namespace crossdesk::gallery
+}  // namespace virtualoff::gallery
 
 #endif

@@ -29,7 +29,7 @@
 #include "screen_capturer.h"
 #include "stable_display_slots.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 class CursorFrameCompositor;
 class DxgiNv12Frames;
@@ -137,6 +137,6 @@ class ScreenCapturerDxgi : public ScreenCapturer {
   int nv12_height_ = 0;
   std::vector<uint8_t> rotated_frame_;
 };
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

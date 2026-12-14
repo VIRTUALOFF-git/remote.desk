@@ -4,7 +4,7 @@
 #include <cstring>
 #include "rd_log.h"
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
 constexpr char kCaptureChanged[] = "Capture changed; privacy screen is being turned off";
 constexpr char kVerificationPending[] = "Privacy screen verification is pending; keeping the cover active";
@@ -392,4 +392,4 @@ void PrivacyController::Run(Factory factory) {
     lock.unlock();  // Native window destruction may dispatch messages, too.
   }
 }
-}  // namespace crossdesk
+}  // namespace virtualoff

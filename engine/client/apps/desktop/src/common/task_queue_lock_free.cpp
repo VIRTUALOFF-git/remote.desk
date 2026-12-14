@@ -7,7 +7,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace crossdesk {
+namespace virtualoff {
 
 struct TaskQueueLockFree::QueueStorage {
   moodycamel::ConcurrentQueue<TaskItem> tasks;
@@ -85,4 +85,4 @@ void TaskQueueLockFree::WorkerThread() {
   }
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff

@@ -13,7 +13,7 @@
 #include <mutex>
 #endif
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
 using Json = nlohmann::json;
 using LocalSender = std::function<bool(Json)>;
@@ -121,4 +121,4 @@ int PeerUpdateConnectionParams(MiniRtcPeerPtr* peer, const MiniRtcConnectionPara
   }
   return MiniRtcUpdateConnectionParams(peer, &params);
 }
-}  // namespace crossdesk
+}  // namespace virtualoff

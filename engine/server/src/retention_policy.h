@@ -17,9 +17,9 @@ struct RetentionPolicy {
   int interval_seconds = 3600;
 
   static RetentionPolicy FromEnvironment() {
-    return {Read("CROSSDESK_LOG_RETENTION_DAYS", 185, 1, 3650),
-            Read("CROSSDESK_OFFLINE_RETENTION_DAYS", 180, 1, 3650),
-            Read("CROSSDESK_RETENTION_INTERVAL_SECONDS", 3600, 60, 86400)};
+    return {Read("VIRTUALOFF_LOG_RETENTION_DAYS", 185, 1, 3650),
+            Read("VIRTUALOFF_OFFLINE_RETENTION_DAYS", 180, 1, 3650),
+            Read("VIRTUALOFF_RETENTION_INTERVAL_SECONDS", 3600, 60, 86400)};
   }
 
  private:

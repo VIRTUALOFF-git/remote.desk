@@ -11,7 +11,7 @@
 #include <string>
 #include <string_view>
 
-namespace crossdesk::mobile_controller {
+namespace virtualoff::mobile_controller {
 class DeviceTrustIdentity;
 class DirectConnection;
 
@@ -38,6 +38,6 @@ class WindowsUnlock {
   struct Impl;
   std::unique_ptr<Impl> impl_;
 };
-}  // namespace crossdesk::mobile_controller
+}  // namespace virtualoff::mobile_controller
 
 #endif

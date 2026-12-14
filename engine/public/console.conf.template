@@ -8,8 +8,8 @@ server {
     absolute_redirect off;
     server_name ${PUBLIC_HOST};
 
-    ssl_certificate     /certs/api.crossdesk.cn_bundle.crt;
-    ssl_certificate_key /certs/api.crossdesk.cn.key;
+    ssl_certificate     /certs/remote.virtualoff.ru_bundle.crt;
+    ssl_certificate_key /certs/remote.virtualoff.ru.key;
     ssl_protocols       TLSv1.2 TLSv1.3;
 
     root  /usr/share/nginx/html;
@@ -26,7 +26,7 @@ server {
         add_header Cache-Control "no-store" always;
         add_header X-Content-Type-Options nosniff always;
         add_header Strict-Transport-Security "max-age=31536000" always;
-        return 200 'window.CROSSDESK_CONFIG={signalingUrl:"wss://${PUBLIC_HOST}:${SIGNALING_PORT}",iceServers:[{urls:["stun:${PUBLIC_HOST}:${TURN_PORT}"]}]};';
+        return 200 'window.VIRTUALOFF_CONFIG={signalingUrl:"wss://${PUBLIC_HOST}:${SIGNALING_PORT}",iceServers:[{urls:["stun:${PUBLIC_HOST}:${TURN_PORT}"]}]};';
     }
 
     location ^~ /control/ {

@@ -1,5 +1,5 @@
-#ifndef CROSSDESK_GUI_PLATFORM_METAL_VIDEO_RENDERER_H_
-#define CROSSDESK_GUI_PLATFORM_METAL_VIDEO_RENDERER_H_
+#ifndef VIRTUALOFF_GUI_PLATFORM_METAL_VIDEO_RENDERER_H_
+#define VIRTUALOFF_GUI_PLATFORM_METAL_VIDEO_RENDERER_H_
 
 #include <cstddef>
 #include <cstdint>
@@ -11,14 +11,14 @@
 
 #include "platform/video_renderer.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 // Apply the stream titlebar to a detached display, including software-rendered windows.
 bool ConfigureDetachedDisplayTab(void* slint_view, const std::string& label,
                                  const std::string& full_name, const std::string& fullscreen_label);
 void ToggleMacDisplayWindowFullscreen(void* slint_view);
 
-// macOS video compositor used by CrossDesk only. VideoToolbox CVPixelBuffers
+// macOS video compositor used by Virtualoff only. VideoToolbox CVPixelBuffers
 // are sampled directly through CVMetalTextureCache; packed CPU NV12 remains a
 // fallback for software decoding and cached snapshots. AppKit attachment and
 // rendering are main-thread operations, while frame submission is safe from
@@ -106,6 +106,6 @@ class MacMetalVideoRenderer final : public VideoRenderer {
   std::unique_ptr<Impl> impl_;
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
-#endif  // CROSSDESK_GUI_PLATFORM_METAL_VIDEO_RENDERER_H_
+#endif  // VIRTUALOFF_GUI_PLATFORM_METAL_VIDEO_RENDERER_H_

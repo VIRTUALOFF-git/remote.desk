@@ -16,7 +16,7 @@ libxml2, libpsl, nghttp2 and SQLite, with platform-dependent support libraries.
 MiniRTC publishes source only; packages downloaded by xmake are not copied into
 this repository, so their license texts are not duplicated here.
 
-Binary products embedding MiniRTC, including CrossDesk, must provide the
+Binary products embedding MiniRTC, including VIRTUALOFF Remote, must provide the
 applicable dependency licenses and notices at the product release layer and
 satisfy LGPL/MPL source-availability and relinking obligations.
 

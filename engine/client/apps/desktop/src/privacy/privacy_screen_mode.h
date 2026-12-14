@@ -7,7 +7,7 @@
 #ifndef _PRIVACY_SCREEN_MODE_H_
 #define _PRIVACY_SCREEN_MODE_H_
 
-namespace crossdesk {
+namespace virtualoff {
 
 enum class PrivacyScreenMode { cover, black, display_off };
 
@@ -34,6 +34,6 @@ inline constexpr auto kDefaultPrivacyScreenMode =
         ? kPrivacyScreenModes[0] : PrivacyScreenMode::display_off;
 #endif
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

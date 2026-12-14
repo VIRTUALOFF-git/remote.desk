@@ -16,7 +16,7 @@
 #include "device_controller.h"
 #include "display_info.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 class PlatformMouseController final : public MouseController {
  public:
@@ -50,5 +50,5 @@ class PlatformMouseController final : public MouseController {
   int last_pointer_x_ = 0, last_pointer_y_ = 0;
   std::array<ClickTracker, kMouseButtonCount> click_trackers_{};
 };
-}  // namespace crossdesk
+}  // namespace virtualoff
 #endif

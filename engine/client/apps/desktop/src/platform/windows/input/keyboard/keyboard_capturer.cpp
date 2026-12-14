@@ -20,7 +20,7 @@
 #include "windows_keyboard_input.h"
 #include "windows_text_input.h"
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
 
 constexpr auto kStartTimeout = std::chrono::milliseconds(250);
@@ -722,4 +722,4 @@ int PlatformKeyboardCapturer::SendTextCommand(const std::string& text) {
   }
   return 0;
 }
-}  // namespace crossdesk
+}  // namespace virtualoff

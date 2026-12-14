@@ -4,8 +4,8 @@
  * Copyright (c) 2026 by DI JUNKUN, All Rights Reserved.
  */
 
-#ifndef CROSSDESK_DISPLAY_PRESENCE_H_
-#define CROSSDESK_DISPLAY_PRESENCE_H_
+#ifndef VIRTUALOFF_DISPLAY_PRESENCE_H_
+#define VIRTUALOFF_DISPLAY_PRESENCE_H_
 
 #include <Windows.h>
 
@@ -15,7 +15,7 @@
 
 #include "../virtual_display/usbmmidd_policy.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 // Without any attached monitor, Windows keeps the desktop on a phantom display
 // target with an OS-chosen resolution. DXGI has no output to duplicate there,
@@ -178,6 +178,6 @@ inline DisplayPresenceProbe ProbeDisplayPresence() {
   return probe;
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
-#endif  // CROSSDESK_DISPLAY_PRESENCE_H_
+#endif  // VIRTUALOFF_DISPLAY_PRESENCE_H_

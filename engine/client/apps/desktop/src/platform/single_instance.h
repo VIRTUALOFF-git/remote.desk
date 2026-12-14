@@ -10,7 +10,7 @@
 #include <cstdint>
 #include <string>
 
-namespace crossdesk::platform {
+namespace virtualoff::platform {
 
 enum class InstanceRole { kLauncher, kClient, kServiceCli };
 enum class InstanceResult { kAcquired, kAlreadyRunning, kError };
@@ -19,7 +19,7 @@ enum class InstanceResult { kAcquired, kAlreadyRunning, kError };
 // releases ownership on process exit, including crashes; no PID files to age out.
 class SingleInstanceGuard {
  public:
-  explicit SingleInstanceGuard(std::string application = "CrossDesk");
+  explicit SingleInstanceGuard(std::string application = "Virtualoff");
   ~SingleInstanceGuard();
   SingleInstanceGuard(const SingleInstanceGuard&) = delete;
   SingleInstanceGuard& operator=(const SingleInstanceGuard&) = delete;
@@ -48,6 +48,6 @@ inline bool ValidInstanceApplication(const std::string& application) {
              std::string::npos;
 }
 
-}  // namespace crossdesk::platform
+}  // namespace virtualoff::platform
 
 #endif

@@ -2,7 +2,7 @@
 
 [返回 README](../README_ZH.md) · [English](SELF_HOSTING_EN.md)
 
-CrossDesk 的信令服务与 TURN 中继由独立的 [CrossDesk Server](https://github.com/kunkundi/crossdesk-server) 项目维护。本页说明部署入口与当前客户端的配置方法；服务端文件请使用同一 Release 中的配套版本。
+VIRTUALOFF Remote 的信令服务与 TURN 中继由独立的 [VIRTUALOFF Remote Server](https://github.com/VIRTUALOFF-git/remote.desk) 项目维护。本页说明部署入口与当前客户端的配置方法；服务端文件请使用同一 Release 中的配套版本。
 
 使用公共服务时无需自行部署。需要让设备接入自己的服务器时，再按本页操作。升级到要求设备身份认证的新版客户端前，请先更新服务端，再让两端使用同一服务器地址和端口。
 
@@ -10,26 +10,26 @@ CrossDesk 的信令服务与 TURN 中继由独立的 [CrossDesk Server](https://
 
 以下步骤面向已安装 Docker Engine 和 Compose 插件的 Linux 服务器；先确认 `docker compose version` 可用。当前 Compose 使用主机网络，分别运行信令服务和 Coturn。
 
-按 [服务端部署文档](https://github.com/kunkundi/crossdesk-server#运行服务)，从其 [Releases](https://github.com/kunkundi/crossdesk-server/releases) 下载 `compose.yaml` 和 `env.example`，放到同一目录。在该目录执行：
+按 [服务端部署文档](https://github.com/VIRTUALOFF-git/remote.desk)，从其 [Releases](https://github.com/VIRTUALOFF-git/remote.desk) 下载 `compose.yaml` 和 `env.example`，放到同一目录。在该目录执行：
 
 ```bash
 cp env.example .env
 ```
 
-用文本编辑器修改 `.env`，至少核对以下内容，填写完成后再启动。完整参数以配套的环境文件为准，也可参考服务端仓库的 [环境变量示例](https://github.com/kunkundi/crossdesk-server/blob/admin-dashboard/.env.example)。
+用文本编辑器修改 `.env`，至少核对以下内容，填写完成后再启动。完整参数以配套的环境文件为准，也可参考服务端仓库的 [环境变量示例](https://github.com/VIRTUALOFF-git/remote.desk)。
 
 | 配置 | 填写内容 |
 | --- | --- |
-| `CROSSDESK_IMAGE` | 与下载的配置匹配的固定发布 tag |
+| `VIRTUALOFF_IMAGE` | 与下载的配置匹配的固定发布 tag |
 | `EXTERNAL_IP` / `INTERNAL_IP` | 服务器真实公网 / 内网 IP；不要直接使用示例地址 |
-| `CROSSDESK_SERVER_PORT` | 信令端口，例如 `9099` |
+| `VIRTUALOFF_SERVER_PORT` | 信令端口，例如 `9099` |
 | `COTURN_PORT` | 中继端口，例如 `3478` |
 | `MIN_PORT` / `MAX_PORT` | TURN 媒体端口范围 |
 | `COTURN_AUTH_SECRET` | 信令服务与 Coturn 的共享密钥；不填入客户端 |
 | `COTURN_STATELESS_NONCE_SECRET` | 独立生成、持久保存的 nonce 密钥 |
-| `CROSSDESK_DATA_DIR` / `CROSSDESK_LOG_DIR` | 数据、证书和日志的持久化位置 |
+| `VIRTUALOFF_DATA_DIR` / `VIRTUALOFF_LOG_DIR` | 数据、证书和日志的持久化位置 |
 
-两个密钥分别用 `openssl rand -hex 32` 生成。防火墙及云安全组需允许信令端口 TCP、中继端口 TCP/UDP，以及所选媒体端口范围 UDP。容器挂载和网络配置见 [官方 Compose 文件](https://github.com/kunkundi/crossdesk-server/blob/admin-dashboard/compose.yaml)。
+两个密钥分别用 `openssl rand -hex 32` 生成。防火墙及云安全组需允许信令端口 TCP、中继端口 TCP/UDP，以及所选媒体端口范围 UDP。容器挂载和网络配置见 [官方 Compose 文件](https://github.com/VIRTUALOFF-git/remote.desk)。
 
 保存配置后，校验并启动：
 
@@ -55,26 +55,26 @@ sudo docker compose ps
 
 旧版自建 ID 没有签发地址。仅当确认提示中的服务器签发了该 ID 时，才选择 **使用旧 ID 登录**。也可以为目标注册新 ID 或取消。若同一地址重建了数据库，服务器拒绝原 ID 后可重试或注册新 ID。新注册成功后，控制端需改用新 ID 和密码。
 
-无人值守设备应在升级前保留本地或备用访问方式，并备份完整的[设备身份](CONNECTIONS.md#backup)。没有交互界面时，可提前在实际注册进程的缓存目录创建仅该账户可读写的 `server-approval` 文件。文件只写一行旧 ID、一个空格和规范化端点，例如 `123456789 rd.example.com:443/team`，不要填写密码。主机名用小写，路径区分大小写。只有两者同时匹配才会消费该文件并尝试登录。Windows 后台主机使用 `%ProgramData%\CrossDeskUnattended\host`，Linux 默认使用 `~/.cache/CrossDesk`。未确认时保留旧凭据并等待选择。
+无人值守设备应在升级前保留本地或备用访问方式，并备份完整的[设备身份](CONNECTIONS.md#backup)。没有交互界面时，可提前在实际注册进程的缓存目录创建仅该账户可读写的 `server-approval` 文件。文件只写一行旧 ID、一个空格和规范化端点，例如 `123456789 rd.example.com:443/team`，不要填写密码。主机名用小写，路径区分大小写。只有两者同时匹配才会消费该文件并尝试登录。Windows 后台主机使用 `%ProgramData%\VirtualoffUnattended\host`，Linux 默认使用 `~/.cache/Virtualoff`。未确认时保留旧凭据并等待选择。
 
 ## 3. 配置信任证书
 
 客户端通过 TLS 连接信令服务。证书必须覆盖填写的域名 / IP，且被客户端系统信任。使用受信任 CA 签发的证书时按服务端说明配置证书链；使用自签证书时，需要信任自己部署的根证书。
 
-默认的证书生成脚本只将 `EXTERNAL_IP` 写入证书的地址范围，客户端应填写该 IP。改用域名需要配置包含该域名的证书。升级镜像或修改 `.env` 中的 IP 后，启动脚本仍会复用已有证书。如果 iOS 拒绝旧版脚本签发的 3650 天服务器证书，请按服务端指南换证并在设备上信任新根证书。[服务端换证步骤](https://github.com/kunkundi/crossdesk-server/blob/HEAD/docs/DEPLOYMENT.md#certificate-rotation)
+默认的证书生成脚本只将 `EXTERNAL_IP` 写入证书的地址范围，客户端应填写该 IP。改用域名需要配置包含该域名的证书。升级镜像或修改 `.env` 中的 IP 后，启动脚本仍会复用已有证书。如果 iOS 拒绝旧版脚本签发的 3650 天服务器证书，请按服务端指南换证并在设备上信任新根证书。[服务端换证步骤](https://github.com/VIRTUALOFF-git/remote.desk)
 
-默认证书文件位于服务端数据目录下的 `certs/`。将自己服务器的 `api.crossdesk.cn_root.crt` 下载到客户端机器，再执行对应平台命令；不要导入来源不明的根证书。
+默认证书文件位于服务端数据目录下的 `certs/`。将自己服务器的 `remote.virtualoff.ru_root.crt` 下载到客户端机器，再执行对应平台命令；不要导入来源不明的根证书。
 
 **Windows（管理员 PowerShell）：**
 
 ```powershell
-certutil -addstore "Root" "C:\path\to\api.crossdesk.cn_root.crt"
+certutil -addstore "Root" "C:\path\to\remote.virtualoff.ru_root.crt"
 ```
 
 **Ubuntu / Debian：**
 
 ```bash
-sudo cp /path/to/api.crossdesk.cn_root.crt /usr/local/share/ca-certificates/
+sudo cp /path/to/remote.virtualoff.ru_root.crt /usr/local/share/ca-certificates/
 sudo update-ca-certificates
 ```
 
@@ -82,14 +82,14 @@ sudo update-ca-certificates
 
 ```bash
 sudo security add-trusted-cert -d -r trustRoot \
-  -k /Library/Keychains/System.keychain /path/to/api.crossdesk.cn_root.crt
+  -k /Library/Keychains/System.keychain /path/to/remote.virtualoff.ru_root.crt
 ```
 
 完成后重新打开客户端。自签证书并不等于没有加密，但根证书信任和主机名校验必须正确配置。
 
 ## 4. Web 与 iOS
 
-- **Web：** 按 [Web 客户端项目](https://github.com/kunkundi/crossdesk-web-client) 配置自己的信令连接。浏览器必须信任该服务的证书；不要通过关闭 TLS 校验解决证书错误。
+- **Web：** 按 [Web 客户端项目](https://github.com/VIRTUALOFF-git/remote.desk) 配置自己的信令连接。浏览器必须信任该服务的证书；不要通过关闭 TLS 校验解决证书错误。
 - **iOS：** 在“设置 → 服务器”填写信令服务器、信令端口与 STUN/TURN 端口，然后点击“应用”。手动安装根证书描述文件后，在系统的“设置 → 通用 → 关于本机 → 证书信任设置”中为该根证书启用完全信任。
 
 ## 排查顺序
@@ -99,7 +99,7 @@ sudo security add-trusted-cert -d -r trustRoot \
 - **P2P 连接失败：** 默认已允许中继回退；可开启“强制中继连接”排查直连问题。检查 Coturn 状态、TURN 端口和媒体端口范围，并核对客户端与服务端版本兼容性。
 - **配置修改未生效：** 在配置目录重新执行 `sudo docker compose up -d`；单纯重启容器不会应用修改过的环境变量。
 
-日志、备份和迁移操作请参考 [服务端维护说明](https://github.com/kunkundi/crossdesk-server)。
+日志、备份和迁移操作请参考 [服务端维护说明](https://github.com/VIRTUALOFF-git/remote.desk)。
 
 ### 强制中继与服务端协议
 

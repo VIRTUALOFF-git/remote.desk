@@ -5,7 +5,7 @@
 #include <memory>
 #include <utility>
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
 
 constexpr UINT_PTR kIconSubclassId = 1;
@@ -97,4 +97,4 @@ bool ConfigureWindowsWindowIcons(HWND window) {
   return true;
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff

@@ -2,7 +2,7 @@
 
 #include "runtime/gui_runtime.h"
 
-namespace crossdesk {
+namespace virtualoff {
 DeviceRegistration::DeviceRegistration(GuiRuntime& owner) : events_(owner.peer_events_) {
   // CreateConnectionPeer already bound params_.user_data to the handler we retain.
   peer_ = owner.config_center_->CreateIdPeer(&owner.params_, owner.dll_log_path_.c_str(),
@@ -27,4 +27,4 @@ void DeviceRegistration::Close(const std::string& device) {
   if (!device.empty()) MiniRtcLeaveConnection(peer_, device.c_str());
   MiniRtcDestroyPeer(&peer_);
 }
-}  // namespace crossdesk
+}  // namespace virtualoff

@@ -11,7 +11,7 @@
 #include "platform/linux/headless/headless_console.h"
 #endif
 
-namespace crossdesk {
+namespace virtualoff {
 
 // The candidate has its own login exchange and callback lifetime. It cannot
 // accept sessions, publish presence, or access the active peer's credentials.
@@ -361,4 +361,4 @@ std::string GuiApplication::ServerCommand(const std::string& command) {
 }
 #endif
 
-}  // namespace crossdesk
+}  // namespace virtualoff

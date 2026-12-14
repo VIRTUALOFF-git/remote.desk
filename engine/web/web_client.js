@@ -44,7 +44,7 @@ window.addEventListener?.("i18n:change", () => {
   updateAudioToggleState();
 });
 
-// Config section (can be overridden by setting window.CROSSDESK_CONFIG before this script runs)
+// Config section (can be overridden by setting window.VIRTUALOFF_CONFIG before this script runs)
 const DEFAULT_CONFIG = {
   signalingUrl: "wss://remote.virtualoff.ru:9099",
   iceServers: [
@@ -61,10 +61,10 @@ const DEFAULT_CONFIG = {
   interactionGuardScope: "video", // "video" | "global" | "none"
   clientTag: "web",
 };
-const CONFIG = Object.assign({}, DEFAULT_CONFIG, window.CROSSDESK_CONFIG || {});
+const CONFIG = Object.assign({}, DEFAULT_CONFIG, window.VIRTUALOFF_CONFIG || {});
 
-const control = window.CrossDeskControl;
-const turnCredentials = window.CrossDeskTurnCredentials;
+const control = window.VirtualoffControl;
+const turnCredentials = window.VirtualoffTurnCredentials;
 let pc = null;
 let dynamicTurnCredentials = null;
 let clientId = "000000";
@@ -86,9 +86,9 @@ function reportSession() {
       !["connected", "completed", "failed", "closed"].includes(pc.iceConnectionState)) return;
   const alive = isConnectionSessionActive && pc &&
     (pc.iceConnectionState === "connected" || pc.iceConnectionState === "completed");
-  const route = pc?.crossdeskIceDiagnostics?.state.route;
-  const observation = alive && pc.crossdeskRouteGeneration && (route === "direct" || route === "relay")
-    ? {route_generation: pc.crossdeskRouteGeneration, route} : {};
+  const route = pc?.virtualoffIceDiagnostics?.state.route;
+  const observation = alive && pc.virtualoffRouteGeneration && (route === "direct" || route === "relay")
+    ? {route_generation: pc.virtualoffRouteGeneration, route} : {};
   sendSignaling({...sessionTicket, ...observation, type: "session_report", alive: Boolean(alive)},
     {label: "session_report", suppressWarning: true});
 }
@@ -117,7 +117,7 @@ function verifySignaling() {
 window.addEventListener?.("online", verifySignaling);
 window.addEventListener?.("pageshow", verifySignaling);
 document.addEventListener?.("visibilitychange", () => {
-  pc?.crossdeskQos?.updateFrameWait();
+  pc?.virtualoffQos?.updateFrameWait();
   if (document.visibilityState === "visible") verifySignaling();
 });
 if (typeof navigator !== "undefined") navigator.connection?.addEventListener?.("change", verifySignaling);
@@ -188,47 +188,47 @@ function receiveRemoteIceCandidate(message) {
   session.pendingCandidates = session.pendingCandidates.filter(entry => now - entry.at < ICE_CANDIDATE_TTL_MS);
   const key = JSON.stringify(init);
   if (session.pendingCandidates.some(entry => entry.key === key) ||
-      pc?.crossdeskCandidateKeys?.has(key)) return;
-  if (session.pendingCandidates.length + (pc?.crossdeskPendingCandidateAdds || 0) >= MAX_PENDING_ICE_CANDIDATES) {
+      pc?.virtualoffCandidateKeys?.has(key)) return;
+  if (session.pendingCandidates.length + (pc?.virtualoffPendingCandidateAdds || 0) >= MAX_PENDING_ICE_CANDIDATES) {
     session.rejectedCandidates++;
     return;
   }
   session.pendingCandidates.push({ init, key, at: now });
-  if (pc?.crossdeskRemoteDescriptionReady) flushRemoteIceCandidates(pc);
+  if (pc?.virtualoffRemoteDescriptionReady) flushRemoteIceCandidates(pc);
 }
 
 function flushRemoteIceCandidates(peer) {
-  const session = peer.crossdeskSession;
+  const session = peer.virtualoffSession;
   if (peer !== pc || session !== connectionSession || !isConnectionSessionActive ||
-      !peer.crossdeskRemoteDescriptionReady) return;
+      !peer.virtualoffRemoteDescriptionReady) return;
   const pending = session.pendingCandidates;
   session.pendingCandidates = [];
   for (const entry of pending) {
     const ufrag = entry.init.usernameFragment;
     if (Date.now() - entry.at >= ICE_CANDIDATE_TTL_MS || session.retiredUfrags.has(ufrag)) continue;
-    if (ufrag && !peer.crossdeskRemoteUfrags.has(ufrag)) {
+    if (ufrag && !peer.virtualoffRemoteUfrags.has(ufrag)) {
       // A candidate for the next offer can arrive before that offer. Keep it
       // bounded and separate from the current ICE generation.
       session.pendingCandidates.push(entry);
       continue;
     }
-    if (peer.crossdeskCandidateKeys.has(entry.key)) continue;
-    if (peer.crossdeskCandidateKeys.size >= 512)
-      peer.crossdeskCandidateKeys.delete(peer.crossdeskCandidateKeys.values().next().value);
-    peer.crossdeskCandidateKeys.add(entry.key);
-    peer.crossdeskPendingCandidateAdds++;
-    peer.crossdeskCandidateChain = peer.crossdeskCandidateChain.then(async () => {
+    if (peer.virtualoffCandidateKeys.has(entry.key)) continue;
+    if (peer.virtualoffCandidateKeys.size >= 512)
+      peer.virtualoffCandidateKeys.delete(peer.virtualoffCandidateKeys.values().next().value);
+    peer.virtualoffCandidateKeys.add(entry.key);
+    peer.virtualoffPendingCandidateAdds++;
+    peer.virtualoffCandidateChain = peer.virtualoffCandidateChain.then(async () => {
       try {
         if (!isConnectionSessionActive || peer !== pc || connectionSession !== session) return;
         await peer.addIceCandidate(entry.init);
-        if (peer === pc) peer.crossdeskIceDiagnostics.candidate("remote", entry.init.candidate);
+        if (peer === pc) peer.virtualoffIceDiagnostics.candidate("remote", entry.init.candidate);
       } catch (err) {
         if (peer !== pc) return;
         session.rejectedCandidates++;
-        peer.crossdeskIceDiagnostics.event("candidate_error", { name: err.name });
+        peer.virtualoffIceDiagnostics.event("candidate_error", { name: err.name });
         console.warn("[VIRTUALOFF Remote] Could not add ICE candidate", err.name);
       } finally {
-        peer.crossdeskPendingCandidateAdds--;
+        peer.virtualoffPendingCandidateAdds--;
       }
     });
   }
@@ -275,7 +275,7 @@ function selectedRoute(local, remote) {
 class BrowserIceDiagnostics {
   constructor(peer) {
     this.peer = peer;
-    this.session = peer.crossdeskSession;
+    this.session = peer.virtualoffSession;
     this.startedAt = Date.now();
     this.state = {
       version: 1, attempt: this.session.id, generation: this.session.generation,
@@ -283,7 +283,7 @@ class BrowserIceDiagnostics {
       route: "unknown", first_route: null, route_at_30s: null,
       local_candidates: [], remote_candidates: [], candidate_pairs: [], events: [],
     };
-    window.CrossDeskIceDiagnostics = this.state;
+    window.VirtualoffIceDiagnostics = this.state;
     this.event("created");
     for (const event of ["icegatheringstatechange", "signalingstatechange", "connectionstatechange"]) {
       peer.addEventListener(event, () => {
@@ -323,10 +323,10 @@ class BrowserIceDiagnostics {
     const local = pair && stats.get(pair.localCandidateId);
     const remote = pair && stats.get(pair.remoteCandidateId);
     const route = selectedRoute(local, remote);
-    if (this.peer === pc && this.peer.crossdeskRouteGeneration && isLoggedIn &&
+    if (this.peer === pc && this.peer.virtualoffRouteGeneration && isLoggedIn &&
         route !== "unknown" && this.reportedRoute !== route &&
         sendSignaling({type: "session_route", transmission_id: this.session.transmissionId,
-          remote_user_id: this.session.transmissionId, route_generation: this.peer.crossdeskRouteGeneration,
+          remote_user_id: this.session.transmissionId, route_generation: this.peer.virtualoffRouteGeneration,
           route}, {label: "session_route", suppressWarning: true})) {
       this.reportedRoute = route;
     }
@@ -374,11 +374,11 @@ class BrowserVideoSettings {
       selection: { ...DEFAULT_VIDEO_SETTINGS }, requested: null, applied: null };
   }
 
-  notify() { window.CrossDeskSessionControls?.renderSettings(this.state); }
+  notify() { window.VirtualoffSessionControls?.renderSettings(this.state); }
 
   bind(channel) {
     this.channel = channel;
-    window.CrossDeskVideoSettings = this.state;
+    window.VirtualoffVideoSettings = this.state;
     this.notify();
     channel.addEventListener("open", () => this.requestInitialSettings());
     channel.addEventListener("close", () => {
@@ -484,9 +484,9 @@ class BrowserVideoSettings {
     this.closed = true;
     this.clearTimer();
     this.requests.clear();
-    if (window.CrossDeskVideoSettings === this.state) {
-      window.CrossDeskVideoSettings = null;
-      window.CrossDeskSessionControls?.renderSettings(null);
+    if (window.VirtualoffVideoSettings === this.state) {
+      window.VirtualoffVideoSettings = null;
+      window.VirtualoffSessionControls?.renderSettings(null);
     }
   }
 }
@@ -593,7 +593,7 @@ class BrowserQosSession {
       const stats = await this.peer.getStats();
       if (this.closed || this.peer !== pc) return;
       const pair = selectedIcePair(stats);
-      this.peer.crossdeskIceDiagnostics?.sample(stats, pair);
+      this.peer.virtualoffIceDiagnostics?.sample(stats, pair);
       const next = new Map();
       let packets = 0, lost = 0, jitterMs = 0, decodeMs = 0, fps = 0;
       let frozen = false, sampled = false, rttMs = 0;
@@ -666,8 +666,8 @@ class BrowserQosSession {
       const diagnostics = { ...report, frozen,
         protocol: relayProtocol || local?.protocol,
         local_candidate_type: local?.candidateType, remote_candidate_type: remote?.candidateType,
-        sender: this.sender, video_settings: this.peer.crossdeskVideoSettings?.state };
-      window.CrossDeskStats = diagnostics;
+        sender: this.sender, video_settings: this.peer.virtualoffVideoSettings?.state };
+      window.VirtualoffStats = diagnostics;
       const label = document.getElementById("connection-quality");
       if (label) {
         label.hidden = false;
@@ -678,7 +678,7 @@ class BrowserQosSession {
         label.title = uiText("quality.tooltip", { buffer: Math.round(jitterMs), decode: Math.round(decodeMs),
           rate: (receivedBps / 1000000).toFixed(2), loss: (packets ? lost / packets * 100 : 0).toFixed(1) });
       }
-      window.CrossDeskSessionControls?.renderNetwork(diagnostics);
+      window.VirtualoffSessionControls?.renderNetwork(diagnostics);
     } catch (err) {
       // Missing stats or a closing channel must not interrupt remote control.
     } finally {
@@ -694,8 +694,8 @@ class BrowserQosSession {
     this.timer = null;
     this.channel = null;
     this.previous.clear();
-    window.CrossDeskStats = null;
-    window.CrossDeskSessionControls?.renderNetwork(null);
+    window.VirtualoffStats = null;
+    window.VirtualoffSessionControls?.renderNetwork(null);
     const label = document.getElementById("connection-quality");
     if (label) label.hidden = true;
   }
@@ -1163,7 +1163,7 @@ function startIceDisconnectedTimeout(peer) {
 
 function failConnection(message) {
   if (!isConnectionSessionActive) return;
-  pc?.crossdeskIceDiagnostics?.event("failure");
+  pc?.virtualoffIceDiagnostics?.event("failure");
   disconnect();
   setConnectionFeedback(message, "error");
 }
@@ -1221,7 +1221,7 @@ function handleSignalingMessage(message) {
           stopHeartbeat();
           serverHeartbeat = true; // Browser answers WS control Ping, including with a throttled JS timer.
         }
-        if (!sessionTicket && pc?.crossdeskIceDiagnostics) pc.crossdeskIceDiagnostics.reportedRoute = null;
+        if (!sessionTicket && pc?.virtualoffIceDiagnostics) pc.virtualoffIceDiagnostics.reportedRoute = null;
         reportSession();
         if (connectHintTimer) {
           clearTimeout(connectHintTimer);
@@ -1341,7 +1341,7 @@ connectSignaling(false);
 function handleOffer(offer, routeGeneration) {
   const remoteUfrags = iceUfrags(offer.sdp);
   if (pc) {
-    for (const ufrag of pc.crossdeskRemoteUfrags) {
+    for (const ufrag of pc.virtualoffRemoteUfrags) {
       if (!remoteUfrags.has(ufrag)) connectionSession.retiredUfrags.add(ufrag);
     }
     while (connectionSession.retiredUfrags.size > 64)
@@ -1358,15 +1358,15 @@ function handleOffer(offer, routeGeneration) {
   }
   const peer = createPeerConnection();
   pc = peer;
-  peer.crossdeskRouteGeneration = typeof routeGeneration === "string" && /^[0-9a-f]{32}$/.test(routeGeneration)
+  peer.virtualoffRouteGeneration = typeof routeGeneration === "string" && /^[0-9a-f]{32}$/.test(routeGeneration)
     ? routeGeneration : null;
-  peer.crossdeskRemoteUfrags = remoteUfrags;
-  peer.crossdeskQos.start();
+  peer.virtualoffRemoteUfrags = remoteUfrags;
+  peer.virtualoffQos.start();
   peer.setRemoteDescription(offer)
     .then(() => {
       if (!isConnectionSessionActive || peer !== pc) return;
-      peer.crossdeskRemoteDescriptionReady = true;
-      peer.crossdeskIceDiagnostics.event("remote_description");
+      peer.virtualoffRemoteDescriptionReady = true;
+      peer.virtualoffIceDiagnostics.event("remote_description");
       flushRemoteIceCandidates(peer);
       return sendAnswer(peer);
     })
@@ -1384,27 +1384,27 @@ function createPeerConnection() {
   };
 
   const peer = new RTCPeerConnection(config);
-  peer.crossdeskSession = connectionSession;
+  peer.virtualoffSession = connectionSession;
   connectionSession.generation++;
-  peer.crossdeskRemoteUfrags = new Set();
-  peer.crossdeskCandidateKeys = new Set();
-  peer.crossdeskCandidateChain = Promise.resolve();
-  peer.crossdeskPendingCandidateAdds = 0;
-  peer.crossdeskRemoteDescriptionReady = false;
-  peer.crossdeskIceDiagnostics = new BrowserIceDiagnostics(peer);
-  peer.crossdeskVideoSettings = new BrowserVideoSettings(peer);
-  peer.crossdeskDisplayResolutions = createDisplayResolutionSession(peer);
-  peer.crossdeskFiles = window.CrossDeskFileTransferSession
-    ? new window.CrossDeskFileTransferSession(peer) : null;
-  peer.crossdeskClipboard = window.CrossDeskClipboardSession
-    ? new window.CrossDeskClipboardSession(peer) : null;
+  peer.virtualoffRemoteUfrags = new Set();
+  peer.virtualoffCandidateKeys = new Set();
+  peer.virtualoffCandidateChain = Promise.resolve();
+  peer.virtualoffPendingCandidateAdds = 0;
+  peer.virtualoffRemoteDescriptionReady = false;
+  peer.virtualoffIceDiagnostics = new BrowserIceDiagnostics(peer);
+  peer.virtualoffVideoSettings = new BrowserVideoSettings(peer);
+  peer.virtualoffDisplayResolutions = createDisplayResolutionSession(peer);
+  peer.virtualoffFiles = window.VirtualoffFileTransferSession
+    ? new window.VirtualoffFileTransferSession(peer) : null;
+  peer.virtualoffClipboard = window.VirtualoffClipboardSession
+    ? new window.VirtualoffClipboardSession(peer) : null;
   const qos = new BrowserQosSession(peer);
-  peer.crossdeskQos = qos;
+  peer.virtualoffQos = qos;
 
   peer.addEventListener("iceconnectionstatechange", () => {
     if (peer !== pc) return;
     const state = peer.iceConnectionState;
-    peer.crossdeskIceDiagnostics.event("iceconnectionstatechange");
+    peer.virtualoffIceDiagnostics.event("iceconnectionstatechange");
     void qos.sample();
     // Update status LED: connected when ICE state is "connected"
     const isConnected = state === "connected" || state === "completed";
@@ -1438,11 +1438,11 @@ function createPeerConnection() {
 
   peer.onicecandidate = ({ candidate }) => {
     if (!isConnectionSessionActive || peer !== pc) return;
-    peer.crossdeskIceDiagnostics.candidate("local", candidate?.candidate);
+    peer.virtualoffIceDiagnostics.candidate("local", candidate?.candidate);
     // An empty candidate marks the end of a generation and is forwarded;
     // null only signals that all transports have finished gathering.
     if (!candidate) return;
-    const session = peer.crossdeskSession;
+    const session = peer.virtualoffSession;
     const ufrag = candidate.usernameFragment || iceUfrags(peer.localDescription?.sdp).values().next().value;
     sendSignaling(
       {
@@ -1541,19 +1541,19 @@ function createPeerConnection() {
     if (currentIndex === 0 && !elements.displaySelect.value) {
       elements.displaySelect.value = String(currentIndex);
     }
-    peer.crossdeskDisplayResolutions?.notify();
+    peer.virtualoffDisplayResolutions?.notify();
   };
 
   peer.ondatachannel = (event) => {
     if (peer !== pc) return;
     const channel = event.channel;
-    if (peer.crossdeskFiles?.attach(channel)) return;
-    if (peer.crossdeskClipboard?.attach(channel)) return;
-    if (channel.label === "crossdesk-qos-v1") {
+    if (peer.virtualoffFiles?.attach(channel)) return;
+    if (peer.virtualoffClipboard?.attach(channel)) return;
+    if (channel.label === "virtualoff-qos-v1") {
       qos.attach(channel);
       return;
     }
-    if (channel.label === "crossdesk-input-v1") {
+    if (channel.label === "virtualoff-input-v1") {
       const attach = () => {
         if (peer === pc) control.setMotionChannel?.(channel);
       };
@@ -1573,34 +1573,34 @@ function createPeerConnection() {
 }
 
 function createDisplayResolutionSession(peer) {
-  return window.CrossDeskDisplayResolutionSession ? new window.CrossDeskDisplayResolutionSession({
-    server: peer.crossdeskSession.signalingUrl, remoteId: peer.crossdeskSession.transmissionId,
-    isCurrent: channel => peer === pc && peer.crossdeskSession === connectionSession &&
+  return window.VirtualoffDisplayResolutionSession ? new window.VirtualoffDisplayResolutionSession({
+    server: peer.virtualoffSession.signalingUrl, remoteId: peer.virtualoffSession.transmissionId,
+    isCurrent: channel => peer === pc && peer.virtualoffSession === connectionSession &&
       isConnectionSessionActive && control.dataChannel === channel,
     send: action => control.send(action),
     onchange: resolutions => {
       if (resolutions.closed) {
-        if (window.CrossDeskDisplayResolutions !== resolutions) return;
-        window.CrossDeskDisplayResolutions = null;
+        if (window.VirtualoffDisplayResolutions !== resolutions) return;
+        window.VirtualoffDisplayResolutions = null;
       } else {
         if (peer !== pc || !resolutions.current()) return;
-        window.CrossDeskDisplayResolutions = resolutions;
+        window.VirtualoffDisplayResolutions = resolutions;
       }
-      window.CrossDeskSessionControls?.renderResolutions(window.CrossDeskDisplayResolutions);
+      window.VirtualoffSessionControls?.renderResolutions(window.VirtualoffDisplayResolutions);
     },
   }) : null;
 }
 
 function bindDataChannel(channel, peer) {
-  if (peer.crossdeskDisplayResolutions?.channel && peer.crossdeskDisplayResolutions.channel !== channel) {
-    peer.crossdeskDisplayResolutions.close();
-    peer.crossdeskDisplayResolutions = createDisplayResolutionSession(peer);
+  if (peer.virtualoffDisplayResolutions?.channel && peer.virtualoffDisplayResolutions.channel !== channel) {
+    peer.virtualoffDisplayResolutions.close();
+    peer.virtualoffDisplayResolutions = createDisplayResolutionSession(peer);
   }
   // Startup preferences must precede the file browser's host-info advertisement.
-  peer.crossdeskDisplayResolutions?.bind(channel);
-  if (peer.crossdeskVideoSettings.channel && peer.crossdeskVideoSettings.channel !== channel) {
-    peer.crossdeskVideoSettings.close();
-    peer.crossdeskVideoSettings = new BrowserVideoSettings(peer);
+  peer.virtualoffDisplayResolutions?.bind(channel);
+  if (peer.virtualoffVideoSettings.channel && peer.virtualoffVideoSettings.channel !== channel) {
+    peer.virtualoffVideoSettings.close();
+    peer.virtualoffVideoSettings = new BrowserVideoSettings(peer);
   }
   channel.binaryType = "arraybuffer";
   channel.addEventListener("message", async ({ data }) => {
@@ -1611,23 +1611,23 @@ function bindDataChannel(channel, peer) {
       if (peer !== pc || channel !== control.dataChannel || typeof data !== "string" || data.length > 65536) return;
       const message = JSON.parse(data);
       if (message?.type === 8) control.receiveCursorState(message.cursor_state);
-      else peer.crossdeskVideoSettings.receive(message);
+      else peer.virtualoffVideoSettings.receive(message);
     } catch (_) { /* Ignore unrelated or malformed control messages. */ }
   });
-  peer.crossdeskVideoSettings.bind(channel);
-  peer.crossdeskFiles?.browser?.bind(channel);
+  peer.virtualoffVideoSettings.bind(channel);
+  peer.virtualoffFiles?.browser?.bind(channel);
   let advertised = false;
   const opened = () => {
     if (peer !== pc || control.dataChannel !== channel) return;
     enableDataChannelUi(true);
-    peer.crossdeskQos.start();
+    peer.virtualoffQos.start();
     // File support is determined by the registered channels, independently of QoS.
-    peer.crossdeskFiles?.probe();
-    peer.crossdeskClipboard?.probe();
+    peer.virtualoffFiles?.probe();
+    peer.virtualoffClipboard?.probe();
     // Only probe hosts that advertise support in the channel's DCEP metadata.
     // Legacy hosts parse control messages as numeric action types and would
     // log an error for an unsolicited web_qos_hello.
-    if (!advertised && channel.protocol === "crossdesk-control-v1") {
+    if (!advertised && channel.protocol === "virtualoff-control-v1") {
       try {
         channel.send(JSON.stringify({ type: "web_qos_hello", version: 1 }));
         advertised = true;
@@ -1657,9 +1657,9 @@ async function sendAnswer(peer) {
   const sent = sendSignaling(
     {
       type: "answer",
-      transmission_id: peer.crossdeskSession.transmissionId,
-      user_id: peer.crossdeskSession.userId,
-      remote_user_id: peer.crossdeskSession.transmissionId,
+      transmission_id: peer.virtualoffSession.transmissionId,
+      user_id: peer.virtualoffSession.userId,
+      remote_user_id: peer.virtualoffSession.transmissionId,
       sdp: peer.localDescription.sdp,
     },
     {
@@ -1672,7 +1672,7 @@ async function sendAnswer(peer) {
   if (!sent) {
     throw new Error("Failed to send answer");
   }
-  peer.crossdeskIceDiagnostics.event("answer_sent");
+  peer.virtualoffIceDiagnostics.event("answer_sent");
 }
 
 function getTransmissionId() {
@@ -1736,7 +1736,7 @@ function connect() {
     signalingUrl: CONFIG.signalingUrl,
     generation: 0, pendingCandidates: [], retiredUfrags: new Set(), rejectedCandidates: 0,
   };
-  window.CrossDeskIceDiagnostics = null;
+  window.VirtualoffIceDiagnostics = null;
   isConnectionSessionActive = true;
   elements.connectBtn.style.display = "none";
   elements.disconnectBtn.style.display = "inline-block";
@@ -1747,7 +1747,7 @@ function connect() {
   }
   if (elements.connectedOverlay) {
     elements.connectedOverlay.style.display = "block";
-    window.CrossDeskSessionControls?.start(connectionSession.signalingUrl, connectionSession.transmissionId);
+    window.VirtualoffSessionControls?.start(connectionSession.signalingUrl, connectionSession.transmissionId);
   }
   // Show connecting overlay
   if (elements.connectingOverlay) {
@@ -1789,7 +1789,7 @@ function disconnect() {
   if (elements.connectingOverlay) {
     elements.connectingOverlay.style.display = "none";
   }
-  window.CrossDeskSessionControls?.stop();
+  window.VirtualoffSessionControls?.stop();
 
   if (!sendLeaveRequest()) {
     console.warn("[VIRTUALOFF Remote] Skip leave_transmission: signaling unavailable during disconnect");
@@ -1815,7 +1815,7 @@ function waitForDisplayFrame(peer, track, index) {
   peer.cancelFrameWait?.();
   const session = connectionSession;
   const stream = track.id || `Display${index + 1}`;
-  peer.crossdeskQos.setAwaitingStream(stream, index);
+  peer.virtualoffQos.setAwaitingStream(stream, index);
   let callbackId = null;
   const cancel = () => {
     if (callbackId !== null) video.cancelVideoFrameCallback?.(callbackId);
@@ -1827,8 +1827,8 @@ function waitForDisplayFrame(peer, track, index) {
     if (peer !== pc || peer.cancelFrameWait !== cancel || !session ||
         session !== connectionSession || !isConnectionSessionActive) return;
     cancel();
-    peer.crossdeskQos.setAwaitingStream(null);
-    window.CrossDeskSessionControls?.setVideoReady();
+    peer.virtualoffQos.setAwaitingStream(null);
+    window.VirtualoffSessionControls?.setVideoReady();
     if (session.firstFrame) return;
     session.firstFrame = true;
     if (joinDeliveryEnabled) sendSignaling({ type: "join_first_frame",
@@ -1848,13 +1848,13 @@ function teardownPeerConnection() {
   if (!pc) return;
 
   pc.cancelFrameWait?.();
-  pc.crossdeskIceDiagnostics?.event("closed");
+  pc.virtualoffIceDiagnostics?.event("closed");
   setAudioToggleVisible(false);
-  pc.crossdeskQos?.close();
-  pc.crossdeskVideoSettings?.close();
-  pc.crossdeskDisplayResolutions?.close();
-  pc.crossdeskFiles?.close();
-  pc.crossdeskClipboard?.close();
+  pc.virtualoffQos?.close();
+  pc.virtualoffVideoSettings?.close();
+  pc.virtualoffDisplayResolutions?.close();
+  pc.virtualoffFiles?.close();
+  pc.virtualoffClipboard?.close();
   control.setDataChannel(null);
 
   try {
@@ -1902,7 +1902,7 @@ function enableConnectButton(enabled) {
 }
 
 function enableDataChannelUi(enabled) {
-  window.CrossDeskSessionControls?.setConnected(enabled);
+  window.VirtualoffSessionControls?.setConnected(enabled);
   if (elements.displaySelect) {
     elements.displaySelect.disabled = !enabled;
   }
@@ -1939,7 +1939,7 @@ function setDisplayId() {
   }
   
   control.sendDisplayId(parsed);
-  pc?.crossdeskDisplayResolutions?.notify();
+  pc?.virtualoffDisplayResolutions?.notify();
 }
 
 
@@ -1985,14 +1985,14 @@ if (elements.disconnectBtn) {
 }
 
 elements.retryVideo?.addEventListener("click", () => {
-  if (!pc?.crossdeskQos?.frameTimedOut || !isConnectionSessionActive) return;
+  if (!pc?.virtualoffQos?.frameTimedOut || !isConnectionSessionActive) return;
   disconnect();
   connect();
 });
 
 if (elements.disconnectConnected) {
   elements.disconnectConnected.addEventListener("click", () =>
-    window.CrossDeskSessionControls?.showPage("disconnect"));
+    window.VirtualoffSessionControls?.showPage("disconnect"));
 }
 
 if (elements.audioToggleBtn) {
@@ -2010,11 +2010,11 @@ if (elements.displaySelect) {
 }
 
 // Session controls own the mobile-style floating orb and menu.
-window.CrossDeskSession = {
+window.VirtualoffSession = {
   defaultVideoSettings: DEFAULT_VIDEO_SETTINGS,
-  requestVideoSettings(values) { return pc?.crossdeskVideoSettings?.request(values) || false; },
+  requestVideoSettings(values) { return pc?.virtualoffVideoSettings?.request(values) || false; },
   requestDisplayResolution(resolutions, displayId, displayKey, mode) {
-    if (control.viewOnly || resolutions !== pc?.crossdeskDisplayResolutions ||
+    if (control.viewOnly || resolutions !== pc?.virtualoffDisplayResolutions ||
         elements.displaySelect?.value !== String(displayId)) return false;
     return resolutions?.request(displayId, displayKey, mode) || false;
   },
@@ -2073,7 +2073,7 @@ document.addEventListener("cut", (event) => {
 });
 
 document.addEventListener("paste", (event) => {
-  if (pc?.crossdeskClipboard?.handlePaste(event)) return;
+  if (pc?.virtualoffClipboard?.handlePaste(event)) return;
   if (!shouldGuardInteraction(event)) return;
   event.preventDefault();
   return false;

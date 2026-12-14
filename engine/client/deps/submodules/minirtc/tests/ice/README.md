@@ -14,7 +14,7 @@ xmake build turn_relay_probe
 policy. It sends and verifies 64 datagrams of 1200 bytes in each direction,
 checks the selected candidate types, and asynchronously releases TURN allocations.
 It exchanges SDP through fixture files: it does **not** replace a complete
-CrossDesk signaling, desktop capture, or Windows application acceptance test.
+VIRTUALOFF Remote signaling, desktop capture, or Windows application acceptance test.
 The callback with six parameters is required by `NiceAgentRecvFunc`.
 
 Run the loopback protocol matrix in an isolated Linux user/network namespace:

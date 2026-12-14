@@ -12,7 +12,7 @@
 
 #include "minirtc.h"
 
-namespace crossdesk {
+namespace virtualoff {
 class GuiRuntime;
 class PeerEventHandler;
 
@@ -33,6 +33,6 @@ class DeviceRegistration {
   std::shared_ptr<PeerEventHandler> events_;
   MiniRtcPeerPtr* peer_ = nullptr;
 };
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

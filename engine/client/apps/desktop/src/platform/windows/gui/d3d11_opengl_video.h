@@ -11,7 +11,7 @@
 
 #include "minirtc.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 // Used only with the renderer's WGL context current. The returned texture is
 // readable by GL until the next Convert or Reset, including on expose/redraw.
@@ -27,6 +27,6 @@ class D3D11OpenGlVideo {
   std::unique_ptr<Impl> impl_;
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

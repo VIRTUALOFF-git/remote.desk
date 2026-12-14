@@ -17,7 +17,7 @@
 #include "windows_unlock.h"
 
 namespace {
-using namespace crossdesk::windows_unlock;
+using namespace virtualoff::windows_unlock;
 using namespace Microsoft::WRL;
 
 constexpr CLSID kProvider = {0xfbec31a3, 0x7425, 0x4eb0,

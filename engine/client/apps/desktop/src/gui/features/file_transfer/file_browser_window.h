@@ -8,12 +8,12 @@
 #define _FILE_BROWSER_WINDOW_H_
 
 #include "config_center/theme_preference.h"
-#include "crossdesk_ui.h"
+#include "virtualoff_ui.h"
 #include "features/file_transfer/file_transfer_manager.h"
 #include <optional>
 #include <set>
 
-namespace crossdesk {
+namespace virtualoff {
 
 class FileBrowserWindow {
  public:
@@ -102,6 +102,6 @@ class FileBrowserWindow {
   std::chrono::steady_clock::time_point next_sync_{}, refresh_at_{};
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

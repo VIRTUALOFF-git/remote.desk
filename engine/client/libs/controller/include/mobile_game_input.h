@@ -16,7 +16,7 @@
 
 #include "relative_mouse_motion.h"
 
-namespace crossdesk::mobile_controller {
+namespace virtualoff::mobile_controller {
 
 // Local UI controls shared by the three mobile bridges. Only ordinary mouse
 // and keyboard events leave the controller. All calls run on its RTC queue.
@@ -129,6 +129,6 @@ class GameInput {
   RelativeMouseMotion motion_;
 };
 
-}  // namespace crossdesk::mobile_controller
+}  // namespace virtualoff::mobile_controller
 
 #endif

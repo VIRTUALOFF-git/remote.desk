@@ -21,10 +21,10 @@ services:
         hard: 32768
     environment:
       EXTERNAL_IP: "${PUBLIC_HOST:?Set PUBLIC_HOST in .env}"
-      CROSSDESK_SERVER_PORT: "${SIGNALING_PORT:-9099}"
-      CROSSDESK_LOG_RETENTION_DAYS: "${LOG_RETENTION_DAYS:-30}"
-      CROSSDESK_OFFLINE_RETENTION_DAYS: "${OFFLINE_RETENTION_DAYS:-30}"
-      CROSSDESK_ADMIN_BIND: "127.0.0.1"
+      VIRTUALOFF_SERVER_PORT: "${SIGNALING_PORT:-9099}"
+      VIRTUALOFF_LOG_RETENTION_DAYS: "${LOG_RETENTION_DAYS:-30}"
+      VIRTUALOFF_OFFLINE_RETENTION_DAYS: "${OFFLINE_RETENTION_DAYS:-30}"
+      VIRTUALOFF_ADMIN_BIND: "127.0.0.1"
       COTURN_PUBLIC_HOST: "${PUBLIC_HOST:?Set PUBLIC_HOST in .env}"
       COTURN_PORT: "${TURN_PORT:-3478}"
       COTURN_AUTH_SECRET: "${TURN_AUTH_SECRET:?Set TURN_AUTH_SECRET in .env}"
@@ -35,12 +35,12 @@ services:
       ADMIN_USERNAME: "${ADMIN_USERNAME:-}"
       ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
     volumes:
-      - ./data:/var/lib/crossdesk
-      - ./log:/var/log/crossdesk
+      - ./data:/var/lib/virtualoff
+      - ./log:/var/log/virtualoff
     healthcheck:
       test:
         - CMD-SHELL
-        - test -s /var/lib/crossdesk/certs/api.crossdesk.cn.key && test -s /var/lib/crossdesk/certs/api.crossdesk.cn_bundle.crt
+        - test -s /var/lib/virtualoff/certs/remote.virtualoff.ru.key && test -s /var/lib/virtualoff/certs/remote.virtualoff.ru_bundle.crt
       interval: 5s
       timeout: 3s
       retries: 12
@@ -77,8 +77,8 @@ services:
       - "--static-auth-secret=${TURN_AUTH_SECRET:?Set TURN_AUTH_SECRET in .env}"
       - --realm=engine
       - "--stateless-nonce-secret=${TURN_NONCE_SECRET:?Set TURN_NONCE_SECRET in .env}"
-      - --cert=/certs/api.crossdesk.cn_bundle.crt
-      - --pkey=/certs/api.crossdesk.cn.key
+      - --cert=/certs/remote.virtualoff.ru_bundle.crt
+      - --pkey=/certs/remote.virtualoff.ru.key
       - --log-file=/var/log/coturn/turn.log
       - --no-stdout-log
       - --log-min-level=warning

@@ -16,7 +16,7 @@
 #include "mac_fullscreen_shortcut.h"
 #include "../macos_keyboard_modifier_state.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 class PlatformKeyboardCapturer final : public KeyboardCapturer {
  public:
@@ -80,5 +80,5 @@ class PlatformKeyboardCapturer final : public KeyboardCapturer {
   int fn_key_code_ = 0x3F;
   MacKeyboardModifierState injected_modifier_state_;
 };
-}  // namespace crossdesk
+}  // namespace virtualoff
 #endif

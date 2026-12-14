@@ -1,17 +1,17 @@
 plugins { id 'com.android.application' }
 
 android {
-    namespace = 'cn.crossdesk.mobile'
+    namespace = 'ru.virtualoff.mobile'
     compileSdk {
         version = release(36) { minorApiLevel = 1 }
     }
     ndkVersion = '28.2.13676358'
     defaultConfig {
-        applicationId = 'cn.crossdesk.mobile'
+        applicationId = 'ru.virtualoff.mobile'
         minSdk = 26
         targetSdk = 36
-        versionCode = providers.gradleProperty('crossdeskVersionCode').get().toInteger()
-        versionName = providers.gradleProperty('crossdeskVersionName').get()
+        versionCode = providers.gradleProperty('virtualoffVersionCode').get().toInteger()
+        versionName = providers.gradleProperty('virtualoffVersionName').get()
         ndk { abiFilters 'arm64-v8a' }
         testInstrumentationRunner = 'androidx.test.runner.AndroidJUnitRunner'
     }

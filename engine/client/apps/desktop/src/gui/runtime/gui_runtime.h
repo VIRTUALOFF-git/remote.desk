@@ -17,7 +17,7 @@
 #include <string>
 
 #if defined(_WIN32) || (defined(__linux__) && !defined(__OHOS__))
-namespace crossdesk::unlock { struct HostExchange; }
+namespace virtualoff::unlock { struct HostExchange; }
 #endif
 
 #include "desktop_automation.h"
@@ -53,7 +53,7 @@ namespace crossdesk::unlock { struct HostExchange; }
 #include "runtime/local_host_status.h"
 #endif
 
-namespace crossdesk {
+namespace virtualoff {
 
 #ifdef _WIN32
 class DeviceRegistration;
@@ -532,6 +532,6 @@ class GuiRuntime : protected gui_detail::GuiState {
   friend class PeerEventHandler;
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

@@ -14,7 +14,7 @@
 
 #include <remote_action.h>
 
-namespace crossdesk {
+namespace virtualoff {
 
 class RemoteDisplaySettingsStore {
 public:
@@ -37,6 +37,6 @@ private:
   VideoPreferences video_;
 };
 
-} // namespace crossdesk
+} // namespace virtualoff
 
 #endif

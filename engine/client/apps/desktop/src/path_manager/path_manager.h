@@ -10,7 +10,7 @@
 #include <filesystem>
 #include <string>
 
-namespace crossdesk {
+namespace virtualoff {
 
 class PathManager {
  public:
@@ -27,5 +27,5 @@ class PathManager {
  private:
   std::string app_name_;
 };
-}  // namespace crossdesk
+}  // namespace virtualoff
 #endif

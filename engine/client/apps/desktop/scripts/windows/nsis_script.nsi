@@ -10,24 +10,24 @@
 Unicode true
 
 ; Installer initial constants
-!define PRODUCT_NAME "CrossDesk" ; internal: registry keys shared with the app
+!define PRODUCT_NAME "Virtualoff" ; internal: registry keys shared with the app
 ; VIRTUALOFF: the name people see (window, shortcuts, "Apps & features").
 !define DISPLAY_NAME "VIRTUALOFF Remote"
 !define PRODUCT_VERSION "${VERSION}"
 !define PRODUCT_VERSION_NUMERIC "${VERSION_NUMERIC}"
 !define PRODUCT_PUBLISHER "VIRTUALOFF"
 !define PRODUCT_WEB_SITE "https://github.com/VIRTUALOFF-git/remote.desk"
-!define APP_NAME "CrossDesk"
-!define UNINSTALL_REG_KEY "CrossDesk"
+!define APP_NAME "Virtualoff"
+!define UNINSTALL_REG_KEY "Virtualoff"
 !define UNLOCK_CLSID "{FBEC31A3-7425-4EB0-9A95-C0F61B79CF3A}"
 !define UNLOCK_PROVIDER "Software\Microsoft\Windows\CurrentVersion\Authentication\Credential Providers\${UNLOCK_CLSID}"
 !define UNLOCK_COM "Software\Classes\CLSID\${UNLOCK_CLSID}"
-!define PRODUCT_SERVICE_NAME "CrossDeskService"
-!define REPAIR_FILENAME "Repair-CrossDesk-Service.cmd"
+!define PRODUCT_SERVICE_NAME "VirtualoffService"
+!define REPAIR_FILENAME "Repair-Virtualoff-Service.cmd"
 Var DriverName
 
 ; Installer icon path
-!define MUI_ICON "${__FILEDIR__}\..\..\resources\windows\crossdesk.ico"
+!define MUI_ICON "${__FILEDIR__}\..\..\resources\windows\virtualoff.ico"
 
 ; Compression settings
 SetCompressor /FINAL lzma
@@ -87,7 +87,7 @@ Function .onInit
     !endif
     ${GetParameters} $0
     ClearErrors
-    ${GetOptions} $0 "/CROSSDESK_UPDATE" $1
+    ${GetOptions} $0 "/VIRTUALOFF_UPDATE" $1
     StrCpy $UpdateMode 0
     ${IfNot} ${Errors}
         StrCpy $UpdateMode 1
@@ -105,9 +105,9 @@ VIAddVersionKey /LANG=${LANG_ENGLISH} "OriginalFilename" "virtualoff-remote-win-
 VIAddVersionKey /LANG=${LANG_ENGLISH} "ProductName" "${DISPLAY_NAME}"
 VIAddVersionKey /LANG=${LANG_ENGLISH} "ProductVersion" "${PRODUCT_VERSION}"
 !if "${TARGET_ARCH}" == "x64"
-    InstallDir "$PROGRAMFILES64\CrossDesk"
+    InstallDir "$PROGRAMFILES64\VIRTUALOFF Remote"
 !else
-    InstallDir "$PROGRAMFILES\CrossDesk"
+    InstallDir "$PROGRAMFILES\VIRTUALOFF Remote"
 !endif
 InstallDirRegKey HKCU "Software\${PRODUCT_NAME}" "InstallDir"
 ShowInstDetails show
@@ -118,8 +118,8 @@ Section "MainSection"
     ${If} $UpdateMode = 1
         Goto installApp
     ${EndIf}
-    ; Check if CrossDesk is running
-    StrCpy $1 "CrossDesk.exe"
+    ; Check if Virtualoff is running
+    StrCpy $1 "Virtualoff.exe"
     
     nsProcess::_FindProcess "$1"
     Pop $R0
@@ -144,7 +144,7 @@ installApp:
     ${If} ${RunningX64}
         SetRegView 64
     ${EndIf}
-    ReadRegDWORD $UnattendedBeforeInstall HKLM "Software\CrossDesk\Unattended" "Enabled"
+    ReadRegDWORD $UnattendedBeforeInstall HKLM "Software\Virtualoff\Unattended" "Enabled"
     SetRegView 32
     Call StopInstalledService
 
@@ -153,26 +153,26 @@ installApp:
     SetOverwrite on
 
     ; Main application executable path
-    File /oname=CrossDesk.exe "${APP_BUILD_DIR}\crossdesk.exe"
-    File "${APP_BUILD_DIR}\crossdesk_updater.exe"
+    File /oname=Virtualoff.exe "${APP_BUILD_DIR}\virtualoff.exe"
+    File "${APP_BUILD_DIR}\virtualoff_updater.exe"
     ; Bundle service-side binaries required by the Windows service flow
-    File "${APP_BUILD_DIR}\crossdesk_service.exe"
-    File "${APP_BUILD_DIR}\crossdesk_session_helper.exe"
+    File "${APP_BUILD_DIR}\virtualoff_service.exe"
+    File "${APP_BUILD_DIR}\virtualoff_session_helper.exe"
     ; Publish the repair entry before service registration or verification can fail.
     File "/oname=${REPAIR_FILENAME}" "${REPAIR_SCRIPT}"
     SetShellVarContext all
     !insertmacro RemoveRepairShortcuts
-    CreateShortCut "$SMPROGRAMS\$(RepairShortcut).lnk" "$INSTDIR\${REPAIR_FILENAME}" "" "$INSTDIR\CrossDesk.exe"
+    CreateShortCut "$SMPROGRAMS\$(RepairShortcut).lnk" "$INSTDIR\${REPAIR_FILENAME}" "" "$INSTDIR\Virtualoff.exe"
     SetShellVarContext current
-    File "${APP_BUILD_DIR}\crossdesk_privacy_cursor_helper.exe"
-    File "${APP_BUILD_DIR}\crossdesk_privacy_window.dll"
+    File "${APP_BUILD_DIR}\virtualoff_privacy_cursor_helper.exe"
+    File "${APP_BUILD_DIR}\virtualoff_privacy_window.dll"
     ; Require the Slint runtime so an incomplete build cannot be packaged.
     File "${APP_BUILD_DIR}\slint_cpp.dll"
     ; Bundle the remaining runtime DLLs from the release output directory
-    File /x crossdesk_unlock.dll /x crossdesk_privacy_window.dll /x slint_cpp.dll "${APP_BUILD_DIR}\*.dll"
+    File /x virtualoff_unlock.dll /x virtualoff_privacy_window.dll /x slint_cpp.dll "${APP_BUILD_DIR}\*.dll"
     ; Amyuni usbmmidd_v2 virtual display driver for headless hosts. xmake
     ; copies apps\desktop\resources\windows\usbmmidd_v2 into the release
-    ; output directory after building crossdesk; its License.txt ships with it.
+    ; output directory after building virtualoff; its License.txt ships with it.
     File /r "${APP_BUILD_DIR}\usbmmidd_v2"
     File "${APP_BUILD_DIR}\VBCABLE_Driver_Pack46.zip"
 
@@ -186,10 +186,10 @@ installApp:
         ${IfNot} ${RunningX64}
     !endif
         SetOutPath "$SYSDIR"
-        File "${APP_BUILD_DIR}\crossdesk_unlock.dll"
-        WriteRegStr HKLM "${UNLOCK_COM}\InprocServer32" "" "$SYSDIR\crossdesk_unlock.dll"
+        File "${APP_BUILD_DIR}\virtualoff_unlock.dll"
+        WriteRegStr HKLM "${UNLOCK_COM}\InprocServer32" "" "$SYSDIR\virtualoff_unlock.dll"
         WriteRegStr HKLM "${UNLOCK_COM}\InprocServer32" "ThreadingModel" "Apartment"
-        WriteRegStr HKLM "${UNLOCK_PROVIDER}" "" "CrossDesk"
+        WriteRegStr HKLM "${UNLOCK_PROVIDER}" "" "Virtualoff"
         SetOutPath "$INSTDIR"
     !if "${TARGET_ARCH}" == "x64"
         ${EnableX64FSRedirection}
@@ -204,7 +204,7 @@ installApp:
     ; Import the previous user's startup preference after installing service
     ; binaries. The migration CLI also runs during a silent updater install.
     ClearErrors
-    ExecWait '"$INSTDIR\CrossDesk.exe" --autostart-migrate' $0
+    ExecWait '"$INSTDIR\Virtualoff.exe" --autostart-migrate' $0
     ${If} ${Errors}
     ${OrIf} $0 != 0
         DetailPrint "$(RetryAutostart)"
@@ -221,7 +221,7 @@ installApp:
     WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_REG_KEY}" "InstallLocation" "$INSTDIR"
     WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_REG_KEY}" "Publisher" "${PRODUCT_PUBLISHER}"
     WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_REG_KEY}" "URLInfoAbout" "${PRODUCT_WEB_SITE}"
-    WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_REG_KEY}" "DisplayIcon" "$INSTDIR\CrossDesk.exe"
+    WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_REG_KEY}" "DisplayIcon" "$INSTDIR\Virtualoff.exe"
     WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_REG_KEY}" "NoModify" 1
     WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\${UNINSTALL_REG_KEY}" "NoRepair" 1
     WriteRegStr HKCU "Software\${PRODUCT_NAME}" "InstallDir" "$INSTDIR"
@@ -231,17 +231,17 @@ SectionEnd
 Section -AdditionalIcons
     ; Desktop shortcut
     ; VIRTUALOFF: shortcuts of builds made before the rename.
-    Delete "$DESKTOP\CrossDesk.lnk"
-    Delete "$SMPROGRAMS\CrossDesk.lnk"
-    CreateShortCut "$DESKTOP\${DISPLAY_NAME}.lnk" "$INSTDIR\CrossDesk.exe" "" "$INSTDIR\CrossDesk.exe"
+    Delete "$DESKTOP\Virtualoff.lnk"
+    Delete "$SMPROGRAMS\Virtualoff.lnk"
+    CreateShortCut "$DESKTOP\${DISPLAY_NAME}.lnk" "$INSTDIR\Virtualoff.exe" "" "$INSTDIR\Virtualoff.exe"
 
     ; Start menu shortcut
-    CreateShortCut "$SMPROGRAMS\${DISPLAY_NAME}.lnk" "$INSTDIR\CrossDesk.exe" "" "$INSTDIR\CrossDesk.exe"
+    CreateShortCut "$SMPROGRAMS\${DISPLAY_NAME}.lnk" "$INSTDIR\Virtualoff.exe" "" "$INSTDIR\Virtualoff.exe"
 SectionEnd
 
 Section "Uninstall"
-    ; Check if CrossDesk is running
-    StrCpy $1 "CrossDesk.exe"
+    ; Check if Virtualoff is running
+    StrCpy $1 "Virtualoff.exe"
     
     nsProcess::_FindProcess "$1"
     Pop $R0
@@ -264,7 +264,7 @@ cancelUninstall:
 
 uninstallApp:
     ClearErrors
-    ExecWait '"$INSTDIR\CrossDesk.exe" --autostart-uninstall' $0
+    ExecWait '"$INSTDIR\Virtualoff.exe" --autostart-uninstall' $0
     ${If} ${Errors}
     ${OrIf} $0 != 0
         MessageBox MB_ICONEXCLAMATION|MB_OK "$(RemoveAutostartFailed)"
@@ -280,7 +280,7 @@ uninstallApp:
     !endif
         DeleteRegKey HKLM "${UNLOCK_PROVIDER}"
         DeleteRegKey HKLM "${UNLOCK_COM}"
-        Delete /REBOOTOK "$SYSDIR\crossdesk_unlock.dll"
+        Delete /REBOOTOK "$SYSDIR\virtualoff_unlock.dll"
     !if "${TARGET_ARCH}" == "x64"
         ${EnableX64FSRedirection}
         SetRegView 32
@@ -291,7 +291,7 @@ uninstallApp:
     Call un.UnregisterInstalledService
     ${If} $PurgeLocalData == ${BST_CHECKED}
         ClearErrors
-        ExecWait '"$INSTDIR\CrossDesk.exe" --purge-local-data' $0
+        ExecWait '"$INSTDIR\Virtualoff.exe" --purge-local-data' $0
         ${If} ${Errors}
         ${OrIf} $0 != 0
             MessageBox MB_ICONSTOP|MB_OK "$(PurgeFailed)" /SD IDOK
@@ -302,12 +302,12 @@ uninstallApp:
     Call un.RemoveUsbmmiddDriver
 
     ; Delete main executable and uninstaller
-    Delete "$INSTDIR\CrossDesk.exe"
-    Delete "$INSTDIR\crossdesk_updater.exe"
-    Delete "$INSTDIR\crossdesk_service.exe"
-    Delete "$INSTDIR\crossdesk_session_helper.exe"
-    Delete "$INSTDIR\crossdesk_privacy_cursor_helper.exe"
-    Delete "$INSTDIR\crossdesk_privacy_window.dll"
+    Delete "$INSTDIR\Virtualoff.exe"
+    Delete "$INSTDIR\virtualoff_updater.exe"
+    Delete "$INSTDIR\virtualoff_service.exe"
+    Delete "$INSTDIR\virtualoff_session_helper.exe"
+    Delete "$INSTDIR\virtualoff_privacy_cursor_helper.exe"
+    Delete "$INSTDIR\virtualoff_privacy_window.dll"
     Delete "$INSTDIR\uninstall.exe"
 
     ; Leave the install directory before removing it
@@ -319,8 +319,8 @@ uninstallApp:
     ; Delete desktop and start menu shortcuts
     Delete "$DESKTOP\${DISPLAY_NAME}.lnk"
     Delete "$SMPROGRAMS\${DISPLAY_NAME}.lnk"
-    Delete "$DESKTOP\CrossDesk.lnk"
-    Delete "$SMPROGRAMS\CrossDesk.lnk"
+    Delete "$DESKTOP\Virtualoff.lnk"
+    Delete "$SMPROGRAMS\Virtualoff.lnk"
     SetShellVarContext all
     !insertmacro RemoveRepairShortcuts
     SetShellVarContext current
@@ -337,7 +337,7 @@ SectionEnd
     StrCpy $DriverName "${name}"
     DetailPrint "$(PrepareDriver)"
     ClearErrors
-    ExecWait '"$INSTDIR\CrossDesk.exe" ${argument}' $0
+    ExecWait '"$INSTDIR\Virtualoff.exe" ${argument}' $0
     ${If} ${Errors}
         StrCpy $0 1603
     ${EndIf}
@@ -367,7 +367,7 @@ Function PrepareBundledDrivers
 FunctionEnd
 
 Function .onInstSuccess
-    ; Released CrossDesk updaters require zero after a successful app upgrade.
+    ; Released Virtualoff updaters require zero after a successful app upgrade.
     ${If} $UpdateMode = 0
         IfSilent 0 +2
         SetErrorLevel $DriverSetupResult
@@ -397,7 +397,7 @@ Function LaunchApp
     ${If} $UpdateMode = 1
         Return
     ${EndIf}
-    Exec "$INSTDIR\CrossDesk.exe"
+    Exec "$INSTDIR\Virtualoff.exe"
 FunctionEnd
 
 Function .onInstFailed
@@ -405,12 +405,12 @@ Function .onInstFailed
 FunctionEnd
 
 Function StopInstalledService
-    IfFileExists "$INSTDIR\CrossDesk.exe" 0 stop_with_sc
-    IfFileExists "$INSTDIR\crossdesk_service.exe" 0 stop_with_sc
+    IfFileExists "$INSTDIR\Virtualoff.exe" 0 stop_with_sc
+    IfFileExists "$INSTDIR\virtualoff_service.exe" 0 stop_with_sc
 
     DetailPrint "$(StopService)"
     ClearErrors
-    ExecWait '"$INSTDIR\CrossDesk.exe" --service-stop' $0
+    ExecWait '"$INSTDIR\Virtualoff.exe" --service-stop' $0
     ${IfNot} ${Errors}
     ${AndIf} $0 = 0
         Return
@@ -433,20 +433,20 @@ stop_with_sc:
 FunctionEnd
 
 Function RegisterInstalledService
-    IfFileExists "$INSTDIR\CrossDesk.exe" 0 missing_service_binary
-    IfFileExists "$INSTDIR\crossdesk_service.exe" 0 missing_service_binary
-    IfFileExists "$INSTDIR\crossdesk_session_helper.exe" 0 missing_service_binary
+    IfFileExists "$INSTDIR\Virtualoff.exe" 0 missing_service_binary
+    IfFileExists "$INSTDIR\virtualoff_service.exe" 0 missing_service_binary
+    IfFileExists "$INSTDIR\virtualoff_session_helper.exe" 0 missing_service_binary
 
     ; Register without loading the GUI and media runtime. Keep the command's
     ; output in the installer details even if it cannot open the user log.
     DetailPrint "$(RegisterService)"
-    nsExec::ExecToLog '"$INSTDIR\crossdesk_service.exe" --install'
+    nsExec::ExecToLog '"$INSTDIR\virtualoff_service.exe" --install'
     Pop $0
     StrCmp $0 "0" registered
     ${If} $0 == "error"
         StrCpy $ServiceFailure "$(ServiceLaunchFailed)"
     ${Else}
-        StrCpy $ServiceFailure "$(RegistrationFailed)$\r$\n$LOCALAPPDATA\CrossDesk\logs\crossdesk-service-cli.log"
+        StrCpy $ServiceFailure "$(RegistrationFailed)$\r$\n$LOCALAPPDATA\Virtualoff\logs\virtualoff-service-cli.log"
     ${EndIf}
     DetailPrint "$ServiceFailure"
     ${If} $UnattendedBeforeInstall = 1
@@ -478,15 +478,15 @@ Function VerifyUnattendedUpgrade
     ${If} ${RunningX64}
         SetRegView 64
     ${EndIf}
-    ReadRegDWORD $1 HKLM "Software\CrossDesk\Unattended" "Enabled"
+    ReadRegDWORD $1 HKLM "Software\Virtualoff\Unattended" "Enabled"
     SetRegView 32
     ${If} $1 = 1
     ${OrIf} $UnattendedBeforeInstall = 1
         ClearErrors
-        ExecWait '"$INSTDIR\CrossDesk.exe" --service-start' $0
+        ExecWait '"$INSTDIR\Virtualoff.exe" --service-start' $0
         ${IfNot} ${Errors}
         ${AndIf} $0 = 0
-            nsExec::ExecToLog '"$INSTDIR\crossdesk_service.exe" --verify-upgrade "${SERVICE_BUILD_ID}"'
+            nsExec::ExecToLog '"$INSTDIR\virtualoff_service.exe" --verify-upgrade "${SERVICE_BUILD_ID}"'
             Pop $0
             StrCmp $0 "0" verified_upgrade
         ${EndIf}
@@ -501,15 +501,15 @@ Function un.UnregisterInstalledService
     ${If} ${RunningX64}
         SetRegView 64
     ${EndIf}
-    DeleteRegKey HKLM "Software\CrossDesk\Unattended"
+    DeleteRegKey HKLM "Software\Virtualoff\Unattended"
     SetRegView 32
-    IfFileExists "$INSTDIR\CrossDesk.exe" 0 unregister_with_sc
+    IfFileExists "$INSTDIR\Virtualoff.exe" 0 unregister_with_sc
 
     DetailPrint "$(StopService)"
-    ExecWait '"$INSTDIR\CrossDesk.exe" --service-stop' $0
+    ExecWait '"$INSTDIR\Virtualoff.exe" --service-stop' $0
     ${If} $0 = 0
         DetailPrint "$(RemoveService)"
-        ExecWait '"$INSTDIR\CrossDesk.exe" --service-uninstall' $0
+        ExecWait '"$INSTDIR\Virtualoff.exe" --service-uninstall' $0
         ${If} $0 = 0
             Return
         ${EndIf}
@@ -534,8 +534,8 @@ unregister_with_sc:
     ${EndIf}
 FunctionEnd
 
-; The installer or first headless session records HKLM\SOFTWARE\CrossDesk\
-; UsbmmiddDriverInstalled in the 64-bit registry view. Only a driver CrossDesk
+; The installer or first headless session records HKLM\SOFTWARE\Virtualoff\
+; UsbmmiddDriverInstalled in the 64-bit registry view. Only a driver Virtualoff
 ; installed is removed here; one set up by the user for other software stays.
 ; The native driver installer resolves usbmmIdd.dll relative to the working
 ; directory, so run it from the driver folder. Failures are logged, not fatal:
@@ -553,7 +553,7 @@ Function un.RemoveUsbmmiddDriver
         Goto done
     ${EndIf}
 
-    ; 1 = installed by CrossDesk, 2 = removal attempted or pending.
+    ; 1 = installed by Virtualoff, 2 = removal attempted or pending.
     ; A device with the same hardware ID may have been installed since the
     ; last uninstall. A pending marker permits only a read-only query.
     ${If} $0 == 1

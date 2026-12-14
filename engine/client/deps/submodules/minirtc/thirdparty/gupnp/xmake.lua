@@ -28,7 +28,7 @@ package("libsoup")
             "-Dbrotli=disabled", "-Dpkcs11_tests=disabled", "-Dautobahn=disabled",
             "-Dtls_check=false"}
         -- UPnP uses HTTP on the LAN; no separate glib-networking TLS backend
-        -- is needed. CrossDesk signaling/TURN continue to use OpenSSL.
+        -- is needed. Virtualoff signaling/TURN continue to use OpenSSL.
         -- nghttp2's pkg-config file omits the static-library define on Windows.
         local cxflags = package:is_plat("windows", "mingw") and {"-DNGHTTP2_STATICLIB"} or {}
         import("package.tools.meson").install(package, configs,

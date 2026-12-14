@@ -1,5 +1,5 @@
-#ifndef CROSSDESK_GUI_PLATFORM_VIDEO_RENDERER_H_
-#define CROSSDESK_GUI_PLATFORM_VIDEO_RENDERER_H_
+#ifndef VIRTUALOFF_GUI_PLATFORM_VIDEO_RENDERER_H_
+#define VIRTUALOFF_GUI_PLATFORM_VIDEO_RENDERER_H_
 
 #include <cstddef>
 #include <cstdint>
@@ -11,7 +11,7 @@
 #include "minirtc.h"
 #include "rendering/video_latency.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 // Platform-independent contract for the native stream video renderer.
 //
@@ -77,6 +77,6 @@ public:
 // Exactly one factory implementation is linked for the target platform.
 std::unique_ptr<VideoRenderer> CreateVideoRenderer();
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
-#endif  // CROSSDESK_GUI_PLATFORM_VIDEO_RENDERER_H_
+#endif  // VIRTUALOFF_GUI_PLATFORM_VIDEO_RENDERER_H_

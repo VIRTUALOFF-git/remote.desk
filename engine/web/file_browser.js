@@ -79,7 +79,7 @@
         const dir = await this.directory(path);
         let pending = [];
         const collect = async handle => {
-          if (handle.name.startsWith(".crossdesk-")) return;
+          if (handle.name.startsWith(".virtualoff-")) return;
           let file = null;
           if (handle.kind === "file") file = await handle.getFile();
           entries.push({ name: handle.name, directory: handle.kind === "directory", size: file?.size || 0,
@@ -163,8 +163,8 @@
       this.serviceCount = 0;
       this.uploading = false;
     }
-    notify() { window.CrossDeskFileManager?.update(this); }
-    feedback(message, error = false) { window.CrossDeskFileManager?.feedback(this, message, error); }
+    notify() { window.VirtualoffFileManager?.update(this); }
+    feedback(message, error = false) { window.VirtualoffFileManager?.feedback(this, message, error); }
     get ready() { return !this.closed && this.files.ready && this.channel?.readyState === "open"; }
     bind(channel) {
       if (this.channel === channel) return;
@@ -181,7 +181,7 @@
       this.channel.send(data);
     }
     request(message) {
-      if (window.CrossDeskControl?.viewOnly) return Promise.reject(failure("unsupported"));
+      if (window.VirtualoffControl?.viewOnly) return Promise.reject(failure("unsupported"));
       if (this.pending.size >= 256) return Promise.reject(failure("busy"));
       const id = ++this.sequence;
       return new Promise((resolve, reject) => {
@@ -263,7 +263,7 @@
     advertise() {
       // Advertise only after explicit local selection, and only to a capable host.
       if (!this.ready || !this.supported) return;
-      const control = window.CrossDeskControl;
+      const control = window.VirtualoffControl;
       if (control?.dataChannel !== this.channel) return;
       // Numeric control actions share the negotiated input epoch sequence.
       control.send({ type: 3, host_info: { host_name: tr("host.webBrowser"), display_num: 0,
@@ -305,7 +305,7 @@
             if (item.file_id) this.reservations.set(item.file_id, { directory, local, path, context });
           }
           result = { ok: true };
-          window.CrossDeskFileManager?.received(this);
+          window.VirtualoffFileManager?.received(this);
         } else if (message.op === "list") {
           if (!this.local) throw failure("choose_directory");
           for (const [key, value] of this.snapshots) if (Date.now() > value.expires) this.snapshots.delete(key);
@@ -389,7 +389,7 @@
           if (send.length) this.files.enqueue(send.map(item => item.file), send.map(item => item.id));
         }
         this.feedback(tr("fb.queued"));
-        window.CrossDeskFileManager?.sent(this);
+        window.VirtualoffFileManager?.sent(this);
       } finally { this.uploading = false; this.notify(); }
     }
     async download(entries, destination) {
@@ -457,7 +457,7 @@
       this.notify();
     }
   }
-  window.CrossDeskLocalDirectory = LocalDirectory;
-  window.CrossDeskFileBrowserSession = FileBrowserSession;
-  window.CrossDeskFileBrowser = { join, failure };
+  window.VirtualoffLocalDirectory = LocalDirectory;
+  window.VirtualoffFileBrowserSession = FileBrowserSession;
+  window.VirtualoffFileBrowser = { join, failure };
 })();

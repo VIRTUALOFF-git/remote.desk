@@ -14,7 +14,7 @@ namespace {
 
 void PrintUsage() {
   std::cout
-      << "CrossDesk Windows service skeleton\n"
+      << "VIRTUALOFF Remote Windows service skeleton\n"
       << "  --service    Run under the Windows Service Control Manager\n"
       << "  --console    Run the service loop in console mode\n"
       << "  --install    Install the service for the current executable\n"
@@ -30,15 +30,15 @@ void PrintUsage() {
 }
 
 std::string ServiceVerificationError(const std::string& expected, bool repair) {
-  const auto executable = crossdesk::platform::CurrentExecutablePath();
+  const auto executable = virtualoff::platform::CurrentExecutablePath();
   DWORD start_type = SERVICE_DEMAND_START;
-  if (expected != crossdesk::WindowsHostBuildId())
+  if (expected != virtualoff::WindowsHostBuildId())
     return "The installed service binary differs from the package.";
-  if (crossdesk::QueryCrossDeskServiceRegistration(executable, nullptr, &start_type) !=
-      crossdesk::ServiceRegistrationState::current)
+  if (virtualoff::QueryVirtualoffServiceRegistration(executable, nullptr, &start_type) !=
+      virtualoff::ServiceRegistrationState::current)
     return "The service registration does not match this installation.";
   bool unattended = false;
-  if (!crossdesk::QueryUnattendedEnabled(unattended))
+  if (!virtualoff::QueryUnattendedEnabled(unattended))
     return "Cannot read the unattended boot startup setting.";
   // A manual service is valid for an interactive installation. Upgrades
   // must still prove that the previously enabled host came back online.
@@ -51,7 +51,7 @@ std::string ServiceVerificationError(const std::string& expected, bool repair) {
   bool service_replied = false;
   do {
     const auto reply = nlohmann::json::parse(
-        crossdesk::QueryCrossDeskService("runtime-builds", 1000), nullptr, false);
+        virtualoff::QueryVirtualoffService("runtime-builds", 1000), nullptr, false);
     if (reply.is_object()) {
       if (reply.value("error", nlohmann::json{}) == "unknown_command")
         return "The running service predates upgrade verification.";
@@ -85,18 +85,18 @@ int main(int argc, char* argv[]) {
 
   std::string command = argv[1];
   if (command == "--build-id" && argc == 2) {
-    std::cout << crossdesk::WindowsHostBuildId() << '\n';
+    std::cout << virtualoff::WindowsHostBuildId() << '\n';
     return 0;
   }
   if ((command == "--verify-upgrade" || command == "--verify-repair") &&
       (argc == 2 || argc == 3)) {
     const bool repair = command == "--verify-repair";
-    const auto expected = argc == 3 ? std::string(argv[2]) : crossdesk::WindowsHostBuildId();
+    const auto expected = argc == 3 ? std::string(argv[2]) : virtualoff::WindowsHostBuildId();
     const auto error = ServiceVerificationError(expected, repair);
     if (!error.empty()) {
-      crossdesk::PathManager paths("CrossDesk");
-      crossdesk::InitLogger(paths.GetLogPath(), "crossdesk-service-cli");
-      crossdesk::get_logger()->error("Service {} incomplete: {} Expected build: {}",
+      virtualoff::PathManager paths("Virtualoff");
+      virtualoff::InitLogger(paths.GetLogPath(), "virtualoff-service-cli");
+      virtualoff::get_logger()->error("Service {} incomplete: {} Expected build: {}",
                                      repair ? "repair" : "upgrade", error, expected);
       std::cerr << error << '\n';
       return 1;
@@ -106,9 +106,9 @@ int main(int argc, char* argv[]) {
     return 0;
   }
   if (command == "--install") {
-    return crossdesk::RunServiceInstallCommand(crossdesk::platform::CurrentExecutablePath());
+    return virtualoff::RunServiceInstallCommand(virtualoff::platform::CurrentExecutablePath());
   }
-  crossdesk::CrossDeskServiceHost host;
+  virtualoff::VirtualoffServiceHost host;
   if (command == "--service") {
     return host.RunAsService();
   }
@@ -116,30 +116,30 @@ int main(int argc, char* argv[]) {
     return host.RunInConsole();
   }
   if (command == "--uninstall") {
-    bool success = crossdesk::UninstallCrossDeskService();
+    bool success = virtualoff::UninstallVirtualoffService();
     std::cout << (success ? "uninstall ok" : "uninstall failed") << std::endl;
     return success ? 0 : 1;
   }
   if (command == "--start") {
-    bool success = crossdesk::StartCrossDeskService();
+    bool success = virtualoff::StartVirtualoffService();
     std::cout << (success ? "start ok" : "start failed") << std::endl;
     return success ? 0 : 1;
   }
   if (command == "--stop") {
-    bool success = crossdesk::StopCrossDeskService();
+    bool success = virtualoff::StopVirtualoffService();
     std::cout << (success ? "stop ok" : "stop failed") << std::endl;
     return success ? 0 : 1;
   }
   if (command == "--sas") {
-    std::cout << crossdesk::QueryCrossDeskService("sas") << std::endl;
+    std::cout << virtualoff::QueryVirtualoffService("sas") << std::endl;
     return 0;
   }
   if (command == "--ping") {
-    std::cout << crossdesk::QueryCrossDeskService("ping") << std::endl;
+    std::cout << virtualoff::QueryVirtualoffService("ping") << std::endl;
     return 0;
   }
   if (command == "--status") {
-    std::cout << crossdesk::QueryCrossDeskService("status") << std::endl;
+    std::cout << virtualoff::QueryVirtualoffService("status") << std::endl;
     return 0;
   }
 

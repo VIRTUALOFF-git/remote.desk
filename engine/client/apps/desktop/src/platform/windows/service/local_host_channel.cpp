@@ -13,7 +13,7 @@
 
 #include <array>
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
 constexpr size_t kMaxPacket = 1024 * 1024;
 constexpr size_t kMaxQueue = 8 * kMaxPacket;
@@ -287,7 +287,7 @@ void LocalHostChannel::SetConnected(bool connected) {
 }
 
 void LocalHostChannel::Run() {
-  auto name = L"\\\\.\\pipe\\CrossDesk.Host." + std::to_wstring(session_);
+  auto name = L"\\\\.\\pipe\\Virtualoff.Host." + std::to_wstring(session_);
   if (lane_key_) name += L".Data." + std::to_wstring(lane_key_);
   std::string last_auth_error;
   const auto deadline = GetTickCount64() + 5000;
@@ -466,4 +466,4 @@ void LocalHostChannel::Pump(HANDLE pipe) {
   if (reading) GetOverlappedResult(pipe, &read, &unused, TRUE);
   if (writing) GetOverlappedResult(pipe, &write, &unused, TRUE);
 }
-}  // namespace crossdesk
+}  // namespace virtualoff

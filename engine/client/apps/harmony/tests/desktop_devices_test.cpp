@@ -18,16 +18,16 @@
 
 // Exercise the production desktop adapter and SDK declarations without
 // recording the workstation or requesting real input-injection permissions.
-using crossdesk::harmony::desktop::Json;
+using virtualoff::harmony::desktop::Json;
 Json environment;
-crossdesk::harmony::Capture::Frame frame_callback;
-crossdesk::harmony::Capture::State state_callback;
+virtualoff::harmony::Capture::Frame frame_callback;
+virtualoff::harmony::Capture::State state_callback;
 std::tuple<int, int, int, int> capture_parameters;
 int starts = 0, stops = 0, fail_display = -1, input_display = -1, releases = 0;
 bool release_ok = true;
 bool persistent_capture = false;
 bool capture_show_cursor = true;
-crossdesk::harmony::CaptureCursorMode captured_cursor_mode = crossdesk::harmony::CaptureCursorMode::separate;
+virtualoff::harmony::CaptureCursorMode captured_cursor_mode = virtualoff::harmony::CaptureCursorMode::separate;
 struct Input_CursorInfo {};
 bool pointer_visible = true;
 Input_PointerStyle pointer_style = DEFAULT;
@@ -53,11 +53,11 @@ int monitor_adds = 0, monitor_removes = 0;
 const Input_MouseEvent* initial_monitor_event = nullptr;
 int injection_requests = 0;
 Input_InjectionStatus authorization = UNAUTHORIZED;
-namespace crossdesk::harmony::desktop {
+namespace virtualoff::harmony::desktop {
 Json Environment() { return environment; }
 void Emit(Json) {}
 }
-namespace crossdesk::harmony {
+namespace virtualoff::harmony {
 void CaptureSurface::Stop() {}
 bool Capture::Start(int width, int height, uint64_t display, Frame frame, State state, Audio, int fps, bool persistent_permission, bool show_cursor) {
   ++starts;
@@ -122,7 +122,7 @@ int32_t OH_Input_GetMouseEventDisplayY(const Input_MouseEvent* event) { return e
 }
 
 int main() {
-  using namespace crossdesk;
+  using namespace virtualoff;
   const auto primary = Json::parse(R"({"id":0,"primary":true,"width":1920,"height":1080})");
   const auto secondary = Json::parse(R"({"id":42,"x":-2560,"width":2560,"height":1440})");
   environment["displays"] = Json::array({secondary, primary});

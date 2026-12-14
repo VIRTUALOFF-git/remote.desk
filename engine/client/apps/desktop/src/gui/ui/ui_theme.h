@@ -8,9 +8,9 @@
 #define _UI_THEME_H_
 
 #include "../../config_center/theme_preference.h"
-#include "crossdesk_ui.h"
+#include "virtualoff_ui.h"
 
-namespace crossdesk::ui_theme {
+namespace virtualoff::ui_theme {
 
 using ColorScheme = slint::language::ColorScheme;
 
@@ -21,6 +21,6 @@ void Apply(const slint::ComponentHandle<Window>& window, ThemePreference prefere
       preference == ThemePreference::light ? ColorScheme::Light : ColorScheme::Unknown);
 }
 
-}  // namespace crossdesk::ui_theme
+}  // namespace virtualoff::ui_theme
 
 #endif

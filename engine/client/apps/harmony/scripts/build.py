@@ -49,10 +49,10 @@ def bootstrap(env):
     venv = CACHE / 'venv'
     if not (venv / 'bin/python').exists():
         run([sys.executable, '-m', 'venv', venv])
-    if not (venv / '.crossdesk-tools-v1').exists():
+    if not (venv / '.virtualoff-tools-v1').exists():
         run([venv / 'bin/python', '-m', 'pip', 'install', 'setuptools==80.9.0',
              'wheel==0.45.1', 'meson==1.12.1'], env=env)
-        (venv / '.crossdesk-tools-v1').touch()
+        (venv / '.virtualoff-tools-v1').touch()
     # Repository selection/updates follow Xmake, as on Windows/macOS/Linux.
     # The SDK, installed packages and build products remain platform-specific.
 
@@ -70,7 +70,7 @@ def mobile_project():
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(APP / 'entry/src/main/resources' / name, target)
     catalog = json.loads((ROOT / 'localization/catalog.json').read_text())
-    reasons = catalog['strings']['开启共享后，CrossDesk 会将此设备的麦克风声音传到当前连接的电脑。']
+    reasons = catalog['strings']['开启共享后，VIRTUALOFF Remote 会将此设备的麦克风声音传到当前连接的电脑。']
     locales = {'en': 'base', 'zh-Hans': 'zh_CN', 'zh-Hant': 'zh_TW', 'pt-BR': 'pt_BR'}
     for lang in catalog['languages']:
         resource = project / 'entry/src/main/resources' / locales.get(lang, lang) / 'element/string.json'
@@ -107,7 +107,7 @@ def build_native(native, xmake, env, *, mobile=False):
          '--policies=package.precompiled:n', '--harmony_desktop_network=' + ('n' if mobile else 'y'),
          '-o', CACHE / 'build'], cwd=APP / 'native', env=env)
     # The PC client links MiniRTC directly; it has no separate session core.
-    run([xmake, '-P', APP / 'native', '-y', 'crossdesk_harmony_mobile' if mobile else 'minirtc'],
+    run([xmake, '-P', APP / 'native', '-y', 'virtualoff_harmony_mobile' if mobile else 'minirtc'],
         cwd=APP / 'native', env=env)
 
 
@@ -138,7 +138,7 @@ def main():
         if not args.hap_only:
             build_native(native, xmake, env, mobile=args.mobile)
         if not args.native_only:
-            if not (CACHE / 'mobile-libs/arm64-v8a/libcrossdesk_harmony_core.so').is_file():
+            if not (CACHE / 'mobile-libs/arm64-v8a/libvirtualoff_harmony_core.so').is_file():
                 raise SystemExit('Build the mobile core first: python3 apps/harmony/scripts/build.py --mobile --native-only')
             project = mobile_project()
             run([sys.executable, ROOT / 'scripts/generate_mobile_cursors.py', 'harmony',

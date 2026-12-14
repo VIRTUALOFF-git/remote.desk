@@ -29,7 +29,7 @@
 #include "slint_backend_preference.h"
 #include "theme_preference.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 // An empty address denotes the built-in public service. Names are local labels.
 struct SignalServer {
@@ -307,5 +307,5 @@ class ConfigCenter {
   std::string last_presented_release_;
   std::string file_transfer_save_path_ = "";
 };
-}  // namespace crossdesk
+}  // namespace virtualoff
 #endif

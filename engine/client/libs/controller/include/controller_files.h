@@ -12,7 +12,7 @@
 #include <nlohmann/json.hpp>
 #include <string>
 
-namespace crossdesk {
+namespace virtualoff {
 enum class HostPlatform;
 class ControllerFiles {
 public:
@@ -27,6 +27,6 @@ private:
   struct State;
   std::unique_ptr<State> state_;
 };
-} // namespace crossdesk
+} // namespace virtualoff
 
 #endif

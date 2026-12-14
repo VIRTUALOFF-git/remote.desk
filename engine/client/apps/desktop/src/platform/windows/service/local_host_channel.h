@@ -20,7 +20,7 @@
 #include <string>
 #include <vector>
 
-namespace crossdesk {
+namespace virtualoff {
 
 // Authenticated, local-only link between the persistent SYSTEM host and the
 // console user's GUI. Service-owned RTC sessions survive frontend detachment.
@@ -77,6 +77,6 @@ class LocalHostChannel {
   size_t outgoing_bytes_ = 0, incoming_bytes_ = 0;
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

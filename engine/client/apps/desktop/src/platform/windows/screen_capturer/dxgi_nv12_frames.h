@@ -20,7 +20,7 @@
 #include "minirtc.h"
 #include "d3d11_capture_feedback.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 struct DxgiNv12Scaler;
 
@@ -102,5 +102,5 @@ class DxgiNv12Frames {
   bool disabled_ = false;
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 #endif

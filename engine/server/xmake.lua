@@ -1,11 +1,11 @@
-set_project("crossdesk_server")
+set_project("virtualoff_server")
 
 add_rules("mode.release", "mode.debug")
 set_languages("c++17")
 
 add_rules("mode.release", "mode.debug")
 
-add_requires("nlohmann_json 3.11.3", "spdlog 1.14.1", "sqlite3 3.49.0", "crossdesk-websocketpp 0.8.2")
+add_requires("nlohmann_json 3.11.3", "spdlog 1.14.1", "sqlite3 3.49.0", "virtualoff-websocketpp 0.8.2")
 add_requires("openssl3 3.3.2", {system = false})
 
 add_defines("ASIO_STANDALONE", "ASIO_HAS_STD_TYPE_TRAITS",
@@ -22,7 +22,7 @@ elseif is_os("linux") then
     set_config("cxxflags", "-fPIC")
 end
 
-add_packages("spdlog", "crossdesk-websocketpp", "openssl3", "sqlite3", "nlohmann_json")
+add_packages("spdlog", "virtualoff-websocketpp", "openssl3", "sqlite3", "nlohmann_json")
 
 includes("thirdparty")
 
@@ -67,7 +67,7 @@ target("admin")
             end}
             version = output and output:trim() or "dev"
         end
-        target:add("defines", 'CROSSDESK_SERVER_VERSION="' .. version:gsub("[^%w%.%+%-%_]", "_") .. '"')
+        target:add("defines", 'VIRTUALOFF_SERVER_VERSION="' .. version:gsub("[^%w%.%+%-%_]", "_") .. '"')
     end)
 
 target("negotiation")
@@ -86,7 +86,7 @@ target("server")
     add_deps("log", "common", "negotiation", "presence", "admin", "notification")
     add_files("src/signal_server.cpp", "src/signal_admin_listener.cpp", "src/resource_monitor.cpp")
 
-target("crossdesk_server")
+target("virtualoff_server")
     set_kind("binary")
     add_deps("log", "common", "server")
     add_files("src/main.cpp")

@@ -14,7 +14,7 @@
 
 #include <nlohmann/json.hpp>
 
-namespace crossdesk {
+namespace virtualoff {
 
 // Only authenticated bindings belong in this table. An unassigned credential
 // from a pre-migration cache has no implicit relationship to the current host.
@@ -69,6 +69,6 @@ struct ServerIdentities {
   }
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

@@ -1,5 +1,5 @@
-#ifndef CROSSDESK_COMMON_LINUX_CURSOR_SHAPE_H_
-#define CROSSDESK_COMMON_LINUX_CURSOR_SHAPE_H_
+#ifndef VIRTUALOFF_COMMON_LINUX_CURSOR_SHAPE_H_
+#define VIRTUALOFF_COMMON_LINUX_CURSOR_SHAPE_H_
 
 #include <cstddef>
 #include <cstdint>
@@ -8,7 +8,7 @@
 
 #include <remote_cursor_shape.h>
 
-namespace crossdesk {
+namespace virtualoff {
 
 struct LinuxCursorAlias {
   const char* name;
@@ -44,6 +44,6 @@ class LinuxCursorThemeMatcher {
   std::unique_ptr<Impl> impl_;
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
-#endif  // CROSSDESK_COMMON_LINUX_CURSOR_SHAPE_H_
+#endif  // VIRTUALOFF_COMMON_LINUX_CURSOR_SHAPE_H_

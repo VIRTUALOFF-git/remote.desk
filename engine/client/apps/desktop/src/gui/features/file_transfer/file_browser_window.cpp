@@ -24,7 +24,7 @@ extern unsigned int fa_solid_900_ttf_len;
 #include <SDL3/SDL.h>
 #endif
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
 slint::SharedString S(std::string_view value) { return slint::SharedString(value); }
 std::string Size(uint64_t bytes) {
@@ -691,4 +691,4 @@ bool FileBrowserWindow::Tick() {
   return true;
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff

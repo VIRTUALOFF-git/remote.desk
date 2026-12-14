@@ -37,7 +37,7 @@
 #include "platform/windows/service/shared_identity.h"
 #endif
 
-namespace crossdesk::gui_detail {
+namespace virtualoff::gui_detail {
 
 struct InfrastructureState {
   PreviewSubscriptions preview_subscriptions_;
@@ -116,7 +116,7 @@ struct PlatformIntegrationState {
   uint32_t last_local_secure_input_block_log_tick_ = 0;
   uint32_t last_windows_service_status_tick_ = 0;
   uint32_t optimistic_windows_secure_desktop_until_tick_ = 0;
-#if CROSSDESK_PORTABLE
+#if VIRTUALOFF_PORTABLE
   enum class PortableServiceInstallState {
     idle,
     installing,
@@ -276,6 +276,6 @@ struct RuntimeState : InfrastructureState,
                       PasswordChangeState,
                       ConnectionState {};
 
-} // namespace crossdesk::gui_detail
+} // namespace virtualoff::gui_detail
 
 #endif

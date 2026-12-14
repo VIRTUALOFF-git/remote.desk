@@ -1,7 +1,7 @@
 {
   "app": {
-    "bundleName": "com.chunkdash.crossdesk",
-    "vendor": "CrossDesk",
+    "bundleName": "com.chunkdash.virtualoff",
+    "vendor": "Virtualoff",
     "versionCode": 10005,
     "versionName": "1.7.10",
     "icon": "$media:app_icon",

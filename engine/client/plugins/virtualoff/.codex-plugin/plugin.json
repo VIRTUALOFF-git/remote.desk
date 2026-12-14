@@ -1,0 +1,36 @@
+{
+  "name": "virtualoff",
+  "version": "0.1.0",
+  "description": "Teach coding agents to use and contribute to VIRTUALOFF Remote: desktop remote control, terminal CLI, MCP tools, builds, and self-hosting.",
+  "author": {
+    "name": "kunkundi",
+    "url": "https://github.com/kunkundi"
+  },
+  "homepage": "https://remote.virtualoff.ru/",
+  "repository": "https://github.com/VIRTUALOFF-git/remote.desk",
+  "license": "GPL-3.0-only",
+  "keywords": [
+    "virtualoff",
+    "remote-desktop",
+    "webrtc",
+    "cli",
+    "mcp",
+    "self-hosting",
+    "agent-skills"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Virtualoff",
+    "shortDescription": "Remote desktop, CLI, and MCP for coding agents",
+    "longDescription": "VIRTUALOFF Remote is a lightweight, cross-platform remote desktop for computers, browsers, mobile devices, and terminals, with DeskHub for multi-device control. These agent skills teach when to use the desktop client, the npm-distributed virtualoff-cli, the local VIRTUALOFF Remote MCP server for authorized remote tasks, how to build from this repository with Xmake, and how to point clients at a self-hosted signaling and TURN stack. Skills cite only documented commands and flags from the project README, docs/, apps/cli, and apps/mcp.",
+    "category": "Productivity",
+    "developerName": "kunkundi",
+    "websiteURL": "https://remote.virtualoff.ru/",
+    "logo": "./logo.png",
+    "defaultPrompt": [
+      "Install the VIRTUALOFF Remote terminal CLI and check the local environment with doctor.",
+      "Help me set up VIRTUALOFF Remote MCP and authorize a remote device.",
+      "Build only the VIRTUALOFF Remote CLI from this repository with Xmake and run doctor --json."
+    ]
+  }
+}

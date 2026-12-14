@@ -6,7 +6,7 @@
 #include "device_registration.h"
 #include "runtime/gui_runtime.h"
 
-namespace crossdesk {
+namespace virtualoff {
 using Json = nlohmann::json;
 
 namespace {
@@ -302,4 +302,4 @@ void IdSessionRouter::HandleGui(const Json& message) {
           pipe_);
   }
 }
-}  // namespace crossdesk
+}  // namespace virtualoff

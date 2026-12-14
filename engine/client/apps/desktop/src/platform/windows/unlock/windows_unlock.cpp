@@ -10,9 +10,9 @@
 #include <cstring>
 #include <vector>
 
-namespace crossdesk::windows_unlock {
+namespace virtualoff::windows_unlock {
 namespace {
-constexpr wchar_t kMapping[] = L"Local\\CrossDesk.Unlock.Handoff.v2";
+constexpr wchar_t kMapping[] = L"Local\\Virtualoff.Unlock.Handoff.v2";
 
 enum Phase : LONG { preparing, ready, consumed, rejected, completed, cancelled };
 struct Grant {
@@ -308,4 +308,4 @@ void Report(const RequestInfo& request, bool accepted) {
     InterlockedCompareExchange(&mapping.grant->phase, accepted ? completed : rejected, consumed);
 }
 
-}  // namespace crossdesk::windows_unlock
+}  // namespace virtualoff::windows_unlock

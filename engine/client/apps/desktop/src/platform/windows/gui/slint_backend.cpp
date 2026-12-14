@@ -10,7 +10,7 @@
 #include <string>
 #include <string_view>
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
 
 struct HandleCloser {
@@ -143,4 +143,4 @@ SlintBackendSelection ConfigureWindowsSlintBackend(SlintBackendPreference prefer
   return {true, "winit-software", error};
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff

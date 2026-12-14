@@ -14,7 +14,7 @@
 
 #include <nlohmann/json.hpp>
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
 
 using json = nlohmann::json;
@@ -969,4 +969,4 @@ void FreeRemoteAction(RemoteAction& action) {
   ResetHostInfo(action.i);
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff

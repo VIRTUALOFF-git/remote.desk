@@ -11,7 +11,7 @@
 
 #include <utility>
 
-namespace crossdesk {
+namespace virtualoff {
 
 // Owned and pumped by the UI thread. A query is permission to end the session,
 // not a request to tear down transport/capture: another application may still
@@ -38,6 +38,6 @@ class SessionEndObserver {
   ULONGLONG last_error_tick_ = 0;
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

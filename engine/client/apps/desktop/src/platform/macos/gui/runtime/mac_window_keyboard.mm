@@ -5,7 +5,7 @@
 #include "platform/macos/input/keyboard/keyboard_capturer.h"
 #include "rd_log.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 struct SessionDeviceManager::MacWindowKeyMonitor {
   id token = nil;
@@ -40,4 +40,4 @@ void SessionDeviceManager::MonitorMacWindowKeys() {
       }];
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff

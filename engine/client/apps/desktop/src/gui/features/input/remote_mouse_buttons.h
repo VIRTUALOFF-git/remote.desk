@@ -16,7 +16,7 @@
 
 #include "input_outcome.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 // One physical button cannot belong to two controllers at once. A second
 // controller's down/up must not steal or release an existing drag.
@@ -83,6 +83,6 @@ class RemoteMouseButtons {
   std::array<std::string, kMouseButtonCount> owners_;
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

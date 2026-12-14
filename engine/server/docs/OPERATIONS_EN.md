@@ -14,9 +14,9 @@ Run from the configuration directory:
 
 ```bash
 sudo docker compose ps
-# Default log directory; substitute your CROSSDESK_LOG_DIR when customized.
-sudo sh -c 'tail -n 100 /var/log/crossdesk/crossdesk-server_$(date +%F).log'
-sudo sh -c 'tail -n 100 /var/log/crossdesk/coturn/turn_$(date +%F).log'
+# Default log directory; substitute your VIRTUALOFF_LOG_DIR when customized.
+sudo sh -c 'tail -n 100 /var/log/virtualoff/virtualoff-server_$(date +%F).log'
+sudo sh -c 'tail -n 100 /var/log/virtualoff/coturn/turn_$(date +%F).log'
 ```
 
 Back up before upgrading. Change the fixed image tag in `.env` and use deployment files matching that release:
@@ -27,7 +27,7 @@ sudo docker compose pull
 sudo docker compose up -d --no-build
 ```
 
-`docker compose restart` does not apply changed environment variables or images. Signaling logs append to `${CROSSDESK_LOG_DIR}/crossdesk-server_YYYY-MM-DD.log`; Coturn uses `coturn/turn_YYYY-MM-DD.log` in that directory. Filenames follow the process local date (UTC in the default containers); select an existing date file when viewing logs. The new Compose configuration disables Docker log copies so size-only rotation cannot bypass retention. `docker compose logs` no longer serves these logs. To diagnose startup failures, stop the original signaling container to avoid a port conflict, then use `sudo docker compose run --rm --service-ports crossdesk-server` to see attached startup output.
+`docker compose restart` does not apply changed environment variables or images. Signaling logs append to `${VIRTUALOFF_LOG_DIR}/virtualoff-server_YYYY-MM-DD.log`; Coturn uses `coturn/turn_YYYY-MM-DD.log` in that directory. Filenames follow the process local date (UTC in the default containers); select an existing date file when viewing logs. The new Compose configuration disables Docker log copies so size-only rotation cannot bypass retention. `docker compose logs` no longer serves these logs. To diagnose startup failures, stop the original signaling container to avoid a port conflict, then use `sudo docker compose run --rm --service-ports virtualoff-server` to see attached startup output.
 
 Connection diagnostics help investigate a running process that cannot reliably accept clients:
 
@@ -86,7 +86,7 @@ Upgrade the server before using the new CLI. The CLI does not fall back to regis
 
 Desktop device login uses an Ed25519 challenge. Registration binds the public key to the new ID; first-time migration of an existing ID also verifies its original password. Bound IDs reject password/reconnect-token login and cannot have their key replaced using a password. Challenges are single-use, connection-bound and expire after 10 seconds. Signature login bypasses password hashing and failure budgets; challenges retain a separate 120-per-IP-per-minute quota. The private key stays in the desktop cache alongside the ID.
 
-Controller sessions use this challenge protocol with `C-B` in both `user_id` and the signed transcript. The server verifies B's already-bound public key and associates B with that socket. `password_required` is false; controller sessions cannot register or migrate identities. Unsigned `C-B` login is rejected when B has a bound key. Upgrade the server before desktop clients; older clients using that bound ID or alias must upgrade. Unverified legacy/Web/CLI identities remain on IP-based budgets. MiniRTC continues to expose only generic signaling hooks; CrossDesk authentication stays in the application.
+Controller sessions use this challenge protocol with `C-B` in both `user_id` and the signed transcript. The server verifies B's already-bound public key and associates B with that socket. `password_required` is false; controller sessions cannot register or migrate identities. Unsigned `C-B` login is rejected when B has a bound key. Upgrade the server before desktop clients; older clients using that bound ID or alias must upgrade. Unverified legacy/Web/CLI identities remain on IP-based budgets. MiniRTC continues to expose only generic signaling hooks; VIRTUALOFF Remote authentication stays in the application.
 
 ### Dedicated reconnect credentials
 
@@ -112,20 +112,20 @@ Configure these options in `.env` and recreate the signaling container:
 
 | Setting | Default | Effect and range |
 | --- | --- | --- |
-| `CROSSDESK_MAX_CONNECTIONS` | `8192` | Total signaling connections, 1–65536; includes devices, `C-*` controllers and unopened connections |
-| `CROSSDESK_NOFILE` | `32768` | Compose container file-descriptor limit; used and reserved FDs reduce effective capacity |
-| `CROSSDESK_AUTH_WORKERS` | `2` | Concurrent password workers, 1–32; controls CPU, memory and authentication throughput |
-| `CROSSDESK_AUTH_QUEUE_CAPACITY` | `4096` | Total outstanding requests, 1–16384; absorbs bursts without increasing calculation speed |
-| `CROSSDESK_AUTH_SOURCE_CAPACITY` | `256` | Outstanding requests per verified controller ID or unverified IP, 1–4096; prevents one source from filling the queue |
-| `CROSSDESK_AUTH_SOURCE_PER_MINUTE` | `60` | Starts per verified controller ID or unverified IP per minute, 1–6000; unverified clients share NAT quotas |
-| `CROSSDESK_AUTH_TIMEOUT_SECONDS` | `600` | Maximum accepted authentication lifetime, 15–900 seconds |
-| `CROSSDESK_ANNOUNCEMENT_INTERVAL_MS` | `250` | Minimum interval between catalog pages or legacy notifications, 10–60000 ms. The default sends up to four per second. Each v2 page contains up to 32 metadata entries. Reconnects with a current catalog skip the queue. |
+| `VIRTUALOFF_MAX_CONNECTIONS` | `8192` | Total signaling connections, 1–65536; includes devices, `C-*` controllers and unopened connections |
+| `VIRTUALOFF_NOFILE` | `32768` | Compose container file-descriptor limit; used and reserved FDs reduce effective capacity |
+| `VIRTUALOFF_AUTH_WORKERS` | `2` | Concurrent password workers, 1–32; controls CPU, memory and authentication throughput |
+| `VIRTUALOFF_AUTH_QUEUE_CAPACITY` | `4096` | Total outstanding requests, 1–16384; absorbs bursts without increasing calculation speed |
+| `VIRTUALOFF_AUTH_SOURCE_CAPACITY` | `256` | Outstanding requests per verified controller ID or unverified IP, 1–4096; prevents one source from filling the queue |
+| `VIRTUALOFF_AUTH_SOURCE_PER_MINUTE` | `60` | Starts per verified controller ID or unverified IP per minute, 1–6000; unverified clients share NAT quotas |
+| `VIRTUALOFF_AUTH_TIMEOUT_SECONDS` | `600` | Maximum accepted authentication lifetime, 15–900 seconds |
+| `VIRTUALOFF_ANNOUNCEMENT_INTERVAL_MS` | `250` | Minimum interval between catalog pages or legacy notifications, 10–60000 ms. The default sends up to four per second. Each v2 page contains up to 32 metadata entries. Reconnects with a current catalog skip the queue. |
 
 Identity peers opt in at login with `announcement_sync_version=2`. Matching `catalog_id` and `catalog_revision` values skip announcement traffic on reconnect. Devices with missing or outdated catalogs share the publication queue. Each page carries titles, timestamps, IDs and item revisions. Opening a detail requests the published body by ID and revision. Older clients continue to use the paged list.
 
 Keeping 2000 devices online does not require 2000 authentication threads. Only operations that verify passwords use these workers. Start with two, measure throughput on the deployment machine, and increase only with CPU headroom for TLS, heartbeats and database work. Each active Argon2id calculation needs approximately 19 MiB of algorithm memory; waiting requests do not allocate it. Password-based burst recovery time is approximately the request count divided by measured completion throughput, also constrained by source quotas. Choose a deadline covering that recovery time. Shared-egress deployments need source capacity, source rate and deadlines considered together.
 
-Existing `.env` settings override new defaults: an existing `CROSSDESK_MAX_CONNECTIONS=2048` remains 2048. The requested TCP listen backlog is 4096, subject to the OS limit, while concurrent unopened connections remain capped at 128. These settings cover signaling and reconnect recovery; sustained online operation, concurrent remote sessions and TURN bandwidth still need tests on the deployment machine.
+Existing `.env` settings override new defaults: an existing `VIRTUALOFF_MAX_CONNECTIONS=2048` remains 2048. The requested TCP listen backlog is 4096, subject to the OS limit, while concurrent unopened connections remain capped at 128. These settings cover signaling and reconnect recovery; sustained online operation, concurrent remote sessions and TURN bandwidth still need tests on the deployment machine.
 
 The server tracks recent handshake source IPs up to the larger of 4096 and the effective connection limit, which accounts for available file descriptors. A full table rejects new sources. Known sources continue to use their individual rate limits. During a reconnect burst, compare `tracked_sources` with `source_tracking_limit` in the `Signal latency` log and check whether `source_tracking_rejections_total` increased.
 
@@ -141,31 +141,31 @@ The server tracks recent handshake source IPs up to the larger of 4096 and the e
 | Native device IDs, password salts and hashes | Delete with expired devices in the same transaction; legacy credentials without presence timestamps start aging at first upgrade |
 | Web/CLI temporary identities, presence and associations | Delete on disconnect; clean legacy or interrupted offline records in batches without waiting 180 days; skip online identities and those referenced by active/recoverable sessions |
 | Daily active controller records | Retain only today and yesterday in UTC+8; admin history/identity cleanup removes matching contributions, while ordinary disconnection and automatic temporary-identity cleanup do not |
-| Admin data-operation audits | Expire from creation time according to `CROSSDESK_LOG_RETENTION_DAYS` (**185 days** by default), in batches |
+| Admin data-operation audits | Expire from creation time according to `VIRTUALOFF_LOG_RETENTION_DAYS` (**185 days** by default), in batches |
 | Subscriptions and admin sessions | Existing logout/disconnect/session-expiry rules continue to apply; device expiry also clears its in-memory subscriptions |
 
-Use **Data management → Automatic cleanup** for live changes. Set the startup defaults in `.env` with `CROSSDESK_LOG_RETENTION_DAYS=185`, `CROSSDESK_OFFLINE_RETENTION_DAYS=180` and `CROSSDESK_RETENTION_INTERVAL_SECONDS=3600`. Days must be 1–3650 and the interval 60–86400 seconds. Empty values use defaults; invalid values prevent startup rather than enabling immediate deletion or indefinite retention. Check applicable minimum retention obligations before shortening mixed operational/security logs. These defaults do not certify legal compliance.
+Use **Data management → Automatic cleanup** for live changes. Set the startup defaults in `.env` with `VIRTUALOFF_LOG_RETENTION_DAYS=185`, `VIRTUALOFF_OFFLINE_RETENTION_DAYS=180` and `VIRTUALOFF_RETENTION_INTERVAL_SECONDS=3600`. Days must be 1–3650 and the interval 60–86400 seconds. Empty values use defaults; invalid values prevent startup rather than enabling immediate deletion or indefinite retention. Check applicable minimum retention obligations before shortening mixed operational/security logs. These defaults do not certify legal compliance.
 
 The first pass runs about five seconds after the server starts, then hourly by default. Each transaction selects at most 200 expired devices (including their controller clones) and 200 other stale associations. A backlog triggers another batch about five seconds later; failures roll back and retry. Offline age starts at the last disconnect; records exactly at the cutoff are retained. New credentials without presence start aging at registration; an admin history-only cleanup starts a fresh retention period for retained credentials. Completion depends on load and uptime. Whole-file expiry can retain the earliest entries for roughly one additional day plus the check interval. Cleanup pauses while the service is stopped and resumes after restart.
 
-Temporary identities have a separate batch of at most 200, starting about five seconds after startup and continuing about every five seconds while a backlog remains. Monitor `Temporary controller cleanup` logs for progress. No change to `CROSSDESK_OFFLINE_RETENTION_DAYS` is needed; native device retention remains unchanged.
+Temporary identities have a separate batch of at most 200, starting about five seconds after startup and continuing about every five seconds while a backlog remains. Monitor `Temporary controller cleanup` logs for progress. No change to `VIRTUALOFF_OFFLINE_RETENTION_DAYS` is needed; native device retention remains unchanged.
 
-Log cleanup only handles recognized files in the configured log directory, including legacy `crossdesk-server-YYYYMMDD-HHMMSS[.N].log` files and `coturn/turn_YYYY-MM-DD.log`. Cleanup does not recurse into unrelated directories, follow symlinks or delete the current signaling log. Use a dedicated directory for each deployment and monitor free disk space and retention completion/failure logs. Failure to initialize file logging prevents server startup. After device expiry, the old device ID and password are no longer valid; returning devices must reset their local identity and register with an empty device ID.
+Log cleanup only handles recognized files in the configured log directory, including legacy `virtualoff-server-YYYYMMDD-HHMMSS[.N].log` files and `coturn/turn_YYYY-MM-DD.log`. Cleanup does not recurse into unrelated directories, follow symlinks or delete the current signaling log. Use a dedicated directory for each deployment and monitor free disk space and retention completion/failure logs. Failure to initialize file logging prevents server startup. After device expiry, the old device ID and password are no longer valid; returning devices must reset their local identity and register with an empty device ID.
 
 SQLite uses `secure_delete` and attempts a nonblocking WAL checkpoint after deletion. This does not securely erase snapshots, backups or underlying storage. Operators must separately expire backups, external log stores and old container log copies; the server never scans or deletes them. Recreate containers when upgrading to apply the new logging configuration and handle old copies according to applicable retention obligations. Update the public privacy policy only once the production deployment actually applies these rules.
 
 ### Backups and migration
 
-Back up `.env`, `compose.yaml`, and `certs/` plus `db/` under `${CROSSDESK_DATA_DIR}`. These backups include keys and the device database. This example uses the default data directory and stops services for a consistent archive; remote connections are interrupted during the backup:
+Back up `.env`, `compose.yaml`, and `certs/` plus `db/` under `${VIRTUALOFF_DATA_DIR}`. These backups include keys and the device database. This example uses the default data directory and stops services for a consistent archive; remote connections are interrupted during the backup:
 
 ```bash
 sudo docker compose stop
-backup_file="crossdesk-backup-$(date +%Y%m%d-%H%M%S).tar.gz"
-sudo tar -czf "$backup_file" .env compose.yaml -C /var/lib/crossdesk certs db
+backup_file="virtualoff-backup-$(date +%Y%m%d-%H%M%S).tar.gz"
+sudo tar -czf "$backup_file" .env compose.yaml -C /var/lib/virtualoff certs db
 sudo docker compose up -d --no-build
 ```
 
-For migration, restore the matching files on the destination host, check mount paths and permissions, then start. A changed public IP/hostname also requires updating certificates and client addresses. For older deployments with custom paths, point `CROSSDESK_DATA_DIR` and `CROSSDESK_LOG_DIR` at the existing directories.
+For migration, restore the matching files on the destination host, check mount paths and permissions, then start. A changed public IP/hostname also requires updating certificates and client addresses. For older deployments with custom paths, point `VIRTUALOFF_DATA_DIR` and `VIRTUALOFF_LOG_DIR` at the existing directories.
 
 ### Common issues
 

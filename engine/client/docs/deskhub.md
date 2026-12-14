@@ -117,8 +117,8 @@ MiniRTC 新增 `MiniRtcUpdateVideoResolution(peer, remote_id, remote_id_size, wi
 ## 验证
 
 ```sh
-xmake build crossdesk
+xmake build virtualoff
 xmake run slint_ui_smoke_test
-xmake run crossdesk_wire_test
+xmake run virtualoff_wire_test
 xmake run keyboard_state_wire_test
 ```

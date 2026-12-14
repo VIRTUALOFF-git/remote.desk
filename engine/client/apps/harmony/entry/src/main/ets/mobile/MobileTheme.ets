@@ -82,7 +82,7 @@ export class MobileAppearance {
       const stored = MobileStore.preferences(context).getSync(MobileAppearance.preference, mode);
       if (typeof stored === 'string' && MobileAppearance.modes.includes(stored)) mode = stored;
     } catch (error) {
-      hilog.warn(0, 'CrossDesk', 'Unable to read theme: %{public}s', (error as Error).message);
+      hilog.warn(0, 'Virtualoff', 'Unable to read theme: %{public}s', (error as Error).message);
     }
     MobileAppearance.update(mode, context.config.colorMode);
   }
@@ -102,7 +102,7 @@ export class MobileAppearance {
     try {
       context.getApplicationContext().setColorMode(override);
     } catch (error) {
-      hilog.warn(0, 'CrossDesk', 'Unable to set application color mode: %{public}s', (error as Error).message);
+      hilog.warn(0, 'Virtualoff', 'Unable to set application color mode: %{public}s', (error as Error).message);
     }
     MobileAppearance.update(mode, context.config.colorMode);
     MobileAppearance.syncBars(context.windowStage);
@@ -118,7 +118,7 @@ export class MobileAppearance {
         navigationBarColor: theme.background, navigationBarContentColor: theme.ink
       });
     } catch (error) {
-      hilog.warn(0, 'CrossDesk', 'Unable to update system bars: %{public}s', (error as Error).message);
+      hilog.warn(0, 'Virtualoff', 'Unable to update system bars: %{public}s', (error as Error).message);
     }
   }
 }

@@ -20,17 +20,17 @@
 
 #include "unattended_policy.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
-inline constexpr wchar_t kCrossDeskServiceName[] = L"CrossDeskService";
-inline constexpr wchar_t kCrossDeskServiceDisplayName[] = L"VIRTUALOFF Remote Service";
-inline constexpr wchar_t kCrossDeskServicePipeName[] =
-    L"\\\\.\\pipe\\CrossDeskService";
+inline constexpr wchar_t kVirtualoffServiceName[] = L"VirtualoffService";
+inline constexpr wchar_t kVirtualoffServiceDisplayName[] = L"VIRTUALOFF Remote Service";
+inline constexpr wchar_t kVirtualoffServicePipeName[] =
+    L"\\\\.\\pipe\\VirtualoffService";
 
-class CrossDeskServiceHost {
+class VirtualoffServiceHost {
  public:
-  CrossDeskServiceHost();
-  ~CrossDeskServiceHost();
+  VirtualoffServiceHost();
+  ~VirtualoffServiceHost();
 
   int RunAsService();
   int RunInConsole();
@@ -196,7 +196,7 @@ class CrossDeskServiceHost {
   std::string secure_input_helper_interactive_stage_;
   std::string secure_input_helper_interactive_desktop_;
 
-  static CrossDeskServiceHost* instance_;
+  static VirtualoffServiceHost* instance_;
 };
 
 enum class ServiceRegistrationState {
@@ -208,35 +208,35 @@ enum class ServiceRegistrationState {
 // start_type receives the registered start type, or SERVICE_DEMAND_START when
 // the service is not installed. matches_binary also identifies an installation
 // with a disabled service or missing helper.
-ServiceRegistrationState QueryCrossDeskServiceRegistration(
+ServiceRegistrationState QueryVirtualoffServiceRegistration(
     const std::wstring& binary_path, DWORD* error_code = nullptr,
     DWORD* start_type = nullptr, bool* matches_binary = nullptr);
-// Shared by the installer and CrossDesk.exe --service-install. Returns a
+// Shared by the installer and Virtualoff.exe --service-install. Returns a
 // Win32 exit code, including failures before the SCM is reached.
 int RunServiceInstallCommand(const std::wstring& binary_path);
-bool InstallCrossDeskService(const std::wstring& binary_path);
-bool InstallCrossDeskService(const std::wstring& binary_path, DWORD start_type);
+bool InstallVirtualoffService(const std::wstring& binary_path);
+bool InstallVirtualoffService(const std::wstring& binary_path, DWORD start_type);
 // Switch between boot and on-demand start; a missing service counts as
 // disabled.
-bool SetCrossDeskServiceAutoStart(bool enabled);
-bool SetCrossDeskServiceStartType(DWORD start_type);
-bool RepairCrossDeskService(const std::wstring& binary_path);
-bool UninstallCrossDeskService();
-bool StartCrossDeskService();
-bool StartAndWaitForCrossDeskService();
-bool StopCrossDeskService(DWORD timeout_ms = 20000);
-std::string QueryCrossDeskService(const std::string& command,
+bool SetVirtualoffServiceAutoStart(bool enabled);
+bool SetVirtualoffServiceStartType(DWORD start_type);
+bool RepairVirtualoffService(const std::wstring& binary_path);
+bool UninstallVirtualoffService();
+bool StartVirtualoffService();
+bool StartAndWaitForVirtualoffService();
+bool StopVirtualoffService(DWORD timeout_ms = 20000);
+std::string QueryVirtualoffService(const std::string& command,
                                   DWORD timeout_ms = 1000);
-std::string SendCrossDeskSecureDesktopKeyInput(int key_code, bool is_down,
+std::string SendVirtualoffSecureDesktopKeyInput(int key_code, bool is_down,
                                                uint32_t scan_code = 0,
                                                bool extended = false,
                                                DWORD timeout_ms = 1000);
-std::string SendCrossDeskSecureDesktopMouseInput(int x, int y, int wheel,
+std::string SendVirtualoffSecureDesktopMouseInput(int x, int y, int wheel,
                                                  int flag, bool relative,
                                                  DWORD timeout_ms = 1000);
-std::string SendCrossDeskSecureDesktopTextInput(const std::string& text,
+std::string SendVirtualoffSecureDesktopTextInput(const std::string& text,
                                                 DWORD timeout_ms = 1000);
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

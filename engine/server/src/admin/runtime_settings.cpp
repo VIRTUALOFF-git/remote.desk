@@ -17,23 +17,23 @@ struct Field {
 };
 
 const Field fields[] = {
-  {"max_handshakes", "admission", "CROSSDESK_MAX_HANDSHAKES", 128, 1, 4096},
-  {"source_handshake_concurrency", "admission", "CROSSDESK_HANDSHAKE_SOURCE_CONCURRENCY", 16, 1, 4096},
-  {"source_handshakes_per_minute", "admission", "CROSSDESK_HANDSHAKE_SOURCE_PER_MINUTE", 120, 20, 60000},
-  {"announcement_interval_ms", "announcements", "CROSSDESK_ANNOUNCEMENT_INTERVAL_MS", 250, 10, 60000},
-  {"auth_queue_capacity", "authentication", "CROSSDESK_AUTH_QUEUE_CAPACITY", 4096, 1, 16384},
-  {"auth_source_capacity", "authentication", "CROSSDESK_AUTH_SOURCE_CAPACITY", 256, 1, 4096},
-  {"auth_source_per_minute", "authentication", "CROSSDESK_AUTH_SOURCE_PER_MINUTE", 60, 1, 6000},
-  {"auth_timeout_seconds", "authentication", "CROSSDESK_AUTH_TIMEOUT_SECONDS", 600, 15, 900},
-  {"log_days", "retention", "CROSSDESK_LOG_RETENTION_DAYS", 185, 1, 3650},
-  {"offline_days", "retention", "CROSSDESK_OFFLINE_RETENTION_DAYS", 180, 1, 3650},
-  {"interval_seconds", "retention", "CROSSDESK_RETENTION_INTERVAL_SECONDS", 3600, 60, 86400},
+  {"max_handshakes", "admission", "VIRTUALOFF_MAX_HANDSHAKES", 128, 1, 4096},
+  {"source_handshake_concurrency", "admission", "VIRTUALOFF_HANDSHAKE_SOURCE_CONCURRENCY", 16, 1, 4096},
+  {"source_handshakes_per_minute", "admission", "VIRTUALOFF_HANDSHAKE_SOURCE_PER_MINUTE", 120, 20, 60000},
+  {"announcement_interval_ms", "announcements", "VIRTUALOFF_ANNOUNCEMENT_INTERVAL_MS", 250, 10, 60000},
+  {"auth_queue_capacity", "authentication", "VIRTUALOFF_AUTH_QUEUE_CAPACITY", 4096, 1, 16384},
+  {"auth_source_capacity", "authentication", "VIRTUALOFF_AUTH_SOURCE_CAPACITY", 256, 1, 4096},
+  {"auth_source_per_minute", "authentication", "VIRTUALOFF_AUTH_SOURCE_PER_MINUTE", 60, 1, 6000},
+  {"auth_timeout_seconds", "authentication", "VIRTUALOFF_AUTH_TIMEOUT_SECONDS", 600, 15, 900},
+  {"log_days", "retention", "VIRTUALOFF_LOG_RETENTION_DAYS", 185, 1, 3650},
+  {"offline_days", "retention", "VIRTUALOFF_OFFLINE_RETENTION_DAYS", 180, 1, 3650},
+  {"interval_seconds", "retention", "VIRTUALOFF_RETENTION_INTERVAL_SECONDS", 3600, 60, 86400},
   {"turn_ttl_seconds", "ice", "COTURN_CREDENTIAL_TTL_SECONDS", 3600, 60, 86400},
-  {"source_failures", "risk", "CROSSDESK_RISK_SOURCE_FAILURES", DeviceAuthLimiter::kSourceFailures, 1, 1000},
-  {"pair_failures", "risk", "CROSSDESK_RISK_PAIR_FAILURES", DeviceAuthLimiter::kTargetFailures, 1, 1000},
-  {"initial_cooldown_seconds", "risk", "CROSSDESK_RISK_INITIAL_COOLDOWN_SECONDS", DeviceAuthLimiter::kInitialBackoff.count(), 1, 86400},
-  {"max_cooldown_seconds", "risk", "CROSSDESK_RISK_MAX_COOLDOWN_SECONDS", DeviceAuthLimiter::kMaxBackoff.count(), 1, 86400},
-  {"admin_session_hours", "session", "CROSSDESK_ADMIN_SESSION_HOURS", 8, 1, 168},
+  {"source_failures", "risk", "VIRTUALOFF_RISK_SOURCE_FAILURES", DeviceAuthLimiter::kSourceFailures, 1, 1000},
+  {"pair_failures", "risk", "VIRTUALOFF_RISK_PAIR_FAILURES", DeviceAuthLimiter::kTargetFailures, 1, 1000},
+  {"initial_cooldown_seconds", "risk", "VIRTUALOFF_RISK_INITIAL_COOLDOWN_SECONDS", DeviceAuthLimiter::kInitialBackoff.count(), 1, 86400},
+  {"max_cooldown_seconds", "risk", "VIRTUALOFF_RISK_MAX_COOLDOWN_SECONDS", DeviceAuthLimiter::kMaxBackoff.count(), 1, 86400},
+  {"admin_session_hours", "session", "VIRTUALOFF_ADMIN_SESSION_HOURS", 8, 1, 168},
 };
 
 std::string Env(const char* name) {
@@ -73,7 +73,7 @@ RuntimeSettings::RuntimeSettings(DeviceDBManager& db, const RetentionPolicy& ret
     else defaults_[f.key] = ReadNumber(f.env, f.fallback, f.minimum, f.maximum, configured);
     sources_[f.key] = configured ? "environment" : "builtin";
   }
-  const auto raw = Env("CROSSDESK_ICE_SERVERS");
+  const auto raw = Env("VIRTUALOFF_ICE_SERVERS");
   auto servers = Json::array();
   auto host = Env("COTURN_PUBLIC_HOST");
   if (host.empty()) host = Env("EXTERNAL_IP");

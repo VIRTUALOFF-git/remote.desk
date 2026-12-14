@@ -50,7 +50,7 @@ rule("slint")
         -- Fluent follows the system palette unless a window overrides it.
         local argv = {sourcefile, "-f", "cpp", "-o", path.absolute(outputs.header),
             "--depfile", depfile, "--style", "fluent",
-            "--embed-resources=embed-files", "--cpp-namespace", "crossdesk::ui"}
+            "--embed-resources=embed-files", "--cpp-namespace", "virtualoff::ui"}
         local missing_output = not os.isfile(outputs.header)
         for _, cppfile in ipairs(outputs.sources) do
             table.insert(argv, "--cpp-file")

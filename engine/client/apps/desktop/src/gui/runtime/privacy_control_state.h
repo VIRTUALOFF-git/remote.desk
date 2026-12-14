@@ -11,7 +11,7 @@
 
 #include "remote_action.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 struct PrivacyControlState {
   bool active = false;
@@ -48,6 +48,6 @@ inline PrivacyControlState GetPrivacyControlState(
   return result;
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

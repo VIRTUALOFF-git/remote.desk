@@ -24,7 +24,7 @@
 
 #define SPDLOG_ACTIVE_LEVEL SPDLOG_LEVEL_INFO
 
-constexpr auto LOGGER_NAME = "crossdesk-server";
+constexpr auto LOGGER_NAME = "virtualoff-server";
 
 void InitLogger(const std::string& log_dir);
 // Only recognized, closed log files under log_dir and its coturn subdirectory.

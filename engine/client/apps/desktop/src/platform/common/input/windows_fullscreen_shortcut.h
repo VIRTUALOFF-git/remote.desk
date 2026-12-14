@@ -11,7 +11,7 @@
 
 #include <optional>
 
-namespace crossdesk {
+namespace virtualoff {
 
 // Private thread message shared by the capture worker and the UI message hook.
 inline constexpr UINT kWindowsKeyboardInputReady = WM_APP + 73;
@@ -56,6 +56,6 @@ class WindowsFullscreenShortcut {
   bool owns_f_ = false;
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

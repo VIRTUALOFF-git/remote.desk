@@ -1,8 +1,8 @@
 # Optional override for the host updater. See docs/UPDATES.md.
 services:
-  crossdesk-server:
+  virtualoff-server:
     environment:
-      CROSSDESK_UPDATE_DIR: /run/crossdesk-update
+      VIRTUALOFF_UPDATE_DIR: /run/virtualoff-update
     volumes:
-      - /var/lib/crossdesk-updater/control:/run/crossdesk-update:ro
-      - /var/lib/crossdesk-updater/control/requests:/run/crossdesk-update/requests:rw
+      - /var/lib/virtualoff-updater/control:/run/virtualoff-update:ro
+      - /var/lib/virtualoff-updater/control/requests:/run/virtualoff-update/requests:rw

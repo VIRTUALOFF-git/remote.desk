@@ -36,7 +36,7 @@
 #include "service_host.h"
 #endif
 
-namespace crossdesk {
+namespace virtualoff {
 
 HostPlatform GuiRuntime::ClientPlatform() {
 #if defined(_WIN32)
@@ -99,7 +99,7 @@ bool PeerEventHandler::DataAllowed() const {
 
 void PeerEventHandler::SendClientInfo(MiniRtcPeerPtr* viewer) {
   const nlohmann::json message = {{"type", "client_info"},
-                                  {"version", CROSSDESK_VERSION},
+                                  {"version", VIRTUALOFF_VERSION},
                                   {"platform", HostPlatformName(GuiRuntime::ClientPlatform())}};
   const std::string payload = message.dump();
   const int sent = viewer ? PeerSendSignalMessage(viewer, payload.data(), payload.size())
@@ -823,7 +823,7 @@ bool GuiRuntime::SupportsClipboardWriteAck() const {
 nlohmann::json GuiRuntime::BuildHostInformation(bool advertise_trust,
     const std::vector<DisplayResolutionPreference>& preferences) {
   auto action = MakeHostInformation(GetHostName(), devices_.host_display_list(),
-      UserSessionFeaturesAvailable(), CROSSDESK_VERSION, ClientPlatform());
+      UserSessionFeaturesAvailable(), VIRTUALOFF_VERSION, ClientPlatform());
   action.display_resolutions = QueryHostDisplayResolutions();
   action.preferred_display_resolutions = preferences;
   action.i.supports_video_settings = true;
@@ -964,4 +964,4 @@ void GuiRuntime::SendHostInformation(const std::string& id, nlohmann::json infor
   if (ret != 0) LOG_WARN("Host information send failed, ret={}", ret);
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff

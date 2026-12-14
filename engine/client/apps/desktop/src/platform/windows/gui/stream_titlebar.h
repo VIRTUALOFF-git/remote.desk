@@ -9,7 +9,7 @@
 
 #include <slint.h>
 
-namespace crossdesk {
+namespace virtualoff {
 
 bool SupportsWindowsStreamTitlebar();
 
@@ -19,6 +19,6 @@ void ConfigureWindowsNativeTitlebar(const slint::ComponentHandle<Window>& window
 template <typename Window>
 bool ConfigureWindowsStreamTitlebar(const slint::ComponentHandle<Window>& stream);
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

@@ -13,11 +13,11 @@
 #include "rd_log.h"
 #include "filesystem_utf8.h"
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
 
 HWND g_clipboard_window = nullptr;
-constexpr const char* kClipboardWindowClass = "CrossDeskClipboardMonitor";
+constexpr const char* kClipboardWindowClass = "VirtualoffClipboardMonitor";
 
 struct CloseClipboardOnExit {
   bool open = true;
@@ -29,7 +29,7 @@ struct CloseClipboardOnExit {
 };
 
 HWND ClipboardOwnerWindow() {
-  static HWND owner = CreateWindowExW(0, L"STATIC", L"CrossDesk clipboard",
+  static HWND owner = CreateWindowExW(0, L"STATIC", L"VIRTUALOFF Remote clipboard",
       0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, GetModuleHandleW(nullptr), nullptr);
   return owner;
 }
@@ -224,4 +224,4 @@ void WakeClipboardMonitor() {
 }
 
 }  // namespace platform
-}  // namespace crossdesk
+}  // namespace virtualoff

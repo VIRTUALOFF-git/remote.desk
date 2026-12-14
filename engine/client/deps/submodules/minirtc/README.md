@@ -2,7 +2,7 @@
 
 MiniRTC is a lightweight, cross-platform real-time media engine for camera video, screen sharing, speech, system audio and application data. It handles codecs, P2P / TURN connectivity and network adaptation. Applications provide capture, playback, rendering and application protocols.
 
-[中文](README_ZH.md) · [Public API](src/api/minirtc.h) · [CrossDesk](https://github.com/kunkundi/crossdesk) · [Signaling server](https://github.com/kunkundi/crossdesk-server)
+[中文](README_ZH.md) · [Public API](src/api/minirtc.h) · [VIRTUALOFF Remote](https://github.com/VIRTUALOFF-git/remote.desk) · [Signaling server](https://github.com/VIRTUALOFF-git/remote.desk)
 
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20iOS%20%7C%20Android%20%7C%20HarmonyOS-blue?style=flat)](#platforms)
 [![License: LGPL v3](https://img.shields.io/badge/license-LGPL--3.0-blue)](LICENSE)
@@ -18,7 +18,7 @@ MiniRTC is a lightweight, cross-platform real-time media engine for camera video
 - **Connectivity:** WSS signaling, ICE / STUN, TURN UDP / TCP, dynamic TURN credentials, and UPnP mapping on supported gateways.
 - **Network adaptation:** SRTP, RTP / RTCP, NACK retransmission, bandwidth estimation, congestion control, and frame-rate / resolution degradation policies.
 - **Data:** reliable and unreliable streams. Applications implement serialization and handling for mouse, keyboard, clipboard, file, and other messages.
-- **Browser interoperability:** a libdatachannel path supports [CrossDesk Web Client](https://github.com/kunkundi/crossdesk-web-client). Matching signaling and media negotiation are required; this is not a drop-in client for arbitrary WebRTC services.
+- **Browser interoperability:** a libdatachannel path supports [VIRTUALOFF Remote Web Client](https://github.com/VIRTUALOFF-git/remote.desk). Matching signaling and media negotiation are required; this is not a drop-in client for arbitrary WebRTC services.
 
 The build produces a **C++17 static library** with C function linkage. Applications can include `<minirtc.h>` directly in C11 or C++17; link with the C++ runtime and the library’s dependencies.
 
@@ -76,7 +76,7 @@ xmake f -m release --USE_CUDA=false -y
 xmake b minirtc
 ```
 
-Xmake resolves dependencies on the first build. The result is `libminirtc.a` or `minirtc.lib`; final applications also need the matching dependency and system libraries. See the [build guide](docs/INTEGRATION_EN.md#build) for CUDA, iOS, Android, HarmonyOS, build options, and installation. Existing builds embedded in CrossDesk should use that application's platform scripts.
+Xmake resolves dependencies on the first build. The result is `libminirtc.a` or `minirtc.lib`; final applications also need the matching dependency and system libraries. See the [build guide](docs/INTEGRATION_EN.md#build) for CUDA, iOS, Android, HarmonyOS, build options, and installation. Existing builds embedded in VIRTUALOFF Remote should use that application's platform scripts.
 
 <a id="integration"></a>
 
@@ -109,9 +109,9 @@ See [media formats and ownership](docs/INTEGRATION_EN.md#frames) before implemen
 
 ## Connectivity and self-hosting
 
-Use [CrossDesk Server](https://github.com/kunkundi/crossdesk-server) for WSS signaling and Coturn for relay. Current sessions use server-issued ICE lists and temporary TURN credentials; configure additional STUN / TURN endpoints on the server. Both peers must use compatible signaling and trust its certificate.
+Use [VIRTUALOFF Remote Server](https://github.com/VIRTUALOFF-git/remote.desk) for WSS signaling and Coturn for relay. Current sessions use server-issued ICE lists and temporary TURN credentials; configure additional STUN / TURN endpoints on the server. Both peers must use compatible signaling and trust its certificate.
 
-[ICE and TURN modes](docs/INTEGRATION_EN.md#network) · [TLS and INI configuration](docs/INTEGRATION_EN.md#tls-and-ini-configuration) · [Browser client](https://github.com/kunkundi/crossdesk-web-client)
+[ICE and TURN modes](docs/INTEGRATION_EN.md#network) · [TLS and INI configuration](docs/INTEGRATION_EN.md#tls-and-ini-configuration) · [Browser client](https://github.com/VIRTUALOFF-git/remote.desk)
 
 <a id="validation"></a>
 

@@ -20,12 +20,12 @@
 
 #include "../../vb_cable_endpoint.h"
 
-namespace crossdesk::audio_defaults {
+namespace virtualoff::audio_defaults {
 
 using Microsoft::WRL::ComPtr;
 // One operation-specific field followed by the default device ID for each role.
 using Snapshot = std::array<std::wstring, 4>;
-inline constexpr wchar_t kKey[] = L"Software\\CrossDesk";
+inline constexpr wchar_t kKey[] = L"Software\\Virtualoff";
 inline constexpr ERole kRoles[] = {eConsole, eMultimedia, eCommunications};
 
 // Windows exposes endpoint enumeration in MMDevice. Its desktop policy COM
@@ -113,6 +113,6 @@ inline Snapshot ReadSnapshot(PCWSTR name) {
   return result;
 }
 
-}  // namespace crossdesk::audio_defaults
+}  // namespace virtualoff::audio_defaults
 
 #endif

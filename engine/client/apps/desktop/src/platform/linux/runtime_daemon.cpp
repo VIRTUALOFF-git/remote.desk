@@ -20,7 +20,7 @@
 
 extern char** environ;
 
-namespace crossdesk::platform {
+namespace virtualoff::platform {
 namespace {
 
 constexpr int kControlSocket = 3;
@@ -317,4 +317,4 @@ int RunLinuxRuntimeDaemon(int argc, char* argv[]) {
   return 1;
 }
 
-}  // namespace crossdesk::platform
+}  // namespace virtualoff::platform

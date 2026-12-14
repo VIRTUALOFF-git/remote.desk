@@ -2,7 +2,7 @@
 
 MiniRTC 是轻量级跨平台实时音视频传输引擎，支持相机视频、屏幕共享、语音、系统音频和应用数据。引擎负责媒体编解码、P2P / TURN 连接和网络自适应，应用负责采集、播放、渲染及业务协议。
 
-[English](README.md) · [公开 API](src/api/minirtc.h) · [CrossDesk](https://github.com/kunkundi/crossdesk) · [信令服务端](https://github.com/kunkundi/crossdesk-server)
+[English](README.md) · [公开 API](src/api/minirtc.h) · [VIRTUALOFF Remote](https://github.com/VIRTUALOFF-git/remote.desk) · [信令服务端](https://github.com/VIRTUALOFF-git/remote.desk)
 
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20iOS%20%7C%20Android%20%7C%20HarmonyOS-blue?style=flat)](#platforms)
 [![License: LGPL v3](https://img.shields.io/badge/license-LGPL--3.0-blue)](LICENSE)
@@ -18,7 +18,7 @@ MiniRTC 是轻量级跨平台实时音视频传输引擎，支持相机视频、
 - **连接与穿透：** WSS 信令、ICE / STUN、TURN UDP / TCP、动态 TURN 凭据，以及可用网关上的 UPnP 映射。
 - **网络自适应：** SRTP、RTP / RTCP、NACK 重传、带宽估计、拥塞控制，以及帧率 / 分辨率降级策略。
 - **数据传输：** 可靠与非可靠数据流；键鼠、剪贴板、文件等数据的序列化与业务处理由应用实现。
-- **浏览器互通：** 通过 libdatachannel 路径与 [CrossDesk Web Client](https://github.com/kunkundi/crossdesk-web-client) 交互。需要匹配的信令与媒体协商，不是任意 WebRTC 服务的即插即用客户端。
+- **浏览器互通：** 通过 libdatachannel 路径与 [VIRTUALOFF Remote Web Client](https://github.com/VIRTUALOFF-git/remote.desk) 交互。需要匹配的信令与媒体协商，不是任意 WebRTC 服务的即插即用客户端。
 
 构建产物是 **C++17 静态库**，公开函数使用 C 链接。C11 和 C++17 程序均可直接包含 `<minirtc.h>`，链接时需带上 C++ 运行库和 MiniRTC 的依赖库。
 
@@ -80,7 +80,7 @@ xmake f -m release --USE_CUDA=false -y
 xmake b minirtc
 ```
 
-首次构建由 Xmake 解析和下载依赖，生成 `libminirtc.a` 或 `minirtc.lib`；最终应用还需链接匹配的依赖库与系统库。CUDA、iOS、Android、HarmonyOS、构建选项及安装方法见 [构建指南](docs/INTEGRATION.md#build)。嵌入 CrossDesk 的构建应使用对应应用的平台脚本。
+首次构建由 Xmake 解析和下载依赖，生成 `libminirtc.a` 或 `minirtc.lib`；最终应用还需链接匹配的依赖库与系统库。CUDA、iOS、Android、HarmonyOS、构建选项及安装方法见 [构建指南](docs/INTEGRATION.md#build)。嵌入 VIRTUALOFF Remote 的构建应使用对应应用的平台脚本。
 
 <a id="integration"></a>
 
@@ -113,9 +113,9 @@ xmake b minirtc
 
 ## 连接与自托管
 
-使用 [CrossDesk Server](https://github.com/kunkundi/crossdesk-server) 提供 WSS 信令，Coturn 提供中继。当前会话使用服务端下发的 ICE 列表和临时 TURN 凭据；额外 STUN / TURN 节点在服务端配置。两端需要兼容的信令服务并信任其证书。
+使用 [VIRTUALOFF Remote Server](https://github.com/VIRTUALOFF-git/remote.desk) 提供 WSS 信令，Coturn 提供中继。当前会话使用服务端下发的 ICE 列表和临时 TURN 凭据；额外 STUN / TURN 节点在服务端配置。两端需要兼容的信令服务并信任其证书。
 
-[ICE 与 TURN 模式](docs/INTEGRATION.md#network) · [TLS 与 INI 配置](docs/INTEGRATION.md#tls-与-ini-配置) · [浏览器客户端](https://github.com/kunkundi/crossdesk-web-client)
+[ICE 与 TURN 模式](docs/INTEGRATION.md#network) · [TLS 与 INI 配置](docs/INTEGRATION.md#tls-与-ini-配置) · [浏览器客户端](https://github.com/VIRTUALOFF-git/remote.desk)
 
 <a id="validation"></a>
 

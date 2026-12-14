@@ -1,4 +1,4 @@
-// Wire format: CrossDesk libs/wire/include/web_clipboard_protocol.h.
+// Wire format: Virtualoff libs/wire/include/web_clipboard_protocol.h.
 (function () {
   "use strict";
   const HEADER = 16, CHUNK = 16 * 1024, LIMIT = 128 * 1024;
@@ -43,12 +43,12 @@
     }
 
     get ready() { return !this.closed && this.state === "ready" && this.channel?.readyState === "open"; }
-    get viewOnly() { return window.CrossDeskControl?.viewOnly === true; }
+    get viewOnly() { return window.VirtualoffControl?.viewOnly === true; }
     get apiAvailable() { return window.isSecureContext && !!navigator.clipboard; }
     notify() {
-      if (this.closed && window.CrossDeskClipboard !== this) return;
-      window.CrossDeskClipboard = this;
-      window.CrossDeskSessionControls?.renderClipboard(this);
+      if (this.closed && window.VirtualoffClipboard !== this) return;
+      window.VirtualoffClipboard = this;
+      window.VirtualoffSessionControls?.renderClipboard(this);
     }
     feedback(message, { manualField, transient = false } = {}) {
       if (this.closed) return;
@@ -65,7 +65,7 @@
         this.feedbackTimer = timer;
       }
       this.notify();
-      if (manualField) window.CrossDeskSessionControls?.showClipboardManual?.(manualField);
+      if (manualField) window.VirtualoffSessionControls?.showClipboardManual?.(manualField);
     }
 
     async permissions() {
@@ -295,7 +295,7 @@
       if (!paste) {
         this.cancelPaste();
         if (this.releasedForPaste) {
-          const control = window.CrossDeskControl;
+          const control = window.VirtualoffControl;
           // Releasing the remote modifiers while waiting must not break the
           // next shortcut when the user is still physically holding Ctrl/Cmd.
           for (const [modifier, held] of [[17, event.ctrlKey], [91, event.metaKey], [16, event.shiftKey], [18, event.altKey]]) {
@@ -311,7 +311,7 @@
       if (event.repeat) { event.preventDefault(); return true; }
       this.pasteKeys = key === 45 ? [16, 45] : [event.metaKey ? 91 : 17, 86];
       this.releasedForPaste = true;
-      window.CrossDeskControl.releaseKeyboardKeys();
+      window.VirtualoffControl.releaseKeyboardKeys();
       if (this.apiAvailable && this.readGranted) {
         event.preventDefault();
         const keys = this.pasteKeys, token = ++this.pasteToken;
@@ -324,7 +324,7 @@
 
     handlePaste(event) {
       if (this.viewOnly) return false;
-      const control = window.CrossDeskControl;
+      const control = window.VirtualoffControl;
       if (!this.ready || !control.isChannelOpen() || control.isLocalKeyboardTarget(event.target)) return false;
       event.preventDefault();
       const keys = this.pasteKeys || [17, 86];
@@ -342,7 +342,7 @@
         if (!this.ready || token !== this.pasteToken || !focused()) return;
         await this.sendText(text);
         if (!this.closed && revision === this.revision) this.lastLocal = text;
-        const control = window.CrossDeskControl;
+        const control = window.VirtualoffControl;
         if (!this.ready || token !== this.pasteToken || !focused() ||
             !control.isChannelOpen() || control.isLocalKeyboardTarget(document.activeElement)) return;
         control.releaseKeyboardKeys();
@@ -377,5 +377,5 @@
       this.notify();
     }
   }
-  window.CrossDeskClipboardSession = ClipboardSession;
+  window.VirtualoffClipboardSession = ClipboardSession;
 })();

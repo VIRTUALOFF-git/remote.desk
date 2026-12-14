@@ -2,7 +2,7 @@
 #include <climits>
 #include <cstring>
 
-namespace crossdesk {
+namespace virtualoff {
 bool LatestFrame::Submit(const MiniRtcVideoFrame &f, uint64_t generation) {
   std::lock_guard lock(mutex_);
   if (generation != generation_)
@@ -115,4 +115,4 @@ std::string SafeText(const std::string &text, size_t limit) {
   }
   return out;
 }
-} // namespace crossdesk
+} // namespace virtualoff

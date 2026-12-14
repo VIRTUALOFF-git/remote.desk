@@ -226,9 +226,9 @@ VideoToolboxDecoder::Impl::~Impl() {
 int VideoToolboxDecoder::Impl::Init() {
 #if defined(SAVE_DECODED_NV12_STREAM) || defined(SAVE_RECEIVED_H264_STREAM)
 #if defined(MINIRTC_IOS)
-  std::string log_dir = std::string(getenv("TMPDIR")) + "/CrossDesk/";
+  std::string log_dir = std::string(getenv("TMPDIR")) + "/Virtualoff/";
 #else
-  std::string log_dir = std::string(getenv("HOME")) + "/Library/Logs/CrossDesk/";
+  std::string log_dir = std::string(getenv("HOME")) + "/Library/Logs/Virtualoff/";
   // Create directory if not exists
   std::string mkdir_cmd = "mkdir -p " + log_dir;
   system(mkdir_cmd.c_str());

@@ -18,9 +18,9 @@ COPY . .
 ARG ENGINE_SERVER_VERSION=v1.1.52-vo
 ENV XMAKE_ROOT=y GITHUB_REF_TYPE=tag GITHUB_REF_NAME=${ENGINE_SERVER_VERSION}
 RUN xmake f -m release --root -y && \
-    xmake b --root -y crossdesk_server && \
+    xmake b --root -y virtualoff_server && \
     mkdir -p dist && \
-    cp "$(find build -type f -path '*/release/crossdesk_server' | head -n 1)" dist/crossdesk_server
+    cp "$(find build -type f -path '*/release/virtualoff_server' | head -n 1)" dist/virtualoff_server
 
 FROM ubuntu:22.04
 ENV DEBIAN_FRONTEND=noninteractive
@@ -29,6 +29,6 @@ RUN apt-get update && \
     rm -rf /var/lib/apt/lists/*
 COPY --chmod=755 docker/start.sh /start.sh
 COPY --chmod=755 docker/generate_certs.sh /docker/generate_certs.sh
-COPY --chmod=755 --from=build /src/dist/crossdesk_server /crossdesk-server/crossdesk_server
-COPY src/admin/web /crossdesk-server/admin
+COPY --chmod=755 --from=build /src/dist/virtualoff_server /virtualoff-server/virtualoff_server
+COPY src/admin/web /virtualoff-server/admin
 ENTRYPOINT ["/start.sh"]

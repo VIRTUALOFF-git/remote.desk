@@ -11,7 +11,7 @@
 #include <optional>
 #include <string_view>
 
-namespace crossdesk {
+namespace virtualoff {
 
 // The desktop selector uses this order. Config files and the console use names.
 enum class KeepAwakeMode { off, ac, always };
@@ -28,6 +28,6 @@ constexpr std::optional<KeepAwakeMode> ParseKeepAwakeMode(std::string_view value
   return std::nullopt;
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

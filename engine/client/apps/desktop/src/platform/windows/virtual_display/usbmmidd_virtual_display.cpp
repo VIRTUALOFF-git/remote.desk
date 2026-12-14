@@ -23,7 +23,7 @@
 #include "rd_log.h"
 #include "../screen_capturer/display_presence.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 namespace {
 
@@ -136,11 +136,11 @@ bool WaitUntil(DWORD timeout_ms, Predicate predicate) {
   }
 }
 
-// The uninstaller removes the driver only when CrossDesk installed it, so a
+// The uninstaller removes the driver only when Virtualoff installed it, so a
 // driver the user set up for other software is left alone. The helper runs as
 // SYSTEM and the in-process path is elevated, so HKLM is writable here; a
 // failure only costs a stale device node after uninstall.
-void MarkUsbmmiddDriverInstalledByCrossDesk() {
+void MarkUsbmmiddDriverInstalledByVirtualoff() {
   HKEY key = nullptr;
   const LONG open = RegCreateKeyExW(
       HKEY_LOCAL_MACHINE, kUsbmmiddInstallMarkerKey, 0, nullptr, 0,
@@ -468,7 +468,7 @@ UsbmmiddPackage LocateUsbmmiddPackage() {
   UsbmmiddPackage package;
   const std::filesystem::path base = CurrentExecutableDirectory();
   if (base.empty()) return package;
-  // A 32-bit CrossDesk process can run on a 64-bit Windows installation.
+  // A 32-bit Virtualoff process can run on a 64-bit Windows installation.
   SYSTEM_INFO system{};
   GetNativeSystemInfo(&system);
   const auto installer_name = system.wProcessorArchitecture == PROCESSOR_ARCHITECTURE_INTEL
@@ -599,7 +599,7 @@ DWORD InstallUsbmmiddDriver(const UsbmmiddPackage& package, std::string* error) 
     return ERROR_INSTALL_FAILURE;
   }
   if (restart_required) {
-    MarkUsbmmiddDriverInstalledByCrossDesk();
+    MarkUsbmmiddDriverInstalledByVirtualoff();
     SetError(error, "usbmmidd_driver_restart_required");
     return ERROR_SUCCESS_REBOOT_REQUIRED;
   }
@@ -607,7 +607,7 @@ DWORD InstallUsbmmiddDriver(const UsbmmiddPackage& package, std::string* error) 
     SetError(error, "usbmmidd_driver_not_present_after_install");
     return ERROR_INSTALL_FAILURE;
   }
-  MarkUsbmmiddDriverInstalledByCrossDesk();
+  MarkUsbmmiddDriverInstalledByVirtualoff();
   return ERROR_SUCCESS;
 }
 
@@ -646,7 +646,7 @@ struct PrivacyMonitorMode {
 
   LONG Prepare(VirtualDisplayMode mode) {
     if (!ValidDisplayMode(mode)) return ERROR_INVALID_PARAMETER;
-    mutex = CreateMutexW(nullptr, FALSE, L"Global\\CrossDesk.UsbmmiddModeTable");
+    mutex = CreateMutexW(nullptr, FALSE, L"Global\\Virtualoff.UsbmmiddModeTable");
     if (!mutex) return GetLastError();
     const DWORD wait = WaitForSingleObject(mutex, 2000);
     locked = wait == WAIT_OBJECT_0 || wait == WAIT_ABANDONED;
@@ -884,4 +884,4 @@ bool ReleaseUsbmmiddDisplays(int count, std::string* error, UsbmmiddPlug* owner)
   return true;
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff

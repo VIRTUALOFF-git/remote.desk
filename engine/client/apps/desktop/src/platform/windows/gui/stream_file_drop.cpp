@@ -10,7 +10,7 @@
 #include "filesystem_utf8.h"
 #include "rd_log.h"
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
 
 bool Elevated() {
@@ -101,4 +101,4 @@ bool ConfirmWindowsFileDrop(HWND window, const std::string& prompt,
       MB_YESNO | MB_DEFBUTTON2 | MB_ICONQUESTION) == IDYES;
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff

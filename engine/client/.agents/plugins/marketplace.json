@@ -1,14 +1,14 @@
 {
-  "name": "crossdesk",
+  "name": "virtualoff",
   "interface": {
-    "displayName": "CrossDesk agent skills"
+    "displayName": "VIRTUALOFF Remote agent skills"
   },
   "plugins": [
     {
-      "name": "crossdesk",
+      "name": "virtualoff",
       "source": {
         "source": "local",
-        "path": "./plugins/crossdesk"
+        "path": "./plugins/virtualoff"
       },
       "policy": {
         "installation": "AVAILABLE",

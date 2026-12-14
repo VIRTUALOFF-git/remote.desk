@@ -6,7 +6,7 @@
 #include "audio_endpoint_defaults.h"
 #include "rd_log.h"
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
 using namespace audio_defaults;
 constexpr wchar_t kValue[] = L"SessionMicrophoneDefaults";
@@ -87,4 +87,4 @@ void SessionMicrophoneDefaults::Refresh() {
     snapshot_ = {};
   }
 }
-}  // namespace crossdesk
+}  // namespace virtualoff

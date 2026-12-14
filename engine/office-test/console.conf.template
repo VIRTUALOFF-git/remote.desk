@@ -6,8 +6,8 @@ server {
     http2 on;
     server_name _;
 
-    ssl_certificate     /certs/api.crossdesk.cn_bundle.crt;
-    ssl_certificate_key /certs/api.crossdesk.cn.key;
+    ssl_certificate     /certs/remote.virtualoff.ru_bundle.crt;
+    ssl_certificate_key /certs/remote.virtualoff.ru.key;
     ssl_protocols       TLSv1.2 TLSv1.3;
 
     root  /usr/share/nginx/html;

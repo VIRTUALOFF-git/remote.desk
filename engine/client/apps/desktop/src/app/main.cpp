@@ -1,5 +1,5 @@
 #ifdef _WIN32
-#ifdef CROSSDESK_DEBUG
+#ifdef VIRTUALOFF_DEBUG
 #pragma comment(linker, "/subsystem:\"console\"")
 #else
 #pragma comment(linker, "/subsystem:\"windows\" /entry:\"mainCRTStartup\"")
@@ -41,7 +41,7 @@
 #include "platform/single_instance.h"
 #include "rd_log.h"
 #include "render.h"
-#if CROSSDESK_HAS_UPDATER
+#if VIRTUALOFF_HAS_UPDATER
 #include "updater/update_platform.h"
 #endif
 
@@ -85,7 +85,7 @@ void EnsureConsoleForCli() {
 void PrintServiceCliUsage() {
   std::cout
       << "VIRTUALOFF Remote service management commands\n"
-      << "  --service-install    Install the sibling crossdesk_service.exe\n"
+      << "  --service-install    Install the sibling virtualoff_service.exe\n"
       << "  --service-repair     Update the service path and restart it\n"
       << "  --service-uninstall  Remove the installed Windows service\n"
       << "  --service-start      Start the Windows service\n"
@@ -104,7 +104,7 @@ void PrintServiceCliUsage() {
 }
 
 std::filesystem::path GetSiblingServiceExecutablePath() {
-  return crossdesk::platform::SiblingExecutablePath(L"crossdesk_service.exe");
+  return virtualoff::platform::SiblingExecutablePath(L"virtualoff_service.exe");
 }
 
 bool IsServiceCliCommand(const char* arg) {
@@ -131,20 +131,20 @@ bool IsServiceCliCommand(const char* arg) {
 void TryStartManagedWindowsService() {
   const auto service_path = GetSiblingServiceExecutablePath();
   const auto registration =
-      crossdesk::QueryCrossDeskServiceRegistration(service_path.wstring());
-  if (registration != crossdesk::ServiceRegistrationState::current) {
+      virtualoff::QueryVirtualoffServiceRegistration(service_path.wstring());
+  if (registration != virtualoff::ServiceRegistrationState::current) {
     // The optional portable service can be repaired from its existing prompt.
     // Never start a host belonging to a different copy on ordinary launch.
     return;
   }
 
-  if (crossdesk::SupportsServiceAutostart() && crossdesk::IsUnattendedEnabled() &&
-      !crossdesk::IsSharedIdentityServiceConfigured()) {
-    if (!crossdesk::RepairCrossDeskService(service_path.wstring()))
-      crossdesk::get_logger()->warn("Could not prepare the service for shared-identity migration");
+  if (virtualoff::SupportsServiceAutostart() && virtualoff::IsUnattendedEnabled() &&
+      !virtualoff::IsSharedIdentityServiceConfigured()) {
+    if (!virtualoff::RepairVirtualoffService(service_path.wstring()))
+      virtualoff::get_logger()->warn("Could not prepare the service for shared-identity migration");
     return;
   }
-  crossdesk::StartCrossDeskService();
+  virtualoff::StartVirtualoffService();
 }
 
 int HandleServiceCliCommand(const std::string& command) {
@@ -156,17 +156,17 @@ int HandleServiceCliCommand(const std::string& command) {
   }
 
   if (command.rfind("--unattended-", 0) == 0) {
-    if (!crossdesk::IsAdministratorProcess()) {
+    if (!virtualoff::IsAdministratorProcess()) {
       std::cerr << "Run this command from an administrator terminal.\n";
       return 1;
     }
     if (command == "--unattended-status") {
-      std::cout << crossdesk::ReadUnattendedStatus() << '\n';
+      std::cout << virtualoff::ReadUnattendedStatus() << '\n';
       return 0;
     }
     const bool enabled = command == "--unattended-enable";
     std::string error;
-    if (!crossdesk::SetServiceAutostart(enabled, error)) {
+    if (!virtualoff::SetServiceAutostart(enabled, error)) {
       std::cerr << error << '\n';
       return 1;
     }
@@ -179,7 +179,7 @@ int HandleServiceCliCommand(const std::string& command) {
   if (command == "--service-repair") {
     std::filesystem::path service_path = GetSiblingServiceExecutablePath();
     if (service_path.empty()) {
-      std::cerr << "Failed to locate crossdesk_service.exe" << std::endl;
+      std::cerr << "Failed to locate virtualoff_service.exe" << std::endl;
       return 1;
     }
     if (!std::filesystem::exists(service_path)) {
@@ -188,59 +188,59 @@ int HandleServiceCliCommand(const std::string& command) {
       return 1;
     }
 
-    const bool success = crossdesk::RepairCrossDeskService(service_path.wstring());
+    const bool success = virtualoff::RepairVirtualoffService(service_path.wstring());
     std::cout << (success ? "install ok" : "install failed") << std::endl;
     return success ? 0 : 1;
   }
 
   if (command == "--purge-unattended-profile" || command == "--purge-local-data") {
-    crossdesk::platform::SingleInstanceGuard gui;
+    virtualoff::platform::SingleInstanceGuard gui;
     std::string error;
-    if (gui.TryAcquire(crossdesk::platform::InstanceRole::kClient, error) !=
-            crossdesk::platform::InstanceResult::kAcquired ||
-        crossdesk::SharedHostIdentity::GuiPresent() ||
-        crossdesk::QueryCrossDeskServiceRegistration(GetSiblingServiceExecutablePath().wstring()) !=
-            crossdesk::ServiceRegistrationState::not_installed) {
-      std::cerr << "Close CrossDesk and remove its service before deleting the machine profile.\n";
+    if (gui.TryAcquire(virtualoff::platform::InstanceRole::kClient, error) !=
+            virtualoff::platform::InstanceResult::kAcquired ||
+        virtualoff::SharedHostIdentity::GuiPresent() ||
+        virtualoff::QueryVirtualoffServiceRegistration(GetSiblingServiceExecutablePath().wstring()) !=
+            virtualoff::ServiceRegistrationState::not_installed) {
+      std::cerr << "Close VIRTUALOFF Remote and remove its service before deleting the machine profile.\n";
       return 1;
     }
     const auto result = command == "--purge-local-data"
-        ? crossdesk::RemoveUninstallData()
-        : crossdesk::unattended_detail::RemovePrivateDirectory(crossdesk::UnattendedDataPath());
-    if (result) std::cerr << "Could not delete CrossDesk data (Win32 " << result << ").\n";
+        ? virtualoff::RemoveUninstallData()
+        : virtualoff::unattended_detail::RemovePrivateDirectory(virtualoff::UnattendedDataPath());
+    if (result) std::cerr << "Could not delete VIRTUALOFF Remote data (Win32 " << result << ").\n";
     return static_cast<int>(result);
   }
 
   if (command == "--service-uninstall") {
-    bool success = crossdesk::UninstallCrossDeskService();
+    bool success = virtualoff::UninstallVirtualoffService();
     std::cout << (success ? "uninstall ok" : "uninstall failed") << std::endl;
     return success ? 0 : 1;
   }
 
   if (command == "--service-start") {
-    bool success = crossdesk::StartCrossDeskService();
+    bool success = virtualoff::StartVirtualoffService();
     std::cout << (success ? "start ok" : "start failed") << std::endl;
     return success ? 0 : 1;
   }
 
   if (command == "--service-stop") {
-    bool success = crossdesk::StopCrossDeskService();
+    bool success = virtualoff::StopVirtualoffService();
     std::cout << (success ? "stop ok" : "stop failed") << std::endl;
     return success ? 0 : 1;
   }
 
   if (command == "--service-sas") {
-    std::cout << crossdesk::QueryCrossDeskService("sas") << std::endl;
+    std::cout << virtualoff::QueryVirtualoffService("sas") << std::endl;
     return 0;
   }
 
   if (command == "--service-ping") {
-    std::cout << crossdesk::QueryCrossDeskService("ping") << std::endl;
+    std::cout << virtualoff::QueryVirtualoffService("ping") << std::endl;
     return 0;
   }
 
   if (command == "--service-status") {
-    std::cout << crossdesk::QueryCrossDeskService("status") << std::endl;
+    std::cout << virtualoff::QueryVirtualoffService("status") << std::endl;
     return 0;
   }
 
@@ -258,25 +258,25 @@ static bool HasArgument(int argc, char* argv[], const char* argument) {
   return false;
 }
 
-static crossdesk::platform::InstanceResult AcquireInstance(
-    crossdesk::platform::SingleInstanceGuard& guard,
-    crossdesk::platform::InstanceRole role) {
+static virtualoff::platform::InstanceResult AcquireInstance(
+    virtualoff::platform::SingleInstanceGuard& guard,
+    virtualoff::platform::InstanceRole role) {
   std::string error;
   const auto result = guard.TryAcquire(role, error);
-  if (result == crossdesk::platform::InstanceResult::kAlreadyRunning) {
+  if (result == virtualoff::platform::InstanceResult::kAlreadyRunning) {
     std::cerr << "VIRTUALOFF Remote is already running for this user.\n";
-  } else if (result == crossdesk::platform::InstanceResult::kError) {
+  } else if (result == virtualoff::platform::InstanceResult::kError) {
     std::cerr << "VIRTUALOFF Remote cannot start: " << error << '\n';
   }
   return result;
 }
 
 static int ExitForExistingInstance(
-    crossdesk::platform::InstanceResult result, bool interactive_launch) {
+    virtualoff::platform::InstanceResult result, bool interactive_launch) {
   if (interactive_launch &&
-      result == crossdesk::platform::InstanceResult::kAlreadyRunning) {
+      result == virtualoff::platform::InstanceResult::kAlreadyRunning) {
     std::string error;
-    if (!crossdesk::platform::RequestInstanceActivation(error)) {
+    if (!virtualoff::platform::RequestInstanceActivation(error)) {
       std::cerr << error << '\n';
 #ifdef _WIN32
       MessageBoxW(nullptr,
@@ -287,27 +287,27 @@ static int ExitForExistingInstance(
 #endif
     }
   }
-  return result == crossdesk::platform::InstanceResult::kAlreadyRunning ? 0 : 1;
+  return result == virtualoff::platform::InstanceResult::kAlreadyRunning ? 0 : 1;
 }
 
 static int RunApplication(int argc, char* argv[], bool login_launch) {
   // The instance guards are held before any configuration or logger is opened.
-  auto path_manager = std::make_unique<crossdesk::PathManager>("CrossDesk");
-  crossdesk::InitLogger(path_manager->GetLogPath());
+  auto path_manager = std::make_unique<virtualoff::PathManager>("Virtualoff");
+  virtualoff::InitLogger(path_manager->GetLogPath());
 
 #ifdef _WIN32
-#if CROSSDESK_PORTABLE
+#if VIRTUALOFF_PORTABLE
   // The first configuration save runs before the GUI creates its cache.
   path_manager->CreateDirectories(path_manager->GetCachePath());
 #endif
-  crossdesk::get_logger()->info(
-      "CrossDesk executable: {}",
-      std::filesystem::path(crossdesk::platform::CurrentExecutablePath()).u8string());
+  virtualoff::get_logger()->info(
+      "VIRTUALOFF Remote executable: {}",
+      std::filesystem::path(virtualoff::platform::CurrentExecutablePath()).u8string());
 #endif
 
   if (HasArgument(argc, argv, "--child")) {
     // Compatibility with a supervisor from an older, still-running build.
-    crossdesk::Render render;
+    virtualoff::Render render;
     return render.Run(login_launch);
   }
 
@@ -316,12 +316,12 @@ static int RunApplication(int argc, char* argv[], bool login_launch) {
 #endif
 
   // Keep the startup configuration: loading it also repairs invalid settings.
-  auto config = std::make_unique<crossdesk::ConfigCenter>(
+  auto config = std::make_unique<virtualoff::ConfigCenter>(
       path_manager->GetCachePath() / "config.ini");
   bool enable_daemon = config->IsEnableDaemon();
 #if defined(__APPLE__) || (defined(__linux__) && !defined(__OHOS__))
   if (!config->MigrateAutostart()) {
-    crossdesk::get_logger()->warn(
+    virtualoff::get_logger()->warn(
         "Could not migrate the legacy autostart entry");
   }
 #endif
@@ -330,27 +330,27 @@ static int RunApplication(int argc, char* argv[], bool login_launch) {
   // The headless supervisor owns the display and application lifetime. A
   // detached daemon would outlive its display; systemd can restart the whole
   // session instead.
-  if (std::getenv("CROSSDESK_HEADLESS_ACTIVE") ||
-      crossdesk::HeadlessConsole::Instance().active()) enable_daemon = false;
+  if (std::getenv("VIRTUALOFF_HEADLESS_ACTIVE") ||
+      virtualoff::HeadlessConsole::Instance().active()) enable_daemon = false;
 
-  auto& runtime_daemon = crossdesk::platform::LinuxRuntimeDaemon::Instance();
+  auto& runtime_daemon = virtualoff::platform::LinuxRuntimeDaemon::Instance();
   runtime_daemon.Initialize(
-      argc, argv, !std::getenv("CROSSDESK_HEADLESS_ACTIVE") &&
-                      !crossdesk::HeadlessConsole::Instance().active());
+      argc, argv, !std::getenv("VIRTUALOFF_HEADLESS_ACTIVE") &&
+                      !virtualoff::HeadlessConsole::Instance().active());
 #elif defined(_WIN32)
-  auto& runtime_daemon = crossdesk::platform::WindowsRuntimeDaemon::Instance();
+  auto& runtime_daemon = virtualoff::platform::WindowsRuntimeDaemon::Instance();
   runtime_daemon.Initialize();
 #elif defined(__APPLE__)
-  auto& runtime_daemon = crossdesk::platform::MacRuntimeDaemon::Instance();
+  auto& runtime_daemon = virtualoff::platform::MacRuntimeDaemon::Instance();
   runtime_daemon.Initialize(argc, argv);
 #endif
 #if defined(__linux__) || defined(_WIN32) || defined(__APPLE__)
   std::string daemon_error;
   if (!runtime_daemon.SetEnabled(enable_daemon, daemon_error)) {
-    crossdesk::get_logger()->warn("Could not start daemon: {}", daemon_error);
+    virtualoff::get_logger()->warn("Could not start daemon: {}", daemon_error);
   }
 #endif
-  crossdesk::Render render(std::move(config));
+  virtualoff::Render render(std::move(config));
   const int result = render.Run(login_launch);
 #if defined(__linux__) || defined(_WIN32) || defined(__APPLE__)
   runtime_daemon.Shutdown(result != 0);
@@ -361,49 +361,49 @@ static int RunApplication(int argc, char* argv[], bool login_launch) {
 int main(int argc, char* argv[]) {
 #ifdef _WIN32
   if (argc > 1 && std::strcmp(argv[1], "--windows-privacy-display-guard") == 0) {
-    crossdesk::PathManager paths("CrossDesk");
-    crossdesk::InitLogger(paths.GetLogPath(), "crossdesk-display-guard");
-    return crossdesk::RunWindowsPrivacyDisplayGuard(argc, argv);
+    virtualoff::PathManager paths("Virtualoff");
+    virtualoff::InitLogger(paths.GetLogPath(), "virtualoff-display-guard");
+    return virtualoff::RunWindowsPrivacyDisplayGuard(argc, argv);
   }
 #endif
 #ifdef __APPLE__
   if (argc == 2 && std::strcmp(argv[1], "--mac-privacy-display-guard") == 0) {
-    crossdesk::PathManager paths("CrossDesk");
-    crossdesk::InitLogger(paths.GetLogPath(), "crossdesk-display-guard");
-    return crossdesk::RunMacPrivacyDisplayGuard();
+    virtualoff::PathManager paths("Virtualoff");
+    virtualoff::InitLogger(paths.GetLogPath(), "virtualoff-display-guard");
+    return virtualoff::RunMacPrivacyDisplayGuard();
   }
 #endif
 #if defined(__APPLE__) || (defined(__linux__) && !defined(__OHOS__))
   if (argc == 2 && std::strcmp(argv[1], "--autostart-migrate") == 0) {
-    crossdesk::PathManager paths("CrossDesk");
+    virtualoff::PathManager paths("Virtualoff");
     const auto config = paths.GetCachePath() / "config.ini";
     std::error_code error;
     if (!std::filesystem::exists(config, error))
-      return !error && crossdesk::platform::MigrateLegacyAutostart("CrossDesk") ? 0 : 1;
-    crossdesk::platform::SingleInstanceGuard client;
+      return !error && virtualoff::platform::MigrateLegacyAutostart("Virtualoff") ? 0 : 1;
+    virtualoff::platform::SingleInstanceGuard client;
     std::string reason;
-    const auto acquired = client.TryAcquire(crossdesk::platform::InstanceRole::kClient, reason);
-    if (acquired == crossdesk::platform::InstanceResult::kError) return 1;
-    crossdesk::InitLogger(paths.GetLogPath(), "crossdesk-autostart-cli");
-    return crossdesk::ConfigCenter::MigrateAutostartFromFile(
-        config.string(), acquired == crossdesk::platform::InstanceResult::kAlreadyRunning) ? 0 : 1;
+    const auto acquired = client.TryAcquire(virtualoff::platform::InstanceRole::kClient, reason);
+    if (acquired == virtualoff::platform::InstanceResult::kError) return 1;
+    virtualoff::InitLogger(paths.GetLogPath(), "virtualoff-autostart-cli");
+    return virtualoff::ConfigCenter::MigrateAutostartFromFile(
+        config.string(), acquired == virtualoff::platform::InstanceResult::kAlreadyRunning) ? 0 : 1;
   }
 #endif
 #ifdef __APPLE__
   if (argc >= 2 &&
-      std::strcmp(argv[1], crossdesk::platform::kMacDaemonArgument) == 0) {
-    return crossdesk::platform::RunMacRuntimeDaemon(argc, argv);
+      std::strcmp(argv[1], virtualoff::platform::kMacDaemonArgument) == 0) {
+    return virtualoff::platform::RunMacRuntimeDaemon(argc, argv);
   }
 #endif
 #ifdef _WIN32
   if (argc >= 2 &&
-      std::strcmp(argv[1], crossdesk::platform::kWindowsDaemonArgument) == 0) {
-    return crossdesk::platform::RunWindowsRuntimeDaemon();
+      std::strcmp(argv[1], virtualoff::platform::kWindowsDaemonArgument) == 0) {
+    return virtualoff::platform::RunWindowsRuntimeDaemon();
   }
   // Apply in every GUI process, including legacy --child launches. The watcher
   // keeps the default shutdown priority so it ends before this remote host.
-  const DWORD shutdown_error = crossdesk::ConfigureWindowsShutdownOrder(
-      crossdesk::WindowsShutdownRole::host);
+  const DWORD shutdown_error = virtualoff::ConfigureWindowsShutdownOrder(
+      virtualoff::WindowsShutdownRole::host);
   if (shutdown_error != ERROR_SUCCESS) {
     std::cerr << "Could not configure Windows host shutdown order, error="
               << shutdown_error << '\n';
@@ -412,22 +412,22 @@ int main(int argc, char* argv[]) {
 #ifdef __linux__
   // Run before GUI, configuration, logging or display initialization.
   if (argc >= 2 &&
-      std::strcmp(argv[1], crossdesk::platform::kLinuxDaemonArgument) == 0) {
-    return crossdesk::platform::RunLinuxRuntimeDaemon(argc, argv);
+      std::strcmp(argv[1], virtualoff::platform::kLinuxDaemonArgument) == 0) {
+    return virtualoff::platform::RunLinuxRuntimeDaemon(argc, argv);
   }
   if (argc == 2 &&
-      std::strcmp(argv[1], crossdesk::kLinuxPrivacyGuardArgument) == 0) {
-    return crossdesk::RunLinuxPrivacyGuard();
+      std::strcmp(argv[1], virtualoff::kLinuxPrivacyGuardArgument) == 0) {
+    return virtualoff::RunLinuxPrivacyGuard();
   }
-  auto& console = crossdesk::HeadlessConsole::Instance();
+  auto& console = virtualoff::HeadlessConsole::Instance();
   if (argc == 2 && std::strcmp(argv[1], "--headless-help") == 0) {
-    crossdesk::PathManager paths("CrossDesk");
+    virtualoff::PathManager paths("Virtualoff");
     CSimpleIniA config;
     config.SetUnicode(true);
     config.LoadFile((paths.GetCachePath() / "config.ini").string().c_str());
     const auto language = config.GetLongValue(
-        "Settings", "language", crossdesk::ConfigCenter::kSystemLanguageSetting);
-    console.SetLanguage(static_cast<int>(crossdesk::ConfigCenter::LanguageFromSetting(language)));
+        "Settings", "language", virtualoff::ConfigCenter::kSystemLanguageSetting);
+    console.SetLanguage(static_cast<int>(virtualoff::ConfigCenter::LanguageFromSetting(language)));
     std::cout << console.Text("console_cli_help");
     return 0;
   }
@@ -436,18 +436,18 @@ int main(int argc, char* argv[]) {
   if (argc > 1 && std::strcmp(argv[1], "--unattended-host") == 0) {
     // Internal service entry point: never elevate an ordinary invocation into
     // a SYSTEM host, and never open the GUI or the per-user daemon here.
-    if (argc != 4 || !crossdesk::IsLocalSystemProcess() ||
-        !crossdesk::RepairUnattendedDirectory(false) ||
-        (!crossdesk::IsUnattendedEnabled() &&
-         !crossdesk::SharedHostIdentity::GuiPresent()))
+    if (argc != 4 || !virtualoff::IsLocalSystemProcess() ||
+        !virtualoff::RepairUnattendedDirectory(false) ||
+        (!virtualoff::IsUnattendedEnabled() &&
+         !virtualoff::SharedHostIdentity::GuiPresent()))
       return 1;
     const std::string name(argv[2]);
-    if (name.rfind("Global\\CrossDeskUnattendedStop-", 0) != 0) return 1;
+    if (name.rfind("Global\\VirtualoffUnattendedStop-", 0) != 0) return 1;
     const std::wstring wide_name(name.begin(), name.end());
     HANDLE stop = OpenEventW(SYNCHRONIZE, FALSE, wide_name.c_str());
     if (!stop) return 1;
     const std::string lifetime_name(argv[3]);
-    crossdesk::ServiceLifetimeWatcher lifetime;
+    virtualoff::ServiceLifetimeWatcher lifetime;
     if (!lifetime.Start(
             std::wstring(lifetime_name.begin(), lifetime_name.end()))) {
       CloseHandle(stop);
@@ -455,14 +455,14 @@ int main(int argc, char* argv[]) {
     }
     // Runtime members can log during construction. Select the protected host
     // log before constructing Render, not after its logger has already opened.
-    const auto log_directory = crossdesk::UnattendedLogPath();
+    const auto log_directory = virtualoff::UnattendedLogPath();
     if (log_directory.empty()) {
       CloseHandle(stop);
       return 1;
     }
-    crossdesk::InitLogger(log_directory);
-    crossdesk::UnattendedPower power(wide_name);
-    crossdesk::Render render;
+    virtualoff::InitLogger(log_directory);
+    virtualoff::UnattendedPower power(wide_name);
+    virtualoff::Render render;
     const int result = render.RunUnattended(stop, power);
     CloseHandle(stop);
     return result;
@@ -470,68 +470,68 @@ int main(int argc, char* argv[]) {
   // Installer maintenance must not start the GUI or the process supervisor.
   if (argc == 2 && (std::strcmp(argv[1], "--install-display-driver") == 0 ||
                     std::strcmp(argv[1], "--install-audio-driver") == 0)) {
-    if (!crossdesk::IsAdministratorProcess()) return ERROR_ELEVATION_REQUIRED;
-    crossdesk::PathManager paths("CrossDesk");
-    crossdesk::InitLogger(paths.GetLogPath(), "crossdesk-driver-setup");
+    if (!virtualoff::IsAdministratorProcess()) return ERROR_ELEVATION_REQUIRED;
+    virtualoff::PathManager paths("Virtualoff");
+    virtualoff::InitLogger(paths.GetLogPath(), "virtualoff-driver-setup");
     if (std::strcmp(argv[1], "--install-audio-driver") == 0)
-      return static_cast<int>(crossdesk::InstallVbCableDriver());
+      return static_cast<int>(virtualoff::InstallVbCableDriver());
     std::string error;
-    const auto result = crossdesk::InstallUsbmmiddDriver(crossdesk::LocateUsbmmiddPackage(), &error);
-    if (!error.empty()) crossdesk::get_logger()->warn("Virtual display driver setup: {}", error);
+    const auto result = virtualoff::InstallUsbmmiddDriver(virtualoff::LocateUsbmmiddPackage(), &error);
+    if (!error.empty()) virtualoff::get_logger()->warn("Virtual display driver setup: {}", error);
     return static_cast<int>(result);
   }
   if (argc == 2 && (std::strcmp(argv[1], "--autostart-migrate") == 0 ||
                     std::strcmp(argv[1], "--autostart-uninstall") == 0)) {
-    crossdesk::PathManager paths("CrossDesk");
-    crossdesk::InitLogger(paths.GetLogPath(),
-                          "crossdesk-autostart-cli");
+    virtualoff::PathManager paths("Virtualoff");
+    virtualoff::InitLogger(paths.GetLogPath(),
+                          "virtualoff-autostart-cli");
     std::string migration_error;
     const bool success =
         std::strcmp(argv[1], "--autostart-migrate") == 0
-            ? crossdesk::MigrateServiceAutostart(false, migration_error)
-            : crossdesk::platform::RemoveInstalledAutostart("CrossDesk");
+            ? virtualoff::MigrateServiceAutostart(false, migration_error)
+            : virtualoff::platform::RemoveInstalledAutostart("Virtualoff");
     return success ? 0 : 1;
   }
   if (argc == 2 &&
-      std::strcmp(argv[1], crossdesk::kSlintRendererProbeArgument) == 0) {
-    return crossdesk::RunSlintRendererProbe();
+      std::strcmp(argv[1], virtualoff::kSlintRendererProbeArgument) == 0) {
+    return virtualoff::RunSlintRendererProbe();
   }
   if (argc > 1 && IsServiceCliCommand(argv[1])) {
     EnsureConsoleForCli();
     if (std::strcmp(argv[1], "--service-install") == 0) {
-      return crossdesk::RunServiceInstallCommand(GetSiblingServiceExecutablePath().wstring());
+      return virtualoff::RunServiceInstallCommand(GetSiblingServiceExecutablePath().wstring());
     }
-    crossdesk::platform::SingleInstanceGuard cli_instance;
+    virtualoff::platform::SingleInstanceGuard cli_instance;
     // Unattended changes acquire this lease in the shared GUI/CLI entry point.
     const bool unattended_change = std::strcmp(argv[1], "--unattended-enable") == 0 ||
         std::strcmp(argv[1], "--unattended-disable") == 0;
     if (!unattended_change &&
-        AcquireInstance(cli_instance, crossdesk::platform::InstanceRole::kServiceCli) !=
-            crossdesk::platform::InstanceResult::kAcquired) return 1;
+        AcquireInstance(cli_instance, virtualoff::platform::InstanceRole::kServiceCli) !=
+            virtualoff::platform::InstanceResult::kAcquired) return 1;
     // The uninstaller removes the log directory, so never open a sink in it.
     if (std::strcmp(argv[1], "--purge-local-data") != 0) {
-      crossdesk::PathManager paths("CrossDesk");
-      crossdesk::InitLogger(paths.GetLogPath(), "crossdesk-service-cli");
+      virtualoff::PathManager paths("Virtualoff");
+      virtualoff::InitLogger(paths.GetLogPath(), "virtualoff-service-cli");
     }
     return HandleServiceCliCommand(argv[1]);
   }
 #endif
 
-  using crossdesk::platform::InstanceResult;
-#if CROSSDESK_HAS_UPDATER
+  using virtualoff::platform::InstanceResult;
+#if VIRTUALOFF_HAS_UPDATER
   // Installer CLI commands above stay available during maintenance. Ordinary
   // launches (including daemon restarts) must not reopen the installation.
   try {
-    if (crossdesk::updater::MaintenanceActive(crossdesk::updater::ExecutablePath()))
+    if (virtualoff::updater::MaintenanceActive(virtualoff::updater::ExecutablePath()))
       return 0;
   } catch (const std::exception& error) {
     std::cerr << "Cannot check update maintenance: " << error.what() << '\n';
     return 1;
   }
 #endif
-  using crossdesk::platform::InstanceRole;
-  crossdesk::platform::SingleInstanceGuard launcher_instance;
-  crossdesk::platform::SingleInstanceGuard client_instance;
+  using virtualoff::platform::InstanceRole;
+  virtualoff::platform::SingleInstanceGuard launcher_instance;
+  virtualoff::platform::SingleInstanceGuard client_instance;
   const bool login_launch = HasArgument(argc, argv, "--autostart");
   const bool child = HasArgument(argc, argv, "--child");
   if (!child) {
@@ -544,9 +544,9 @@ int main(int argc, char* argv[]) {
     return ExitForExistingInstance(result, !child && !login_launch);
 
 #ifdef __linux__
-  const int exit_code = crossdesk::RunWithLinuxDisplay(
+  const int exit_code = virtualoff::RunWithLinuxDisplay(
       argc, argv, [&] { return RunApplication(argc, argv, login_launch); }, [&] {
-        crossdesk::PathManager paths("CrossDesk");
+        virtualoff::PathManager paths("Virtualoff");
         if (console.Enable(paths.GetLogPath(), paths.GetCachePath() / "config.ini")) return true;
         std::cerr << "无法初始化日志或控制台，启动失败。\n";
         return false;
@@ -561,7 +561,7 @@ int main(int argc, char* argv[]) {
   try {
     return RunApplication(argc, argv, login_launch);
   } catch (const std::exception& error) {
-    crossdesk::platform::WindowsRuntimeDaemon::Instance().Shutdown(false);
+    virtualoff::platform::WindowsRuntimeDaemon::Instance().Shutdown(false);
     std::string message = "VIRTUALOFF Remote could not continue.\n\n";
     message += error.what();
     if (const auto* system = dynamic_cast<const std::system_error*>(&error)) {
@@ -569,7 +569,7 @@ int main(int argc, char* argv[]) {
                  std::to_string(system->code().value()) + ")";
     }
     try {
-      crossdesk::get_logger()->error("{}", message);
+      virtualoff::get_logger()->error("{}", message);
     } catch (const std::exception&) {
       // The failure itself may have prevented the file logger from opening.
       std::cerr << message << '\n';

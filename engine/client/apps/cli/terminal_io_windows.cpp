@@ -16,7 +16,7 @@
 #include <sys/stat.h>
 #include <thread>
 
-namespace crossdesk::cli {
+namespace virtualoff::cli {
 std::atomic<int> interrupted{0};
 namespace {
 int console_output = -1;
@@ -485,7 +485,7 @@ std::string Logs() {
   SECURITY_ATTRIBUTES security{sizeof(SECURITY_ATTRIBUTES), descriptor, FALSE};
   std::random_device random;
   for (int attempt = 0; attempt < 10; ++attempt) {
-    std::wstring path = std::wstring(root) + L"crossdesk-cli-" +
+    std::wstring path = std::wstring(root) + L"virtualoff-cli-" +
                         std::to_wstring(random()) + L"-" +
                         std::to_wstring(random());
     if (CreateDirectoryW(path.c_str(), &security))
@@ -495,5 +495,5 @@ std::string Logs() {
   }
   throw std::runtime_error("cannot create private log directory");
 }
-} // namespace crossdesk::cli
+} // namespace virtualoff::cli
 #endif

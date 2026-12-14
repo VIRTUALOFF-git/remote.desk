@@ -5,7 +5,7 @@
     module.exports = api;
   }
   if (root) {
-    root.CrossDeskTurnCredentials = api;
+    root.VirtualoffTurnCredentials = api;
   }
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";

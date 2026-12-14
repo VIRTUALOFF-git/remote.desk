@@ -9,7 +9,7 @@
 
 #include <cstdint>
 
-namespace crossdesk {
+namespace virtualoff {
 
 // Management-thread policy. Debounce mode changes and bound retries after a
 // failed install. Capture progress is intentionally separate from DXGI retries.
@@ -83,6 +83,6 @@ class DisplayReturnRecovery {
   uint64_t gpu_since_ = 0;
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

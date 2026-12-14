@@ -6,8 +6,8 @@ set -eu
 
 src="${RENEWED_LINEAGE:?RENEWED_LINEAGE is not set (run only as certbot deploy hook)}"
 dst=/engine-certs
-bundle="$dst/api.crossdesk.cn_bundle.crt"
-key="$dst/api.crossdesk.cn.key"
+bundle="$dst/remote.virtualoff.ru_bundle.crt"
+key="$dst/remote.virtualoff.ru.key"
 
 mkdir -p "$dst"
 umask 077
@@ -18,5 +18,5 @@ chmod 644 "$bundle.tmp"
 mv -f "$key.tmp" "$key"
 mv -f "$bundle.tmp" "$bundle"
 # Запасной самоподписанный корень больше не нужен — программы доверяют Let's Encrypt.
-rm -f "$dst/api.crossdesk.cn_root.crt"
+rm -f "$dst/remote.virtualoff.ru_root.crt"
 echo "Сертификат установлен: $(date -u +%Y-%m-%dT%H:%M:%SZ)"

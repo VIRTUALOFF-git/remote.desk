@@ -168,5 +168,5 @@
 
     abort() { this.fail(false); }
   }
-  window.CrossDeskDownloadWriter = DownloadWriter;
+  window.VirtualoffDownloadWriter = DownloadWriter;
 })();

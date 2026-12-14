@@ -12,7 +12,7 @@
 
 #include "ui/ui_theme.h"
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
 constexpr wchar_t kDwm[] = L"Software\\Microsoft\\Windows\\DWM";
 constexpr wchar_t kPersonalize[] =
@@ -357,4 +357,4 @@ bool ConfigureWindowsStreamTitlebar(const slint::ComponentHandle<Window>& stream
 template bool ConfigureWindowsStreamTitlebar(const slint::ComponentHandle<ui::StreamWindow>&);
 template bool ConfigureWindowsStreamTitlebar(const slint::ComponentHandle<ui::DisplayWindow>&);
 
-}  // namespace crossdesk
+}  // namespace virtualoff

@@ -31,7 +31,7 @@
 #include "platform/linux/headless/headless_console.h"
 #endif
 
-namespace crossdesk {
+namespace virtualoff {
 
 GuiRuntime::GuiRuntime()
     : clipboard_(*this), devices_(*this), transfers_(*this), settings_(*this),
@@ -219,15 +219,15 @@ void GuiRuntime::SendRemoteInput(RemoteAction action, float wheel_delta, bool pr
 #ifdef _WIN32
 namespace {
 bool StartSharedHostService(bool offer_repair, std::string& error) {
-  const auto service = platform::SiblingExecutablePath(L"crossdesk_service.exe");
+  const auto service = platform::SiblingExecutablePath(L"virtualoff_service.exe");
   DWORD query_error = ERROR_SUCCESS;
-  switch (QueryCrossDeskServiceRegistration(service.wstring(), &query_error)) {
+  switch (QueryVirtualoffServiceRegistration(service.wstring(), &query_error)) {
     case ServiceRegistrationState::current:
-      if (StartAndWaitForCrossDeskService()) return true;
-      error = "The CrossDesk service did not start or respond";
+      if (StartAndWaitForVirtualoffService()) return true;
+      error = "The VIRTUALOFF Remote service did not start or respond";
       return false;
     case ServiceRegistrationState::query_failed:
-      error = "Cannot query the CrossDesk service registration (Windows error " +
+      error = "Cannot query the VIRTUALOFF Remote service registration (Windows error " +
               std::to_string(query_error) + ")";
       return false;
     case ServiceRegistrationState::not_installed:
@@ -247,10 +247,10 @@ bool StartSharedHostService(bool offer_repair, std::string& error) {
         if (error.empty()) error = "Another service configuration is in progress";
         return false;
       }
-      if (RepairCrossDeskService(service.wstring())) return true;
+      if (RepairVirtualoffService(service.wstring())) return true;
     }
   }
-  error = "Repair the service from this installation with CrossDesk.exe --service-repair";
+  error = "Repair the service from this installation with Virtualoff.exe --service-repair";
   return false;
 }
 }  // namespace
@@ -314,9 +314,9 @@ bool GuiRuntime::AttachExistingGuiIdentity(bool interactive, std::string& error)
   if (identity->OwnsRegistration()) {
     // The GUI owns RTC, but the installed service still assists secure desktops.
     // The standalone marker prevents the service from launching a second ID host.
-    const auto service = platform::SiblingExecutablePath(L"crossdesk_service.exe");
-    if (QueryCrossDeskServiceRegistration(service.wstring()) == ServiceRegistrationState::current &&
-        !StartAndWaitForCrossDeskService())
+    const auto service = platform::SiblingExecutablePath(L"virtualoff_service.exe");
+    if (QueryVirtualoffServiceRegistration(service.wstring()) == ServiceRegistrationState::current &&
+        !StartAndWaitForVirtualoffService())
       LOG_WARN("Desktop started without Windows secure desktop service assistance");
     shared_identity_ = std::move(identity);
     LOG_INFO("Manual desktop owns shared device registration");
@@ -714,4 +714,4 @@ void GuiRuntime::HandleRecentConnections() {
     }
   }
 }
-} // namespace crossdesk
+} // namespace virtualoff

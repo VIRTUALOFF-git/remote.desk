@@ -1,0 +1,23 @@
+{
+  "name": "virtualoff",
+  "displayName": "Virtualoff",
+  "version": "0.1.0",
+  "description": "Teach coding agents to use and contribute to VIRTUALOFF Remote: desktop remote control, terminal CLI, MCP tools, builds, and self-hosting.",
+  "author": {
+    "name": "kunkundi",
+    "url": "https://github.com/kunkundi"
+  },
+  "homepage": "https://remote.virtualoff.ru/",
+  "repository": "https://github.com/VIRTUALOFF-git/remote.desk",
+  "license": "GPL-3.0-only",
+  "keywords": [
+    "virtualoff",
+    "remote-desktop",
+    "webrtc",
+    "cli",
+    "mcp",
+    "self-hosting",
+    "agent-skills"
+  ],
+  "icon": "./logo.png"
+}

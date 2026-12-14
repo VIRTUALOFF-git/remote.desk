@@ -14,7 +14,7 @@
 #include <mutex>
 #include <string>
 
-namespace crossdesk {
+namespace virtualoff {
 
 // Credential snapshots live in the administrator/SYSTEM-only machine root.
 // Each process imports them into its own user-only identity store. SYSTEM
@@ -61,6 +61,6 @@ class SharedHostIdentity {
   std::mutex mutex_;
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

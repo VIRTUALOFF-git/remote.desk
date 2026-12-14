@@ -40,7 +40,7 @@ bool Verify(const std::string& id, const std::string& public_key,
       EVP_PKEY_new_raw_public_key(EVP_PKEY_ED25519, nullptr, raw_key.data(), raw_key.size()),
       EVP_PKEY_free);
   std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)> context(EVP_MD_CTX_new(), EVP_MD_CTX_free);
-  const auto transcript = json::array({"crossdesk.device-login.v1", id, public_key, nonce}).dump();
+  const auto transcript = json::array({"virtualoff.device-login.v1", id, public_key, nonce}).dump();
   return key && context &&
       EVP_DigestVerifyInit(context.get(), nullptr, nullptr, nullptr, key.get()) == 1 &&
       EVP_DigestVerify(context.get(), raw_signature.data(), raw_signature.size(),

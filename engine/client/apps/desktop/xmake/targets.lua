@@ -1,10 +1,10 @@
 function setup_targets()
-    local crossdesk_version = get_config("CROSSDESK_VERSION") or "0.0.0"
-    local version_define = "CROSSDESK_VERSION=\"" .. crossdesk_version .. "\""
+    local virtualoff_version = get_config("VIRTUALOFF_VERSION") or "0.0.0"
+    local version_define = "VIRTUALOFF_VERSION=\"" .. virtualoff_version .. "\""
     local windows_resource_defines = {
-        "CROSSDESK_VERSION_STRING=\"" .. crossdesk_version .. "\""
+        "VIRTUALOFF_VERSION_STRING=\"" .. virtualoff_version .. "\""
     }
-    local version_base = crossdesk_version:gsub("^v", ""):match("^(%d[%d%.]*)") or "0.0.0"
+    local version_base = virtualoff_version:gsub("^v", ""):match("^(%d[%d%.]*)") or "0.0.0"
     local version_parts = {}
     for part in version_base:gmatch("%d+") do
         local value = tonumber(part) or 0
@@ -17,7 +17,7 @@ function setup_targets()
         table.insert(version_parts, 0)
     end
     table.insert(windows_resource_defines,
-        "CROSSDESK_VERSION_NUMERIC=" .. table.concat(version_parts, ","))
+        "VIRTUALOFF_VERSION_NUMERIC=" .. table.concat(version_parts, ","))
 
     local function copy_slint_runtime(target)
         local slint = target:pkg("slint")
@@ -52,7 +52,7 @@ function setup_targets()
         os.cp(runtime_dll, target:targetdir())
     end
 
-    rule("crossdesk.slint_runtime")
+    rule("virtualoff.slint_runtime")
         if is_plat("linux", "macosx") then
             -- The linker may search the output directory before the package.
             -- Stage the selected runtime before it can resolve an older copy.
@@ -63,7 +63,7 @@ function setup_targets()
     rule_end()
 
     -- Both Windows distributions carry the display driver and the original
-    -- VB-Audio ZIP next to CrossDesk.exe for offline, on-demand installation.
+    -- VB-Audio ZIP next to Virtualoff.exe for offline, on-demand installation.
     local function copy_windows_driver_packages(target)
         if not target:is_plat("windows") then
             return
@@ -78,14 +78,14 @@ function setup_targets()
         os.cp(path.join(os.projectdir(), "apps/desktop/resources/windows/VBCABLE_Driver_Pack46.zip"), target:targetdir())
     end
 
-    local crossdesk_windows_resource = "apps/desktop/resources/windows/crossdesk.rc"
-    if is_config("CROSSDESK_PORTABLE", true) then
-        crossdesk_windows_resource = "apps/desktop/resources/windows/crossdesk_portable.rc"
+    local virtualoff_windows_resource = "apps/desktop/resources/windows/virtualoff.rc"
+    if is_config("VIRTUALOFF_PORTABLE", true) then
+        virtualoff_windows_resource = "apps/desktop/resources/windows/virtualoff_portable.rc"
     end
 
     target("rd_log")
         set_kind("object")
-        add_rules("crossdesk.build_identity")
+        add_rules("virtualoff.build_identity")
         add_packages("spdlog", {public = true})
         add_files("apps/desktop/src/log/rd_log.cpp")
         add_includedirs("apps/desktop/src/common")
@@ -118,7 +118,7 @@ function setup_targets()
 
     target("desktop_common")
         set_kind("object")
-        add_deps("rd_log", "crossdesk_wire")
+        add_deps("rd_log", "virtualoff_wire")
         add_packages("libyuv", "openssl3")
         add_packages("concurrentqueue")
         add_files("apps/desktop/src/common/*.cpp")
@@ -148,15 +148,15 @@ function setup_targets()
             -- would move MiniRTC's static GLib after its iconv and PCRE2 dependencies.
             add_packages("atspi", {public = true, links = "atspi"})
             on_load(function (target)
-                if target:pkg("atspi") then target:add("defines", "CROSSDESK_HAS_ATSPI=1") end
+                if target:pkg("atspi") then target:add("defines", "VIRTUALOFF_HAS_ATSPI=1") end
             end)
         end
         add_includedirs("apps/desktop/src/common", {public = true})
 
     target("path_manager")
         set_kind("object")
-        if is_config("CROSSDESK_PORTABLE", true) then
-            add_defines("CROSSDESK_PORTABLE=1")
+        if is_config("VIRTUALOFF_PORTABLE", true) then
+            add_defines("VIRTUALOFF_PORTABLE=1")
         end
         add_deps("rd_log")
         add_files("apps/desktop/src/path_manager/*.cpp")
@@ -175,7 +175,7 @@ function setup_targets()
         set_kind("binary")
         set_default(false)
         set_policy("build.ccache", false)
-        add_defines("CROSSDESK_PORTABLE=1")
+        add_defines("VIRTUALOFF_PORTABLE=1")
         add_includedirs("apps/desktop/src", "apps/desktop/src/path_manager")
         add_files("apps/desktop/tests/path_manager_portable_test.cpp",
             "apps/desktop/src/path_manager/path_manager.cpp")
@@ -209,7 +209,7 @@ function setup_targets()
     target("cursor_position_test")
         set_kind("binary")
         set_default(false)
-        add_deps("crossdesk_wire")
+        add_deps("virtualoff_wire")
         add_includedirs("apps/desktop/src/common", "apps/desktop/src/gui",
             "apps/desktop/src/gui/runtime")
         add_files("apps/desktop/tests/cursor_position_test.cpp")
@@ -300,7 +300,7 @@ function setup_targets()
         add_includedirs("apps/desktop/src/platform/windows/service")
         add_files("apps/desktop/tests/windows_sas_guard_test.cpp")
 
-    target("crossdesk_ui")
+    target("virtualoff_ui")
         set_kind("static")
         set_languages("c++20")
         -- Generated bindings are not the video/rendering hot path. Optimizing
@@ -310,7 +310,7 @@ function setup_targets()
         end
         add_packages("slint", {public = true})
         add_rules("slint")
-        add_files("apps/desktop/src/gui/ui/crossdesk_ui.slint")
+        add_files("apps/desktop/src/gui/ui/virtualoff_ui.slint")
         if is_os("windows") then
             add_cxxflags("/bigobj")
         end
@@ -323,11 +323,11 @@ function setup_targets()
             add_cxxflags("/bigobj")
         end
         add_packages("slint")
-        add_deps("crossdesk_ui")
+        add_deps("virtualoff_ui")
         add_includedirs("apps/desktop/src/gui", "apps/desktop/src/gui/assets/fonts",
             "apps/desktop/src/gui/assets/localization")
         add_files("apps/desktop/tests/slint_ui_smoke_test.cpp")
-        add_rules("crossdesk.slint_runtime")
+        add_rules("virtualoff.slint_runtime")
 
     if is_os("linux") then
         target("linux_unicode_hex_input_test")
@@ -368,10 +368,10 @@ function setup_targets()
             add_cxxflags("/bigobj")
         end
         add_packages("slint")
-        add_deps("crossdesk_ui")
+        add_deps("virtualoff_ui")
         add_includedirs("apps/desktop/src/gui")
         add_files("apps/desktop/tests/slint_stream_render_test.cpp")
-        add_rules("crossdesk.slint_runtime")
+        add_rules("virtualoff.slint_runtime")
 
     target("slint_popup_render_test")
         set_kind("binary")
@@ -381,16 +381,16 @@ function setup_targets()
             add_cxxflags("/bigobj")
         end
         add_packages("slint")
-        add_deps("crossdesk_ui")
+        add_deps("virtualoff_ui")
         add_includedirs("apps/desktop/src/gui", "apps/desktop/src/gui/assets/localization")
         add_files("apps/desktop/tests/slint_popup_render_test.cpp")
-        add_rules("crossdesk.slint_runtime")
+        add_rules("virtualoff.slint_runtime")
 
     target("version_checker_test")
         set_kind("binary")
         set_default(false)
         add_packages("cpp-httplib", "nlohmann_json")
-        add_deps("rd_log", "crossdesk_wire", "updater_core")
+        add_deps("rd_log", "virtualoff_wire", "updater_core")
         add_includedirs("apps/desktop/src/version_checker")
         add_files("apps/desktop/tests/version_checker_test.cpp",
             "apps/desktop/src/version_checker/version_checker.cpp",
@@ -408,13 +408,13 @@ function setup_targets()
 
     target("privacy")
         set_kind("object")
-        add_deps("rd_log", "crossdesk_wire")
+        add_deps("rd_log", "virtualoff_wire")
         add_files("apps/desktop/src/privacy/privacy_controller.cpp")
         add_includedirs("apps/desktop/src/privacy", {public = true})
         if is_os("windows") then
             add_files("apps/desktop/src/platform/windows/privacy/*.cpp")
-            add_deps("crossdesk_privacy_cursor_helper")
-            add_deps("crossdesk_privacy_window", {inherit = false})
+            add_deps("virtualoff_privacy_cursor_helper")
+            add_deps("virtualoff_privacy_window", {inherit = false})
             add_includedirs("apps/desktop/src/platform/windows/input")
             add_syslinks("Wtsapi32", "Ole32", {public = true})
         elseif is_os("macosx") then
@@ -427,23 +427,23 @@ function setup_targets()
         end
 
     if is_os("windows") then
-        target("crossdesk_privacy_window")
+        target("virtualoff_privacy_window")
             set_kind("shared")
             set_runtimes("MT")
             add_files("apps/desktop/src/platform/windows/privacy/band_module/main.cpp")
             add_files("apps/desktop/src/platform/windows/privacy/band_module/privacy_cover_renderer.cpp")
-            add_files("apps/desktop/resources/windows/crossdesk_privacy_window.rc",
+            add_files("apps/desktop/resources/windows/virtualoff_privacy_window.rc",
                 {defines = windows_resource_defines})
             add_syslinks("user32", "gdi32", "dwmapi")
 
-        target("crossdesk_privacy_cursor_helper")
+        target("virtualoff_privacy_cursor_helper")
             set_kind("binary")
             add_files("apps/desktop/src/platform/windows/privacy/cursor_helper/main.cpp")
     end
 
     target("screen_capturer")
         set_kind("object")
-        add_deps("rd_log", "desktop_common", "crossdesk_wire")
+        add_deps("rd_log", "desktop_common", "virtualoff_wire")
         add_includedirs("apps/desktop/src/screen_capturer", {public = true})
         add_includedirs("deps/submodules/minirtc/src/api", {public = true})
         add_includedirs("deps/submodules/minirtc/src/shared")
@@ -501,7 +501,7 @@ function setup_targets()
 
     target("speaker_capturer")
         set_kind("object")
-        add_deps("rd_log", "crossdesk_wire")
+        add_deps("rd_log", "virtualoff_wire")
         add_includedirs("apps/desktop/src/speaker_capturer", {public = true})
         add_files("apps/desktop/src/speaker_capturer/speaker_capture_controller.cpp")
         if is_os("windows") then
@@ -522,7 +522,7 @@ function setup_targets()
 
     target("device_controller")
         set_kind("object")
-        add_deps("rd_log", "desktop_common", "crossdesk_wire")
+        add_deps("rd_log", "desktop_common", "virtualoff_wire")
         add_includedirs("apps/desktop/src/device_controller", {public = true})
         add_includedirs("apps/desktop/src/platform/common/input")
         if is_os("windows") then
@@ -567,8 +567,8 @@ function setup_targets()
         add_deps("rd_log")
         add_files("apps/desktop/src/autostart/*.cpp")
         if is_os("windows") then
-            if is_config("CROSSDESK_PORTABLE", true) then
-                add_defines("CROSSDESK_PORTABLE=1")
+            if is_config("VIRTUALOFF_PORTABLE", true) then
+                add_defines("VIRTUALOFF_PORTABLE=1")
             end
             add_files("apps/desktop/src/platform/windows/autostart.cpp")
             add_syslinks("Advapi32", "Ole32", "OleAut32", "Taskschd", {public = true})
@@ -612,8 +612,8 @@ function setup_targets()
             set_default(false)
             add_deps("autostart", "rd_log")
             add_includedirs("apps/desktop/src")
-            if is_config("CROSSDESK_PORTABLE", true) then
-                add_defines("CROSSDESK_PORTABLE=1")
+            if is_config("VIRTUALOFF_PORTABLE", true) then
+                add_defines("VIRTUALOFF_PORTABLE=1")
             end
             add_files("apps/desktop/tests/windows_autostart_test.cpp")
 
@@ -625,11 +625,11 @@ function setup_targets()
     end
 
     target("config_center")
-        local proxy_port = tonumber(get_config("CROSSDESK_PUBLIC_PROXY_WSS_PORT") or "9099")
+        local proxy_port = tonumber(get_config("VIRTUALOFF_PUBLIC_PROXY_WSS_PORT") or "9099")
         if not proxy_port or proxy_port % 1 ~= 0 or proxy_port < 1 or proxy_port > 65535 then
-            raise("CROSSDESK_PUBLIC_PROXY_WSS_PORT must be in 1..65535")
+            raise("VIRTUALOFF_PUBLIC_PROXY_WSS_PORT must be in 1..65535")
         end
-        add_defines("CROSSDESK_PUBLIC_PROXY_WSS_PORT=" .. tostring(proxy_port))
+        add_defines("VIRTUALOFF_PUBLIC_PROXY_WSS_PORT=" .. tostring(proxy_port))
         set_kind("object")
         add_packages("nlohmann_json")
         add_deps("rd_log", "autostart", "private_file", "desktop_credentials")
@@ -683,16 +683,16 @@ function setup_targets()
         add_deps("https_proxy")
         set_kind("static")
         add_packages("cpp-httplib", "openssl3", "nlohmann_json")
-        add_deps("crossdesk_wire")
+        add_deps("virtualoff_wire")
         add_includedirs("apps/desktop/src", {public = true})
-        local update_key = get_config("CROSSDESK_UPDATE_PUBLIC_KEY") or
-            os.getenv("CROSSDESK_UPDATE_PUBLIC_KEY") or ""
+        local update_key = get_config("VIRTUALOFF_UPDATE_PUBLIC_KEY") or
+            os.getenv("VIRTUALOFF_UPDATE_PUBLIC_KEY") or ""
         on_load(function ()
             assert(update_key == "" or (#update_key == 64 and update_key:match("^[0-9a-f]+$")),
-                "CROSSDESK_UPDATE_PUBLIC_KEY must be a 32-byte lowercase hex Ed25519 public key")
+                "VIRTUALOFF_UPDATE_PUBLIC_KEY must be a 32-byte lowercase hex Ed25519 public key")
         end)
         add_files("apps/desktop/src/updater/update_core.cpp",
-            {defines = {version_define, "CROSSDESK_UPDATE_PUBLIC_KEY=\"" .. update_key .. "\""}})
+            {defines = {version_define, "VIRTUALOFF_UPDATE_PUBLIC_KEY=\"" .. update_key .. "\""}})
         if is_os("windows") then
             add_files("apps/desktop/src/platform/windows/updater/*.cpp")
             add_syslinks("Advapi32", "Shell32", "Ole32", {public = true})
@@ -708,14 +708,14 @@ function setup_targets()
             end
         end
 
-    if not is_config("CROSSDESK_PORTABLE", true) then
-        target("crossdesk_updater")
+    if not is_config("VIRTUALOFF_PORTABLE", true) then
+        target("virtualoff_updater")
             set_kind("binary")
             add_deps("updater_core", "single_instance")
             add_packages("nlohmann_json")
             add_files("apps/desktop/src/updater/main.cpp")
             if is_os("windows") then
-                add_files("apps/desktop/resources/windows/crossdesk_updater.rc",
+                add_files("apps/desktop/resources/windows/virtualoff_updater.rc",
                     {defines = windows_resource_defines})
             end
     end
@@ -724,9 +724,9 @@ function setup_targets()
         set_kind("object")
         add_packages("cpp-httplib")
         add_packages("nlohmann_json", {public = true})
-        add_deps("rd_log", "crossdesk_wire", "updater_core")
-        if is_config("CROSSDESK_PORTABLE", true) then
-            add_defines("CROSSDESK_PORTABLE=1")
+        add_deps("rd_log", "virtualoff_wire", "updater_core")
+        if is_config("VIRTUALOFF_PORTABLE", true) then
+            add_defines("VIRTUALOFF_PORTABLE=1")
         end
         add_files("apps/desktop/src/version_checker/*.cpp")
         add_includedirs("apps/desktop/src/version_checker", {public = true})
@@ -737,7 +737,7 @@ function setup_targets()
 
     target("tools")
         set_kind("object")
-        add_deps("rd_log", "desktop_common", "crossdesk_wire")
+        add_deps("rd_log", "desktop_common", "virtualoff_wire")
         add_files("apps/desktop/src/tools/*.cpp")
         if is_os("windows") then
             add_files("apps/desktop/src/platform/windows/clipboard.cpp",
@@ -762,7 +762,7 @@ function setup_targets()
 
     target("gui")
         set_kind("object")
-        add_rules("crossdesk.about_resources")
+        add_rules("virtualoff.about_resources")
         set_languages("c++20")
         -- spdlog 1.14 bundles fmt 10, whose consteval parser is rejected by
         -- current Apple Clang in C++20 mode. Keep the established dependency
@@ -772,21 +772,21 @@ function setup_targets()
         add_packages("libyuv", "tinyfiledialogs", "openssl3", "libsdl3", "nlohmann_json", "asio", "websocketpp")
         add_defines("ASIO_STANDALONE")
         add_files("apps/desktop/src/network/lan/*.cpp")
-        if not is_config("CROSSDESK_PORTABLE", true) then
-            add_defines("CROSSDESK_HAS_UPDATER=1", {public = true})
+        if not is_config("VIRTUALOFF_PORTABLE", true) then
+            add_defines("VIRTUALOFF_HAS_UPDATER=1", {public = true})
             add_deps("updater_core")
             add_files("apps/desktop/src/updater/update_controller.cpp")
         end
-        if is_config("CROSSDESK_PORTABLE", true) then
+        if is_config("VIRTUALOFF_PORTABLE", true) then
             -- RuntimeState changes layout in portable builds. Consumers of GUI
             -- headers must see the same definition, without affecting its deps.
-            add_defines("CROSSDESK_PORTABLE=1", {public = true})
+            add_defines("VIRTUALOFF_PORTABLE=1", {public = true})
         end
         add_deps("rd_log", "desktop_common", "assets", "config_center", "minirtc",
             "single_instance",
             "path_manager", "screen_capturer", "speaker_capturer",
             "device_controller", "thumbnail", "version_checker", "tools",
-            "crossdesk_wire", "crossdesk_file_browser", "privacy", "crossdesk_ui")
+            "virtualoff_wire", "virtualoff_file_browser", "privacy", "virtualoff_ui")
         add_files("apps/desktop/src/gui/render.cpp", "apps/desktop/src/gui/application/gui_application.cpp",
             "apps/desktop/src/gui/rendering/*.cpp",
             "apps/desktop/src/gui/runtime/*.cpp",
@@ -843,7 +843,7 @@ function setup_targets()
             add_includedirs("apps/desktop/src/platform/windows/service",
                 "apps/desktop/src/platform/windows/screen_capturer")
         elseif is_os("macosx") then
-            add_files("apps/desktop/resources/macos/crossdesk.icns",
+            add_files("apps/desktop/resources/macos/virtualoff.icns",
                 "apps/desktop/resources/macos/status_item.svg",
                 {rule = "utils.bin2c", nozeroend = true})
             add_files("apps/desktop/src/platform/macos/gui/runtime/*.mm",
@@ -864,7 +864,7 @@ function setup_targets()
             add_files("apps/desktop/src/platform/linux/linux_unlock.cpp")
             add_syslinks("systemd", {public = true})
             remove_files("apps/desktop/src/gui/features/devices/virtual_microphone.cpp")
-            add_files("apps/desktop/src/platform/linux/virtual_microphone/crossdesk_microphone.cpp",
+            add_files("apps/desktop/src/platform/linux/virtual_microphone/virtualoff_microphone.cpp",
                 "apps/desktop/src/platform/linux/gui/tray/linux_tray.cpp",
                 "apps/desktop/src/platform/linux/gui/wayland_activation.cpp",
                 "apps/desktop/src/platform/linux/input/wayland_keyboard_state.cpp",
@@ -888,8 +888,8 @@ function setup_targets()
         target("wgc_plugin")
             set_kind("shared")
             add_packages("libyuv")
-            add_deps("rd_log", "path_manager", "crossdesk_wire", "windows_hdr_capture")
-            add_defines("CROSSDESK_WGC_PLUGIN_BUILD=1")
+            add_deps("rd_log", "path_manager", "virtualoff_wire", "windows_hdr_capture")
+            add_defines("VIRTUALOFF_WGC_PLUGIN_BUILD=1")
             -- Keep the project on C++17 while C++/WinRT still falls back to
             -- MSVC's deprecated experimental coroutine header.
             add_defines("_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS")
@@ -903,13 +903,13 @@ function setup_targets()
                 "apps/desktop/src/platform/windows/screen_capturer",
                 "deps/submodules/minirtc/src/api")
 
-        target("crossdesk_unlock")
+        target("virtualoff_unlock")
             set_kind("shared")
             add_files("apps/desktop/src/platform/windows/unlock/*.cpp",
                 "apps/desktop/src/platform/windows/unlock/credential_provider.def")
             add_syslinks("Advapi32", "Wtsapi32", "Credui", "Crypt32", "Secur32", "Shlwapi", "Ole32", "Uuid")
 
-        target("crossdesk_service")
+        target("virtualoff_service")
             set_kind("binary")
             add_packages("nlohmann_json")
             add_includedirs("libs/wire/include")
@@ -918,12 +918,12 @@ function setup_targets()
             add_files("apps/desktop/src/platform/windows/service/main.cpp",
                 "apps/desktop/src/platform/windows/service/service_host.cpp",
                 "apps/desktop/src/platform/windows/service/rdp_session_handoff.cpp")
-            add_files("apps/desktop/resources/windows/crossdesk_service.rc",
+            add_files("apps/desktop/resources/windows/virtualoff_service.rc",
                 {defines = windows_resource_defines})
             add_includedirs("apps/desktop/src/platform/windows/service",
                 "apps/desktop/src/platform/windows/screen_capturer")
 
-        target("crossdesk_session_helper")
+        target("virtualoff_session_helper")
             set_kind("binary")
             add_deps("wgc_plugin", {inherit = false})
             add_packages("libyuv", "nlohmann_json")
@@ -932,7 +932,7 @@ function setup_targets()
                   "d3d11", "dxgi", "RuntimeObject")
             add_files("apps/desktop/src/platform/windows/service/session_helper_main.cpp")
             add_files("apps/desktop/src/platform/windows/virtual_display/usbmmidd_virtual_display.cpp")
-            add_files("apps/desktop/resources/windows/crossdesk_session_helper.rc",
+            add_files("apps/desktop/resources/windows/virtualoff_session_helper.rc",
                 {defines = windows_resource_defines})
             add_includedirs("apps/desktop/src/common",
                   "apps/desktop/src/screen_capturer", "deps/submodules/minirtc/src/api",
@@ -944,11 +944,11 @@ function setup_targets()
             add_includedirs("libs/wire/include")
     end
 
-    target("crossdesk")
+    target("virtualoff")
         set_kind("binary")
         add_deps("rd_log", "desktop_common", "gui", "single_instance")
-        if not is_config("CROSSDESK_PORTABLE", true) then
-            add_deps("crossdesk_updater", {inherit = false})
+        if not is_config("VIRTUALOFF_PORTABLE", true) then
+            add_deps("virtualoff_updater", {inherit = false})
         end
         add_files("apps/desktop/src/app/*.cpp")
         add_includedirs("apps/desktop/src", "apps/desktop/src/app", {public = true})
@@ -960,16 +960,16 @@ function setup_targets()
             add_includedirs("apps/desktop/src/platform/windows/service",
                 "apps/desktop/src/platform/windows/screen_capturer")
             add_links("Advapi32", "Wtsapi32", "Ole32", "Userenv")
-            add_deps("wgc_plugin", "crossdesk_service", "crossdesk_session_helper")
-            if not is_config("CROSSDESK_PORTABLE", true) then
-                add_deps("crossdesk_unlock", {inherit = false})
+            add_deps("wgc_plugin", "virtualoff_service", "virtualoff_session_helper")
+            if not is_config("VIRTUALOFF_PORTABLE", true) then
+                add_deps("virtualoff_unlock", {inherit = false})
             end
-            add_files(crossdesk_windows_resource, {defines = windows_resource_defines})
+            add_files(virtualoff_windows_resource, {defines = windows_resource_defines})
             before_build(function(target)
                 import("core.project.depend")
                 -- RC does not report files embedded via RCDATA as dependencies.
                 local script = path.join(os.projectdir(), "apps/desktop/resources/windows/install_vb_cable.ps1")
-                local object = target:objectfile(crossdesk_windows_resource)
+                local object = target:objectfile(virtualoff_windows_resource)
                 depend.on_changed(function() os.tryrm(object) end,
                     {dependfile = target:dependfile(object) .. ".vbcable", files = {script}, values = {hash.sha256(script)}})
             end)
@@ -981,18 +981,18 @@ function setup_targets()
         elseif is_os("linux") then
             add_files("apps/desktop/src/platform/linux/headless/headless_session.cpp")
         end
-        add_rules("crossdesk.slint_runtime")
+        add_rules("virtualoff.slint_runtime")
         if is_os("macosx") then
             after_build(function(target)
                 import("core.project.depend")
                 local desktop = path.join(os.projectdir(), "apps/desktop")
                 local script = path.join(desktop, "scripts/macos/bundle_microphone.sh")
-                local package = path.join(target:targetdir(), "CrossDeskMicrophone.pkg")
+                local package = path.join(target:targetdir(), "VirtualoffMicrophone.pkg")
                 depend.on_changed(function()
                     os.vrunv("bash", {script, package})
                 end, {dependfile = target:dependfile(package), changed = not os.isfile(package),
-                    files = {script, path.join(desktop, "resources/macos/CrossDeskMicrophone-Info.plist"),
-                        path.join(desktop, "src/platform/macos/virtual_microphone/crossdesk_microphone.cpp")}})
+                    files = {script, path.join(desktop, "resources/macos/VirtualoffMicrophone-Info.plist"),
+                        path.join(desktop, "src/platform/macos/virtual_microphone/virtualoff_microphone.cpp")}})
             end)
         elseif is_os("windows") then
             after_build(copy_windows_driver_packages)

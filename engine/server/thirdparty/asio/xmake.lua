@@ -1,5 +1,5 @@
 -- Isolate the signaling transport headers from the stock Asio package cache.
-package("crossdesk-asio")
+package("virtualoff-asio")
     set_kind("library", {headeronly = true})
     set_homepage("https://think-async.com/Asio/")
     set_description("Standalone Asio with bounded signaling TLS buffers")

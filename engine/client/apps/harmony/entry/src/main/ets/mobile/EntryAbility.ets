@@ -22,7 +22,7 @@ export default class EntryAbility extends UIAbility {
     setLanguageProvider(() => i18n.System.getSystemLanguage());
     stage.loadContent('pages/Mobile', (error) => {
       if (error.code) {
-        hilog.error(0, 'CrossDesk', 'Unable to load the main page: %{public}d', error.code);
+        hilog.error(0, 'Virtualoff', 'Unable to load the main page: %{public}d', error.code);
         return;
       }
       this.stage = stage;

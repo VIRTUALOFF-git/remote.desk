@@ -16,7 +16,7 @@
 
 #include "keyboard_state.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 // Caller serializes access with KeyboardController's remote-input mutex.
 // Pending releases outlive the peer's active key/heartbeat state, but retain
@@ -86,6 +86,6 @@ class PendingKeyReleases {
   std::unordered_map<std::string, std::map<KeyboardKeyId, Release>> peers_;
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

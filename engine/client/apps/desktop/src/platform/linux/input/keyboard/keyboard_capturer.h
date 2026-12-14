@@ -28,7 +28,7 @@ struct DBusMessageIter;
 struct _XDisplay;
 struct xkb_compose_state;
 
-namespace crossdesk {
+namespace virtualoff {
 
 class PlatformKeyboardCapturer final : public KeyboardCapturer {
  public:
@@ -114,5 +114,5 @@ class PlatformKeyboardCapturer final : public KeyboardCapturer {
   DBusConnection* dbus_connection_ = nullptr;
   std::string wayland_session_handle_;
 };
-}  // namespace crossdesk
+}  // namespace virtualoff
 #endif

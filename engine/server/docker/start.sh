@@ -1,11 +1,11 @@
 #!/bin/bash
 set -e
 
-# environment variables for crossdesk-server
-CROSSDESK_SERVER_PORT=${CROSSDESK_SERVER_PORT:-9090}
+# environment variables for virtualoff-server
+VIRTUALOFF_SERVER_PORT=${VIRTUALOFF_SERVER_PORT:-9090}
 # Optional admin dashboard environment variables:
 #   ADMIN_USERNAME and ADMIN_PASSWORD
-#   CROSSDESK_ADMIN_PORT and CROSSDESK_ADMIN_BIND (optional separate listener)
+#   VIRTUALOFF_ADMIN_PORT and VIRTUALOFF_ADMIN_BIND (optional separate listener)
 # These values are inherited by the server process below.
 
 is_uint() {
@@ -19,7 +19,7 @@ if [ -z "$EXTERNAL_IP" ]; then
   exit 1
 fi
 
-for port_name in CROSSDESK_SERVER_PORT; do
+for port_name in VIRTUALOFF_SERVER_PORT; do
   port_value="${!port_name}"
   if ! is_uint "$port_value" || [ "$port_value" -lt 1 ] || [ "$port_value" -gt 65535 ]; then
     echo "Error: $port_name must be an integer between 1 and 65535."
@@ -28,12 +28,12 @@ for port_name in CROSSDESK_SERVER_PORT; do
 done
 
 # check and generate certificates if needed
-CERT_DIR="/var/lib/crossdesk/certs"
-DB_DIR="/var/lib/crossdesk/db"
-LOG_DIR="/var/log/crossdesk"
-CERT_KEY="$CERT_DIR/api.crossdesk.cn.key"
-CERT_BUNDLE="$CERT_DIR/api.crossdesk.cn_bundle.crt"
-CERT_ROOT="$CERT_DIR/api.crossdesk.cn_root.crt"
+CERT_DIR="/var/lib/virtualoff/certs"
+DB_DIR="/var/lib/virtualoff/db"
+LOG_DIR="/var/log/virtualoff"
+CERT_KEY="$CERT_DIR/remote.virtualoff.ru.key"
+CERT_BUNDLE="$CERT_DIR/remote.virtualoff.ru_bundle.crt"
+CERT_ROOT="$CERT_DIR/remote.virtualoff.ru_root.crt"
 
 mkdir -p "$CERT_DIR" "$DB_DIR" "$LOG_DIR"
 # Coturn drops to nobody:nogroup (65534:65534 in the pinned Debian image).
@@ -63,10 +63,10 @@ else
   echo "Certificate files found, skipping generation"
 fi
 
-# start crossdesk-server as main foreground process
-echo "Starting crossdesk-server..."
+# start virtualoff-server as main foreground process
+echo "Starting virtualoff-server..."
 echo "Certificate directory: $CERT_DIR"
 echo "Certificate files:"
 ls -la "$CERT_DIR" || echo "Warning: Cannot list certificate directory"
 
-exec ./crossdesk-server/crossdesk_server ${CROSSDESK_SERVER_PORT}
+exec ./virtualoff-server/virtualoff_server ${VIRTUALOFF_SERVER_PORT}

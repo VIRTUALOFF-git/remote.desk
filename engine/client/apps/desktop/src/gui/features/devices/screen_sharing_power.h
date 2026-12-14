@@ -11,7 +11,7 @@
 
 #include "config_center/keep_awake_mode.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 // Only an admitted controller wakes the display. The system can stay awake
 // independently between sessions. Call on the UI thread.
@@ -30,6 +30,6 @@ class ScreenSharingPower {
   std::unique_ptr<Impl> impl_;
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

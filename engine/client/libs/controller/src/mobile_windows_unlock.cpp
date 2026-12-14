@@ -5,7 +5,7 @@
 #include "remote_action.h"
 #include "runtime/unlock_exchange.h"
 
-namespace crossdesk::mobile_controller {
+namespace virtualoff::mobile_controller {
 namespace {
 using json = nlohmann::json;
 using unlock::Clock;
@@ -128,4 +128,4 @@ std::string WindowsUnlock::Submit(const std::string& target, std::string_view pa
     return packet.dump();
   } catch (const std::exception&) { return {}; }
 }
-}  // namespace crossdesk::mobile_controller
+}  // namespace virtualoff::mobile_controller

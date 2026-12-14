@@ -1,5 +1,5 @@
 -- Embed notices so the About pages also work in offline/portable installations.
-rule("crossdesk.about_resources")
+rule("virtualoff.about_resources")
     after_load(function(target)
         target:add("includedirs", path.join(target:autogendir(), "about"))
     end)
@@ -25,7 +25,7 @@ rule("crossdesk.about_resources")
         local mini_revision = git(mini_root, {"rev-parse", "HEAD"})
         local mini_source = "https://github.com/kunkundi/minirtc" ..
             (mini_revision ~= "" and "/tree/" .. mini_revision or "")
-        local catalog = json.decode(read("apps/ios/CrossDeskMobile/Resources/ThirdPartyLicenses.json"))
+        local catalog = json.decode(read("apps/ios/VirtualoffMobile/Resources/ThirdPartyLicenses.json"))
         local known = {}
         for _, component in ipairs(catalog.components) do known[component.id] = component end
 
@@ -40,7 +40,7 @@ rule("crossdesk.about_resources")
             aom = {"libaom", "https://aomedia.googlesource.com/aom/+/v"}
         }
         local components = {{
-            id = "crossdesk", name = "CrossDesk", version = config.get("CROSSDESK_VERSION") or "0.0.0",
+            id = "virtualoff", name = "Virtualoff", version = config.get("VIRTUALOFF_VERSION") or "0.0.0",
             license = "GPL-3.0-only", sourceURL = source,
             documents = {{title = "GNU GPL v3", text = read("LICENSE")}}
         }, {
@@ -130,8 +130,8 @@ rule("crossdesk.about_resources")
         end
         table.sort(components, function(a, b)
             if a.id == b.id then return false end
-            if a.id == "crossdesk" then return true end
-            if b.id == "crossdesk" then return false end
+            if a.id == "virtualoff" then return true end
+            if b.id == "virtualoff" then return false end
             return a.name:lower() < b.name:lower()
         end)
         local data = json.encode({components = components, revision = revision:sub(1, 12),

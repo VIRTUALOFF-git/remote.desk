@@ -11,7 +11,7 @@
 #include <nlohmann/json.hpp>
 #include <functional>
 
-namespace crossdesk {
+namespace virtualoff {
 
 // A managed GUI shares one registration. Only service-owned sessions use the IPC data route.
 using PeerPayloadObserver = std::function<void(const std::string&, bool audio, size_t bytes)>;
@@ -30,6 +30,6 @@ int PeerReconnectSignal(MiniRtcPeerPtr*);
 int PeerDisconnectPeerConnection(MiniRtcPeerPtr*, const char*, const char*);
 int PeerUpdateConnectionParams(MiniRtcPeerPtr* peer, const MiniRtcConnectionParams& params);
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

@@ -10,7 +10,7 @@
 #include <filesystem>
 #include <vector>
 
-namespace crossdesk {
+namespace virtualoff {
 
 // Coordinates are in the same global screen space as the captured display bounds.
 // An empty path means the target could not be identified as a filesystem folder.
@@ -21,6 +21,6 @@ std::vector<std::filesystem::path> DragFilesAtPoint(int x, int y);
 
 bool SupportsFolderHitTesting();
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

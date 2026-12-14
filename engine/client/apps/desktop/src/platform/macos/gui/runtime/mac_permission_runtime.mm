@@ -12,7 +12,7 @@
 #include <cstdlib>
 #include <string>
 
-namespace crossdesk {
+namespace virtualoff {
 
 namespace {
 constexpr uint32_t kPermissionRefreshIntervalVisibleMs = 500;
@@ -20,19 +20,19 @@ constexpr uint32_t kPermissionRefreshIntervalVisibleMs = 500;
 NSURL* BundledMicrophoneInstaller() {
   NSBundle* bundle = NSBundle.mainBundle;
   if ([bundle.bundleURL.pathExtension isEqualToString:@"app"]) {
-    return [bundle URLForResource:@"CrossDeskMicrophone" withExtension:@"pkg"];
+    return [bundle URLForResource:@"VirtualoffMicrophone" withExtension:@"pkg"];
   }
   // xmake run launches the executable with the component package beside it.
   NSURL* directory = [bundle.executableURL URLByDeletingLastPathComponent];
-  NSURL* installer = [directory URLByAppendingPathComponent:@"CrossDeskMicrophone.pkg"];
+  NSURL* installer = [directory URLByAppendingPathComponent:@"VirtualoffMicrophone.pkg"];
   return [installer checkResourceIsReachableAndReturnError:nil] ? installer : nil;
 }
 
-bool HasCrossDeskMicrophone() {
+bool HasVirtualoffMicrophone() {
   AudioObjectPropertyAddress address{kAudioHardwarePropertyTranslateUIDToDevice,
                                      kAudioObjectPropertyScopeGlobal,
                                      kAudioObjectPropertyElementMain};
-  CFStringRef uid = CFSTR("cn.crossdesk.microphone.device");
+  CFStringRef uid = CFSTR("ru.virtualoff.microphone.device");
   AudioDeviceID device = kAudioObjectUnknown;
   UInt32 size = sizeof(device);
   return AudioObjectGetPropertyData(kAudioObjectSystemObject, &address, sizeof(uid),
@@ -135,10 +135,10 @@ void GuiRuntime::RefreshMacPermissionStatus(bool force) {
   if (!mac_permission_status_initialized_ || show_request_permission_window_ ||
       mac_permission_dialog_requested_) {
     mac_microphone_installer_available_ = BundledMicrophoneInstaller() != nil;
-    if (HasCrossDeskMicrophone()) {
+    if (HasVirtualoffMicrophone()) {
       mac_microphone_state_ = MacMicrophoneState::ready;
     } else {
-      NSString* binary = @"/Library/Audio/Plug-Ins/HAL/CrossDeskMicrophone.driver/Contents/MacOS/CrossDeskMicrophone";
+      NSString* binary = @"/Library/Audio/Plug-Ins/HAL/VirtualoffMicrophone.driver/Contents/MacOS/VirtualoffMicrophone";
       mac_microphone_state_ = [NSFileManager.defaultManager isExecutableFileAtPath:binary]
                                   ? MacMicrophoneState::restart_required
                                   : MacMicrophoneState::missing;
@@ -182,4 +182,4 @@ bool GuiRuntime::EnsureMacAccessibilityPermission() {
   return false;
 }
 
-} // namespace crossdesk
+} // namespace virtualoff

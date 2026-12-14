@@ -41,7 +41,7 @@
 struct tagMSG;
 #endif
 
-namespace crossdesk {
+namespace virtualoff {
 
 namespace lan { struct Session; }
 class GuiRuntime;
@@ -275,6 +275,6 @@ private:
   bool invalid_video_stream_id_logged_ = false;
 };
 
-} // namespace crossdesk
+} // namespace virtualoff
 
 #endif

@@ -78,7 +78,7 @@ test("every key referenced by the page and scripts exists in the dictionary", ()
     for (const [, key] of source.matchAll(call)) used.add(key);
     for (const [, key] of source.matchAll(keyLiteral)) used.add(key);
   }
-  const storageKey = (key) => key.startsWith("crossdesk."); // localStorage names, not interface text
+  const storageKey = (key) => key.startsWith("virtualoff."); // localStorage names, not interface text
   const missing = [...used].filter((key) => !storageKey(key) && !I18N.has(key));
   assert.deepEqual(missing, []);
   assert.ok(used.size > 100, `expected many keys, found ${used.size}`);

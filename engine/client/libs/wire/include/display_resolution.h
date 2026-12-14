@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-namespace crossdesk {
+namespace virtualoff {
 
 inline constexpr int kMaxResolutionDisplays = 32;
 inline constexpr int kMaxDisplayResolutionModes = 256;
@@ -85,6 +85,6 @@ inline bool SupportsDisplayResolution(const DisplayResolutionInfo &display,
                    change.resolution) != display.modes.end();
 }
 
-} // namespace crossdesk
+} // namespace virtualoff
 
 #endif

@@ -30,7 +30,7 @@
 #include "../virtual_display/headless_display.h"
 #include "rd_log.h"
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
 constexpr int kGuardSocket = 3;
 using Clock = std::chrono::steady_clock;
@@ -349,4 +349,4 @@ void MacPrivacyDisplayOff::Stop() {
   RestoreDisplays(previous_displays_);
   next_restore_ = Clock::now() + (settled ? kTopologyGrace : kRestoreInterval);
 }
-}  // namespace crossdesk
+}  // namespace virtualoff

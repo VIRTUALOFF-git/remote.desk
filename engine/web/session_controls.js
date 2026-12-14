@@ -1,7 +1,7 @@
 // Floating controls follow the shared Android/iOS session interaction.
 (function () {
-  const control = window.CrossDeskControl;
-  const session = window.CrossDeskSession;
+  const control = window.VirtualoffControl;
+  const session = window.VirtualoffSession;
   const byId = (id) => document.getElementById(id);
   const orb = byId("panel-collapsed-bar");
   const panel = byId("connected-panel");
@@ -19,7 +19,7 @@
 
   function readMousePreference(name, fallback) {
     try {
-      const value = window.localStorage.getItem("crossdesk." + name);
+      const value = window.localStorage.getItem("virtualoff." + name);
       if (value === "true" || value === "false") return value === "true";
     } catch (_) { /* Storage may be disabled. */ }
     return fallback;
@@ -27,7 +27,7 @@
 
   function saveMousePreference(name, value) {
     try {
-      window.localStorage.setItem("crossdesk." + name, String(value));
+      window.localStorage.setItem("virtualoff." + name, String(value));
     } catch (_) { /* Keep the preference in memory for this page. */ }
   }
 
@@ -48,8 +48,8 @@
       this.renderSettings(null);
       this.renderResolutions(null);
       this.setConnected(false);
-      this.renderFiles(window.CrossDeskFiles);
-      this.renderClipboard(window.CrossDeskClipboard);
+      this.renderFiles(window.VirtualoffFiles);
+      this.renderClipboard(window.VirtualoffClipboard);
       window.addEventListener("i18n:change", () => this.relocalize());
     }
 
@@ -60,11 +60,11 @@
       this.fileRows.clear();
       byId("file-transfer-list").replaceChildren();
       this.updateMouse();
-      this.renderSettings(window.CrossDeskVideoSettings || null);
-      this.renderResolutions(window.CrossDeskDisplayResolutions);
-      this.renderNetwork(window.CrossDeskStats);
-      this.renderFiles(window.CrossDeskFiles);
-      this.renderClipboard(window.CrossDeskClipboard);
+      this.renderSettings(window.VirtualoffVideoSettings || null);
+      this.renderResolutions(window.VirtualoffDisplayResolutions);
+      this.renderNetwork(window.VirtualoffStats);
+      this.renderFiles(window.VirtualoffFiles);
+      this.renderClipboard(window.VirtualoffClipboard);
     }
 
     // Fixed overlays use the visual viewport so browser chrome, zoom and safe
@@ -138,7 +138,7 @@
 
     stop() {
       this.filePickerSession = null;
-      window.CrossDeskFileManager?.hide();
+      window.VirtualoffFileManager?.hide();
       this.endDrag(null, true);
       this.close();
       this.active = false;
@@ -157,7 +157,7 @@
         control.hideVirtualKeyboard();
       }
       this.updateMouse();
-      this.renderResolutions(window.CrossDeskDisplayResolutions);
+      this.renderResolutions(window.VirtualoffDisplayResolutions);
     }
 
     setVideoReady() {
@@ -170,9 +170,9 @@
       if (!PAGE_TITLE_KEYS[page] || (control.viewOnly && ["files", "clipboard"].includes(page))) return;
       // Match the desktop capability fallback: absent/false means the original
       // file picker and file channels, without opening directory RPC access.
-      if (page === "files" && window.CrossDeskFiles?.browser?.supported === true) {
+      if (page === "files" && window.VirtualoffFiles?.browser?.supported === true) {
         this.close();
-        window.CrossDeskFileManager?.open(window.CrossDeskFiles);
+        window.VirtualoffFileManager?.open(window.VirtualoffFiles);
         return;
       }
       control.cancelLocalInput();
@@ -192,11 +192,11 @@
         if (document.pointerLockElement) document.exitPointerLock?.();
       }
       this.updateMouse();
-      this.renderSettings(window.CrossDeskVideoSettings);
-      this.renderResolutions(window.CrossDeskDisplayResolutions);
-      this.renderNetwork(window.CrossDeskStats);
-      this.renderFiles(window.CrossDeskFiles);
-      this.renderClipboard(window.CrossDeskClipboard);
+      this.renderSettings(window.VirtualoffVideoSettings);
+      this.renderResolutions(window.VirtualoffDisplayResolutions);
+      this.renderNetwork(window.VirtualoffStats);
+      this.renderFiles(window.VirtualoffFiles);
+      this.renderClipboard(window.VirtualoffClipboard);
       (page === "disconnect" ? byId("session-disconnect-cancel") : byId("session-menu-close")).focus({ preventScroll: true });
     }
 
@@ -490,7 +490,7 @@
       });
       document.addEventListener("mousemove", event => this.moveDrag(event));
       document.addEventListener("touchmove", event => this.moveDrag(event), { passive: false });
-      document.addEventListener("mouseup", event => this.endDrag(event, event.crossdeskPointerCancelled));
+      document.addEventListener("mouseup", event => this.endDrag(event, event.virtualoffPointerCancelled));
       document.addEventListener("touchend", event => this.endDrag(event));
       document.addEventListener("touchcancel", event => this.endDrag(event, true));
       document.addEventListener("pointercancel", event => {
@@ -507,11 +507,11 @@
       byId("session-menu-close").addEventListener("click", () => this.close());
       byId("session-menu-back").addEventListener("click", () => this.showPage("main"));
       byId("clipboard-manual").addEventListener("toggle", () => this.layout());
-      byId("clipboard-automatic").addEventListener("click", () => void window.CrossDeskClipboard?.toggleAutomatic());
-      byId("clipboard-send-local").addEventListener("click", () => void window.CrossDeskClipboard?.sendLocal());
-      byId("clipboard-copy-remote").addEventListener("click", () => void window.CrossDeskClipboard?.writeRemote());
+      byId("clipboard-automatic").addEventListener("click", () => void window.VirtualoffClipboard?.toggleAutomatic());
+      byId("clipboard-send-local").addEventListener("click", () => void window.VirtualoffClipboard?.sendLocal());
+      byId("clipboard-copy-remote").addEventListener("click", () => void window.VirtualoffClipboard?.writeRemote());
       byId("clipboard-send-text").addEventListener("click", async () => {
-        const clipboard = window.CrossDeskClipboard;
+        const clipboard = window.VirtualoffClipboard;
         if (!clipboard?.ready) return;
         try {
           await clipboard.sendText(byId("clipboard-local").value);
@@ -519,9 +519,9 @@
         } catch (error) { clipboard.feedback(error.message); }
       });
       byId("file-transfer-select").addEventListener("click", () => {
-        if (!window.CrossDeskFiles?.ready) return;
+        if (!window.VirtualoffFiles?.ready) return;
         control.cancelLocalInput();
-        this.filePickerSession = window.CrossDeskFiles;
+        this.filePickerSession = window.VirtualoffFiles;
         byId("file-transfer-input").click();
       });
       byId("file-transfer-input").addEventListener("cancel", () => { this.filePickerSession = null; });
@@ -531,33 +531,33 @@
         try {
           // Like the desktop picker generation check, never send to a new
           // connection if the picker outlives its original session.
-          if (files === window.CrossDeskFiles && files?.ready && event.target.files?.length)
+          if (files === window.VirtualoffFiles && files?.ready && event.target.files?.length)
             files.enqueue(Array.from(event.target.files));
         } catch (error) { files.error = error.message; files.notify(true); }
         finally { event.target.value = ""; }
       });
       panel.querySelectorAll("[data-page]").forEach(button => button.addEventListener("click", () => this.showPage(button.dataset.page)));
       panel.querySelectorAll("[data-setting]").forEach(button => button.addEventListener("click", () => {
-        const settings = window.CrossDeskVideoSettings;
+        const settings = window.VirtualoffVideoSettings;
         if (!settings?.supported) return;
         session.requestVideoSettings({ ...settings.selection, [button.dataset.setting]: Number(button.dataset.value) });
       }));
       byId("video-settings-retry").addEventListener("click", () => {
-        const values = window.CrossDeskVideoSettings?.requested;
+        const values = window.VirtualoffVideoSettings?.requested;
         if (values) session.requestVideoSettings(values);
       });
       byId("display-resolution").addEventListener("change", event => {
         const context = this.resolutionContext;
         const [width, height] = event.target.value.split("x").map(Number);
         if (context) session.requestDisplayResolution(context.owner, context.displayId, context.displayKey, { width, height });
-        this.renderResolutions(window.CrossDeskDisplayResolutions);
+        this.renderResolutions(window.VirtualoffDisplayResolutions);
       });
       byId("session-view-only").addEventListener("click", () => {
         this.filePickerSession = null;
         control.setViewOnly(!control.viewOnly);
         if (control.viewOnly && control.state.isMobile) this.close();
         else this.updateMouse();
-        this.renderResolutions(window.CrossDeskDisplayResolutions);
+        this.renderResolutions(window.VirtualoffDisplayResolutions);
       });
       byId("session-keyboard").addEventListener("click", () => {
         this.close(); control.toggleVirtualKeyboard();
@@ -600,5 +600,5 @@
       });
     }
   }
-  window.CrossDeskSessionControls = new SessionControls();
+  window.VirtualoffSessionControls = new SessionControls();
 })();

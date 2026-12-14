@@ -1,5 +1,5 @@
-#ifndef CROSSDESK_GUI_PLATFORM_OPENGL_VIDEO_RENDERER_H_
-#define CROSSDESK_GUI_PLATFORM_OPENGL_VIDEO_RENDERER_H_
+#ifndef VIRTUALOFF_GUI_PLATFORM_OPENGL_VIDEO_RENDERER_H_
+#define VIRTUALOFF_GUI_PLATFORM_OPENGL_VIDEO_RENDERER_H_
 
 #include <cstddef>
 #include <cstdint>
@@ -10,7 +10,7 @@
 
 #include "platform/video_renderer.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 // NV12 underlay for Slint's FemtoVG OpenGL renderer on Windows and Linux.
 // MiniRTC submits cross-platform native NV12 descriptors or tightly packed CPU
@@ -73,6 +73,6 @@ private:
   std::unique_ptr<Impl> impl_;
 };
 
-} // namespace crossdesk
+} // namespace virtualoff
 
-#endif // CROSSDESK_GUI_PLATFORM_OPENGL_VIDEO_RENDERER_H_
+#endif // VIRTUALOFF_GUI_PLATFORM_OPENGL_VIDEO_RENDERER_H_

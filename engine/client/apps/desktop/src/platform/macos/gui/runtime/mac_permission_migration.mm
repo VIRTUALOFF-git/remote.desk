@@ -19,17 +19,17 @@
 #include "private_file.h"
 #include "platform/single_instance.h"
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
 using nlohmann::json;
 constexpr const char* kMigrationFile =
-    "/Library/Application Support/CrossDesk/permission-migration.json";
+    "/Library/Application Support/Virtualoff/permission-migration.json";
 
 bool IsDeveloperIdProcess() {
   SecCodeRef code = nullptr;
   SecRequirementRef requirement = nullptr;
   const auto compiled = SecRequirementCreateWithString(
-      CFSTR("anchor apple generic and identifier \"cn.crossdesk.app\" and "
+      CFSTR("anchor apple generic and identifier \"ru.virtualoff.app\" and "
             "certificate 1[field.1.2.840.113635.100.6.2.6] exists and "
             "certificate leaf[field.1.2.840.113635.100.6.1.13] exists"),
       kSecCSDefaultFlags, &requirement);
@@ -42,9 +42,9 @@ bool IsDeveloperIdProcess() {
 }
 
 bool KnownBundleId(const std::string& value) {
-  return value == "cn.crossdesk.app" || value == "cn.crossdesk.CrossDesk" ||
-         value == "com.crossdesk.app" || value == "com.crossdesk.CrossDesk" ||
-         value == "com.kunkundi.crossdesk" || value == "com.kunkundi.CrossDesk";
+  return value == "ru.virtualoff.app" || value == "ru.virtualoff.Virtualoff" ||
+         value == "com.virtualoff.app" || value == "com.virtualoff.Virtualoff" ||
+         value == "com.kunkundi.virtualoff" || value == "com.kunkundi.Virtualoff";
 }
 
 bool PermissionGranted(const std::string& service) {
@@ -96,10 +96,10 @@ MacPermissionMigrationResult Migrate(bool retry) {
   }
   if (![NSBundle.mainBundle.bundlePath isEqualToString:@(app_path.c_str())]) return {};
   if (geteuid() == 0) {
-    throw std::runtime_error("Run CrossDesk as the logged-in user to migrate permissions");
+    throw std::runtime_error("Run VIRTUALOFF Remote as the logged-in user to migrate permissions");
   }
 
-  platform::SingleInstanceGuard guard("CrossDeskPermissionMigration");
+  platform::SingleInstanceGuard guard("VirtualoffPermissionMigration");
   std::string lock_error;
   if (guard.TryAcquire(platform::InstanceRole::kClient, lock_error) !=
       platform::InstanceResult::kAcquired) {
@@ -110,13 +110,13 @@ MacPermissionMigrationResult Migrate(bool retry) {
       appropriateForURL:nil create:YES error:nullptr];
   if (!support) throw std::runtime_error("Cannot find the user's application support directory");
   const std::filesystem::path support_directory(support.fileSystemRepresentation);
-  // Older installers could leave the CrossDesk directory owned by root.
-  const auto directory = support_directory / "cn.crossdesk.app" / "PermissionMigration";
+  // Older installers could leave the Virtualoff directory owned by root.
+  const auto directory = support_directory / "ru.virtualoff.app" / "PermissionMigration";
   private_file::EnsureDirectory(directory, true);
   const auto state_file = directory / "progress.json";
   auto previous_file = state_file;
   if (!std::filesystem::exists(state_file)) {
-    previous_file = support_directory / "CrossDesk" / "PermissionMigration" / "progress.json";
+    previous_file = support_directory / "Virtualoff" / "PermissionMigration" / "progress.json";
   }
   json state = {{"schema", 1}, {"migration_id", generation}, {"services", json::object()}};
   if (std::filesystem::exists(previous_file)) {
@@ -175,4 +175,4 @@ MacPermissionMigrationResult MigrateMacPermissions(bool retry) {
     }
   }
 }
-}  // namespace crossdesk
+}  // namespace virtualoff

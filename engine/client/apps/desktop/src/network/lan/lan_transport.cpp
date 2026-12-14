@@ -22,7 +22,7 @@
 #include "platform/windows/service/shared_identity.h"
 #endif
 
-namespace crossdesk::lan {
+namespace virtualoff::lan {
 namespace {
 using Clock = std::chrono::steady_clock;
 using Server = websocketpp::server<websocketpp::config::asio_tls>;
@@ -71,8 +71,8 @@ struct NameLookup {
     return true;
   }
 };
-constexpr const char* kPath = "/crossdesk/lan/v2";
-constexpr const char* kProtocol = "crossdesk.lan.v2";
+constexpr const char* kPath = "/virtualoff/lan/v2";
+constexpr const char* kProtocol = "virtualoff.lan.v2";
 void ValidateListener(const std::string& address, unsigned port) {
   if (port > 65535) throw std::runtime_error("Invalid LAN port");
   if (address == kAllInterfaces) return;
@@ -770,7 +770,7 @@ struct Transport::Impl {
       }
       // Bind privileged consent to this TLS connection, including when a
       // controller connects through a different DNS candidate or a proxy.
-      constexpr char label[] = "EXPORTER-CrossDesk-Windows-Unlock-v1";
+      constexpr char label[] = "EXPORTER-Virtualoff-Windows-Unlock-v1";
       unsigned char binding[32], encoded[45];
       if (SSL_export_keying_material(connection->get_socket().native_handle(),
             binding, sizeof(binding), label, sizeof(label) - 1, nullptr, 0, 0) == 1) {
@@ -1062,4 +1062,4 @@ void Transport::Shutdown() {
   });
   if (impl_->thread.joinable()) impl_->thread.join();
 }
-}  // namespace crossdesk::lan
+}  // namespace virtualoff::lan

@@ -8,8 +8,8 @@
 
 ## 快速连接
 
-1. 在被控电脑安装并启动 [CrossDesk 桌面端](https://github.com/kunkundi/crossdesk/releases)，确认已连接服务器，并授予屏幕捕获和远程输入所需的系统权限。
-2. 打开 [Web 客户端](https://web.crossdesk.cn/)，输入被控端当前显示的**远程设备 ID** 和 **6 位密码**。ID 中的空格会自动去除。
+1. 在被控电脑安装并启动 [VIRTUALOFF Remote 桌面端](https://github.com/VIRTUALOFF-git/remote.desk)，确认已连接服务器，并授予屏幕捕获和远程输入所需的系统权限。
+2. 打开 [Web 客户端](https://remote.virtualoff.ru/)，输入被控端当前显示的**远程设备 ID** 和 **6 位密码**。ID 中的空格会自动去除。
 3. 等待页面完成信令连接与登录，点击“连接”或按 Enter。按钮启用需要同时满足：信令就绪、ID 非空、密码长度为 6。
 4. 出现远程画面后开始操作；结束时展开浮动控制栏，点击“断开连接”并确认。
 
@@ -26,7 +26,7 @@
 - 在远程画面内点击后操作鼠标和物理键盘。支持的浏览器会请求鼠标锁定，按 **Esc** 可释放鼠标，返回页面控件；行为取决于浏览器的 [Pointer Lock 支持](https://developer.mozilla.org/en-US/docs/Web/API/Pointer_Lock_API)。
 - 使用鼠标左 / 中 / 右键和滚轮操作远端。键盘通过按键事件发送，部分系统或浏览器保留的快捷键可能无法传递。
 - 在悬浮菜单中开启 **翻转滚轮方向**，即可反转鼠标、触控板和虚拟滚轮的上下滚动方向。水平滚动保持不变。浏览器按服务器和被控设备记住选择。
-- 点击 CrossDesk 悬浮图标展开或关闭菜单，拖动图标可调整位置；点击菜单外或关闭按钮可收起菜单。Esc 在子页面返回主菜单，在主菜单关闭。
+- 点击 VIRTUALOFF Remote 悬浮图标展开或关闭菜单，拖动图标可调整位置；点击菜单外或关闭按钮可收起菜单。Esc 在子页面返回主菜单，在主菜单关闭。
 - 在相对鼠标模式下，放大后将光标推向边缘，画面会沿该方向平移，推向角落可同时横移和纵移。原始比例下，继续向画面顶边或底边推动也可上下平移。
 
 ### 手机和平板浏览器
@@ -109,10 +109,10 @@
 
 ### 排查直连失败
 
-从创建 `RTCPeerConnection` 起，网页在内存中维护 `window.CrossDeskIceDiagnostics`，无需收到视频即可记录 ICE 状态、候选类型、IPv4 / IPv6 / mDNS、候选检查结果和 STUN / TURN 错误码。断开后保留最后一个 PeerConnection 的诊断，下一次连接时重置。在浏览器开发者工具 Console 中运行：
+从创建 `RTCPeerConnection` 起，网页在内存中维护 `window.VirtualoffIceDiagnostics`，无需收到视频即可记录 ICE 状态、候选类型、IPv4 / IPv6 / mDNS、候选检查结果和 STUN / TURN 错误码。断开后保留最后一个 PeerConnection 的诊断，下一次连接时重置。在浏览器开发者工具 Console 中运行：
 
 ```js
-JSON.stringify(window.CrossDeskIceDiagnostics, null, 2)
+JSON.stringify(window.VirtualoffIceDiagnostics, null, 2)
 ```
 
 `first_route` 是首次采样到的路径；`route` 是当前路径；`route_at_30s` 是 PeerConnection 创建满 30 秒后的首次采样路径，提前断开的连接保持 `null`。`candidate_pairs` 可区分候选缺失、检查失败与选中了中继。诊断不包含设备 ID、候选 IP、完整 SDP 或凭据，也不会自动上传；候选与事件列表均有长度限制。它不是总体直连率统计，需要使用相同设备和网络比较多次连接。

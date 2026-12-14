@@ -20,59 +20,59 @@ case "$ARCH" in amd64|arm64) ;; *) echo "Unsupported architecture: $ARCH"; exit 
 WORK=$(mktemp -d)
 cd "$WORK"
 curl -fL --retry 3 -o server.zip \
-  "https://github.com/kunkundi/crossdesk-server/releases/download/$TAG/crossdesk_server-linux-$ARCH.zip"
+  "https://github.com/VIRTUALOFF-git/remote.desk"
 unzip -q server.zip
 ```
 
 ## 2. Create the service account and install certificates
 
-The executable uses fixed certificate, database and log paths. `CROSSDESK_DATA_DIR` and `CROSSDESK_LOG_DIR` configure Compose mounts only. The service account needs read access to the certificate chain and key, and write access to the database and log directories.
+The executable uses fixed certificate, database and log paths. `VIRTUALOFF_DATA_DIR` and `VIRTUALOFF_LOG_DIR` configure Compose mounts only. The service account needs read access to the certificate chain and key, and write access to the database and log directories.
 
 ```bash
-getent passwd crossdesk >/dev/null || useradd --system --user-group \
-  --home-dir /var/lib/crossdesk --no-create-home --shell /usr/sbin/nologin crossdesk
-install -d -m 0755 /var/lib/crossdesk
-CERT_DIR=/var/lib/crossdesk/certs
-install -d -o root -g crossdesk -m 0750 "$CERT_DIR"
-install -d -o crossdesk -g crossdesk -m 0750 /var/lib/crossdesk/db /var/log/crossdesk
-install -d -m 0700 /etc/crossdesk
-touch /etc/crossdesk/server.env
-chmod 0600 /etc/crossdesk/server.env
+getent passwd virtualoff >/dev/null || useradd --system --user-group \
+  --home-dir /var/lib/virtualoff --no-create-home --shell /usr/sbin/nologin virtualoff
+install -d -m 0755 /var/lib/virtualoff
+CERT_DIR=/var/lib/virtualoff/certs
+install -d -o root -g virtualoff -m 0750 "$CERT_DIR"
+install -d -o virtualoff -g virtualoff -m 0750 /var/lib/virtualoff/db /var/log/virtualoff
+install -d -m 0700 /etc/virtualoff
+touch /etc/virtualoff/server.env
+chmod 0600 /etc/virtualoff/server.env
 ```
 
 Choose one certificate option below. Keep the existing certificates and key when upgrading.
 
-**Connect by IP.** Set the IP to the address that clients will use. The helper generates new certificates in the temporary directory. Distribute `api.crossdesk.cn_root.crt` to both clients and follow the [trust instructions](DEPLOYMENT_EN.md#clients). Keep the private key on the server.
+**Connect by IP.** Set the IP to the address that clients will use. The helper generates new certificates in the temporary directory. Distribute `remote.virtualoff.ru_root.crt` to both clients and follow the [trust instructions](DEPLOYMENT_EN.md#clients). Keep the private key on the server.
 
 ```bash
 PUBLIC_IP=203.0.113.10
 bash "$WORK/generate_certs.sh" "$PUBLIC_IP" "$WORK/certs"
-install -o root -g crossdesk -m 0640 "$WORK/certs/api.crossdesk.cn.key" "$CERT_DIR/"
+install -o root -g virtualoff -m 0640 "$WORK/certs/remote.virtualoff.ru.key" "$CERT_DIR/"
 install -m 0644 "$WORK/certs/"*.crt "$CERT_DIR/"
 ```
 
 **Connect by domain.** Use a certificate issued for your signaling hostname. Replace the example Let's Encrypt paths for `desk.example.com` with your own. Refresh these copies when the certificate is renewed.
 
 ```bash
-install -m 0644 /etc/letsencrypt/live/desk.example.com/fullchain.pem "$CERT_DIR/api.crossdesk.cn_bundle.crt"
-install -o root -g crossdesk -m 0640 /etc/letsencrypt/live/desk.example.com/privkey.pem "$CERT_DIR/api.crossdesk.cn.key"
+install -m 0644 /etc/letsencrypt/live/desk.example.com/fullchain.pem "$CERT_DIR/remote.virtualoff.ru_bundle.crt"
+install -o root -g virtualoff -m 0640 /etc/letsencrypt/live/desk.example.com/privkey.pem "$CERT_DIR/remote.virtualoff.ru.key"
 ```
 
 ## 3. Start signaling and connect clients
 
-To enable the admin dashboard, open `editor /etc/crossdesk/server.env` and set both `ADMIN_USERNAME` and `ADMIN_PASSWORD`, using one `NAME=value` per line and your own password. Leave these unset to keep administration disabled. systemd reads the environment file. The standalone executable takes its port as a command-line argument. This service uses the default port, `9090`.
+To enable the admin dashboard, open `editor /etc/virtualoff/server.env` and set both `ADMIN_USERNAME` and `ADMIN_PASSWORD`, using one `NAME=value` per line and your own password. Leave these unset to keep administration disabled. systemd reads the environment file. The standalone executable takes its port as a command-line argument. This service uses the default port, `9090`.
 
-You can set `CROSSDESK_ADMIN_PORT=9100` in the same environment file to enable a [separate admin listener](ADMIN_EN.md#separate-port).
+You can set `VIRTUALOFF_ADMIN_PORT=9100` in the same environment file to enable a [separate admin listener](ADMIN_EN.md#separate-port).
 
 ```bash
 python3 "$WORK/install-linux.py" systemd --port 9090
-systemctl is-active crossdesk-server crossdesk-updater
+systemctl is-active virtualoff-server virtualoff-updater
 ```
 
 The expected output is `active`. The check below retries briefly while the listener starts. For an IP certificate, the following check connects over loopback and verifies TLS against the actual IP on the certificate. A successful `/stats` response contains the JSON field `online_device_count`.
 
 ```bash
-curl --fail --retry 5 --retry-connrefused --cacert "$CERT_DIR/api.crossdesk.cn_root.crt" \
+curl --fail --retry 5 --retry-connrefused --cacert "$CERT_DIR/remote.virtualoff.ru_root.crt" \
   --connect-to "$PUBLIC_IP:9090:127.0.0.1:9090" "https://$PUBLIC_IP:9090/stats"
 ```
 
@@ -84,7 +84,7 @@ On the controller and host, open **Settings → General → Self-Hosted Config**
 
 ## 4. Install Coturn for relayed connections
 
-This example installs Ubuntu's Coturn package on the same fresh host and enables the `turn:` UDP and TCP transports supported by the clients. To reuse an existing TURN service, set `COTURN_PUBLIC_HOST`, `COTURN_PORT` and its matching `COTURN_AUTH_SECRET` in `/etc/crossdesk/server.env`, then restart `crossdesk-server`. See [ICE configuration](DEPLOYMENT_EN.md#ice) for multiple endpoints.
+This example installs Ubuntu's Coturn package on the same fresh host and enables the `turn:` UDP and TCP transports supported by the clients. To reuse an existing TURN service, set `COTURN_PUBLIC_HOST`, `COTURN_PORT` and its matching `COTURN_AUTH_SECRET` in `/etc/virtualoff/server.env`, then restart `virtualoff-server`. See [ICE configuration](DEPLOYMENT_EN.md#ice) for multiple endpoints.
 
 Run `ip -br -4 address` to identify a local address. Set `PUBLIC_IP` to the publicly reachable IPv4 address and `LOCAL_IP` to the IPv4 address Coturn can bind. These values are the same if the public IP is assigned to the interface. Run the following initialization once. It creates a shared secret and replaces the package's default configuration. Preserve the configured secret on upgrades.
 
@@ -93,12 +93,12 @@ apt-get install -y coturn
 PUBLIC_IP=203.0.113.10
 LOCAL_IP=192.168.1.10
 TURN_SECRET=$(openssl rand -hex 32)
-cat >>/etc/crossdesk/server.env <<EOF
+cat >>/etc/virtualoff/server.env <<EOF
 COTURN_PUBLIC_HOST=$PUBLIC_IP
 COTURN_PORT=3478
 COTURN_AUTH_SECRET=$TURN_SECRET
 EOF
-cp -p /etc/turnserver.conf /etc/crossdesk/turnserver.conf.original
+cp -p /etc/turnserver.conf /etc/virtualoff/turnserver.conf.original
 install -o root -g turnserver -m 0640 /dev/null /etc/turnserver.conf
 cat >/etc/turnserver.conf <<EOF
 listening-ip=$LOCAL_IP
@@ -107,7 +107,7 @@ external-ip=$PUBLIC_IP/$LOCAL_IP
 listening-port=3478
 min-port=50000
 max-port=60000
-realm=crossdesk
+realm=virtualoff
 fingerprint
 use-auth-secret
 static-auth-secret=$TURN_SECRET
@@ -124,8 +124,8 @@ syslog
 EOF
 unset TURN_SECRET
 systemctl enable coturn
-systemctl restart coturn crossdesk-server
-systemctl is-active coturn crossdesk-server
+systemctl restart coturn virtualoff-server
+systemctl is-active coturn virtualoff-server
 ```
 
 Allow **3478/TCP and UDP** and **50000–60000/UDP** to reach Coturn through the firewall, cloud security group and any public NAT. NAT must preserve each relay port number. Connect two clients on different networks. With a Web controller, inspect the selected ICE candidate pair on the browser's WebRTC diagnostics page. A `relay` candidate in that pair confirms TURN carried the session traffic. If a direct pair was selected, repeat on networks where P2P is unavailable.
@@ -134,10 +134,10 @@ Allow **3478/TCP and UDP** and **50000–60000/UDP** to reach Coturn through the
 
 ## 5. Optionally serve signaling through Nginx on 443
 
-Point the signaling hostname at Nginx and complete the **domain certificate** setup above. This example assumes Nginx runs on the same host as CrossDesk and the backend certificate also covers the hostname. Install Nginx with `apt-get install -y nginx` and save the following as `/etc/nginx/conf.d/crossdesk.conf`. Replace every `desk.example.com` with your hostname. For a backend domain certificate signed by a private CA, point `proxy_ssl_trusted_certificate` at the CA's PEM file.
+Point the signaling hostname at Nginx and complete the **domain certificate** setup above. This example assumes Nginx runs on the same host as VIRTUALOFF Remote and the backend certificate also covers the hostname. Install Nginx with `apt-get install -y nginx` and save the following as `/etc/nginx/conf.d/virtualoff.conf`. Replace every `desk.example.com` with your hostname. For a backend domain certificate signed by a private CA, point `proxy_ssl_trusted_certificate` at the CA's PEM file.
 
 ```nginx
-map $http_upgrade $crossdesk_connection {
+map $http_upgrade $virtualoff_connection {
     default upgrade;
     ''      close;
 }
@@ -159,7 +159,7 @@ server {
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection $crossdesk_connection;
+        proxy_set_header Connection $virtualoff_connection;
         proxy_read_timeout 1h;
     }
 }
@@ -174,7 +174,7 @@ Set both clients to the hostname and port **443**. Allow inbound 443/TCP. The fi
 
 ## Logs, restarts and upgrades
 
-- If startup fails, check `systemctl status crossdesk-server`, `journalctl -u crossdesk-server -n 50` and `/var/log/crossdesk/crossdesk-server_YYYY-MM-DD.log`. Check Coturn with `journalctl -u coturn -n 50`. Restart signaling with `systemctl restart crossdesk-server` after changing the environment file.
-- Before upgrading, stop `crossdesk-server` and back up `/var/lib/crossdesk/` (including certificates and the entire database directory), `/etc/crossdesk/`, the Coturn configuration, the old executable and dashboard files. Repeat step 1 with the new tag, start the service, then verify `/stats` and a client connection. Use the old version and pre-upgrade backup for rollback.
+- If startup fails, check `systemctl status virtualoff-server`, `journalctl -u virtualoff-server -n 50` and `/var/log/virtualoff/virtualoff-server_YYYY-MM-DD.log`. Check Coturn with `journalctl -u coturn -n 50`. Restart signaling with `systemctl restart virtualoff-server` after changing the environment file.
+- Before upgrading, stop `virtualoff-server` and back up `/var/lib/virtualoff/` (including certificates and the entire database directory), `/etc/virtualoff/`, the Coturn configuration, the old executable and dashboard files. Repeat step 1 with the new tag, start the service, then verify `/stats` and a client connection. Use the old version and pre-upgrade backup for rollback.
 
 **Local verification.** The v1.1.44 arm64 release ran as a systemd service on a fresh Ubuntu 22.04 VM. The amd64 release ran under QEMU user-mode emulation with Ubuntu 22.04 amd64 libraries. Both passed HTTPS stats, WSS login through Nginx and admin login checks. From outside a simulated public NAT, a client used server-issued credentials to exchange relayed data through Coturn over both UDP and TCP connections.

@@ -13,7 +13,7 @@
 #include "display_info.h"
 #include "minirtc.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 class PrivacyController;
 
@@ -66,5 +66,5 @@ class ScreenCapturer {
   // Name with static lifetime for the active capture backend, or empty if unknown.
   virtual const char* CaptureMethod() const { return ""; }
 };
-}  // namespace crossdesk
+}  // namespace virtualoff
 #endif

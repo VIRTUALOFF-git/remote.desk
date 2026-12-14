@@ -26,8 +26,8 @@ function Build-Variant {
   param([bool]$Portable)
   $portableFlag = if ($Portable) { "true" } else { "false" }
   Invoke-Checked xmake @("f", "-c", "-p", "windows", "-a", "x64", "-m", "release",
-    "--CROSSDESK_VERSION=$Version", "--CROSSDESK_PORTABLE=$portableFlag", "--USE_CUDA=false", "-y")
-  Invoke-Checked xmake @("b", "-y", "crossdesk")
+    "--VIRTUALOFF_VERSION=$Version", "--VIRTUALOFF_PORTABLE=$portableFlag", "--USE_CUDA=false", "-y")
+  Invoke-Checked xmake @("b", "-y", "virtualoff")
   if ($Portable) {
     & $pkgScript -Version $Version -Arch x64 -Portable
   } else {

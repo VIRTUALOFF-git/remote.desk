@@ -9,12 +9,12 @@
 #include <cwchar>
 #include <limits>
 
-namespace crossdesk::platform {
+namespace virtualoff::platform {
 namespace {
 
 constexpr DWORD kStartupTimeoutMs = 3000;
 constexpr DWORD kRestartDelayMs = 1000;
-constexpr wchar_t kWindowClass[] = L"CrossDesk.RuntimeDaemon";
+constexpr wchar_t kWindowClass[] = L"Virtualoff.RuntimeDaemon";
 
 struct Handle {
   HANDLE value = nullptr;
@@ -281,4 +281,4 @@ int RunWindowsRuntimeDaemon() {
   return 0;
 }
 
-}  // namespace crossdesk::platform
+}  // namespace virtualoff::platform

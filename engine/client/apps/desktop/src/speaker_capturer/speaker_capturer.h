@@ -9,7 +9,7 @@
 
 #include <functional>
 
-namespace crossdesk {
+namespace virtualoff {
 
 class SpeakerCapturer {
  public:
@@ -44,5 +44,5 @@ class SpeakerCapturer {
   bool mute_local_output_ = false;
   bool capture_all_outputs_ = false;
 };
-}  // namespace crossdesk
+}  // namespace virtualoff
 #endif

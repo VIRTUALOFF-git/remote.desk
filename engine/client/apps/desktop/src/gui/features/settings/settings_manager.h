@@ -1,5 +1,5 @@
-#ifndef CROSSDESK_GUI_SETTINGS_MANAGER_H_
-#define CROSSDESK_GUI_SETTINGS_MANAGER_H_
+#ifndef VIRTUALOFF_GUI_SETTINGS_MANAGER_H_
+#define VIRTUALOFF_GUI_SETTINGS_MANAGER_H_
 
 #include <cstdint>
 #include <mutex>
@@ -12,7 +12,7 @@
 #include "common/credential_cache.h"
 #include "common/server_identities.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 class GuiRuntime;
 
@@ -101,6 +101,6 @@ private:
   Aliases recent_connection_aliases_;
 };
 
-} // namespace crossdesk
+} // namespace virtualoff
 
-#endif // CROSSDESK_GUI_SETTINGS_MANAGER_H_
+#endif // VIRTUALOFF_GUI_SETTINGS_MANAGER_H_

@@ -10,7 +10,7 @@
 
 在已安装 **Docker Engine 和 Compose 插件**的 Linux 服务器上操作，先确认 `docker compose version` 可用。Compose 使用主机网络；`INTERNAL_IP` 必须是宿主机实际可绑定的地址。
 
-准备带 systemd、Python 3.8+、Docker Engine 和 Compose 的 Linux amd64／arm64 宿主机。从[发布页](https://github.com/kunkundi/crossdesk-server/releases)下载 `crossdesk-compose.zip`，解压到仅受信任的宿主机管理员可写的部署目录。全新安装时执行以下命令。
+准备带 systemd、Python 3.8+、Docker Engine 和 Compose 的 Linux amd64／arm64 宿主机。从[发布页](https://github.com/VIRTUALOFF-git/remote.desk)下载 `virtualoff-compose.zip`，解压到仅受信任的宿主机管理员可写的部署目录。全新安装时执行以下命令。
 
 ```bash
 cp env.example .env
@@ -24,16 +24,16 @@ Release 附件中的 `env.example` 已固定对应镜像 tag。源码仓库中�
 
 | 配置 | 用途 / 默认值 |
 | --- | --- |
-| `CROSSDESK_IMAGE` | 使用与部署文件配套的固定发布 tag |
+| `VIRTUALOFF_IMAGE` | 使用与部署文件配套的固定发布 tag |
 | `EXTERNAL_IP` | 公网 IP，用于默认 TURN 地址与自动证书生成 |
 | `INTERNAL_IP` | Coturn 监听和中继使用的本机网卡 IP |
-| `CROSSDESK_SERVER_PORT` | WSS / HTTPS 共用端口，Compose 默认 `9099` |
+| `VIRTUALOFF_SERVER_PORT` | WSS / HTTPS 共用端口，Compose 默认 `9099` |
 | `COTURN_PORT` | STUN / TURN 端口，默认 `3478` |
 | `MIN_PORT` / `MAX_PORT` | TURN 媒体端口范围，默认 `50000`–`60000` |
 | `COTURN_AUTH_SECRET` | 信令服务与 Coturn 共享的签名密钥，不填入客户端 |
 | `COTURN_STATELESS_NONCE_SECRET` | 独立的 nonce 密钥，生成后持久保存 |
-| `CROSSDESK_DATA_DIR` | 数据与证书的宿主机目录，默认 `/var/lib/crossdesk` |
-| `CROSSDESK_LOG_DIR` | 业务日志的宿主机目录，默认 `/var/log/crossdesk` |
+| `VIRTUALOFF_DATA_DIR` | 数据与证书的宿主机目录，默认 `/var/lib/virtualoff` |
+| `VIRTUALOFF_LOG_DIR` | 业务日志的宿主机目录，默认 `/var/log/virtualoff` |
 
 可选用[独立管理端口](ADMIN.md#separate-port)，默认仅监听回环地址，无需对公网放行。
 
@@ -54,7 +54,7 @@ openssl rand -hex 32
 
 | 端口 | 协议 | 用途 |
 | --- | --- | --- |
-| `CROSSDESK_SERVER_PORT`，默认 `9099` | TCP | WSS、状态接口与管理后台 |
+| `VIRTUALOFF_SERVER_PORT`，默认 `9099` | TCP | WSS、状态接口与管理后台 |
 | `COTURN_PORT`，默认 `3478` | TCP / UDP | STUN / TURN |
 | `MIN_PORT`–`MAX_PORT`，默认 `50000`–`60000` | UDP | TURN 中继媒体 |
 
@@ -66,7 +66,7 @@ sudo python3 install-linux.py compose
 
 这条命令启动 Compose 服务，并将宿主机升级程序设为开机启动。登录管理后台后，在「关于 → 版本升级」中检查版本并确认安装。
 
-`crossdesk_server` 会首次生成证书并创建数据库；`crossdesk_coturn` 等待证书文件就绪后启动。Compose 的健康检查只确认密钥和证书文件存在，还需通过下文的状态接口及实际客户端连接验证服务。
+`virtualoff_server` 会首次生成证书并创建数据库；`virtualoff_coturn` 等待证书文件就绪后启动。Compose 的健康检查只确认密钥和证书文件存在，还需通过下文的状态接口及实际客户端连接验证服务。
 
 本文连接示例均使用 Compose 默认端口 **9099**；如果修改了端口，后续 URL 和客户端配置也要一起修改。直接运行二进制且不传端口参数时，程序默认使用 **9090**。
 
@@ -82,10 +82,10 @@ sudo python3 install-linux.py compose
 
 ### 会话 ICE 节点
 
-默认根据 `COTURN_PUBLIC_HOST`（为空时用 `EXTERNAL_IP`）和 `COTURN_PORT` 下发 STUN、UDP / TCP TURN 节点。需要自定义完整列表时，在 `.env` 设置 `CROSSDESK_ICE_SERVERS`；它会**替代默认列表**，不是追加。示例：
+默认根据 `COTURN_PUBLIC_HOST`（为空时用 `EXTERNAL_IP`）和 `COTURN_PORT` 下发 STUN、UDP / TCP TURN 节点。需要自定义完整列表时，在 `.env` 设置 `VIRTUALOFF_ICE_SERVERS`；它会**替代默认列表**，不是追加。示例：
 
 ```dotenv
-CROSSDESK_ICE_SERVERS='[{"urls":["stun:203.0.113.10:3478"]},{"urls":["turn:203.0.113.10:3478?transport=udp","turn:203.0.113.10:3478?transport=tcp"]}]'
+VIRTUALOFF_ICE_SERVERS='[{"urls":["stun:203.0.113.10:3478"]},{"urls":["turn:203.0.113.10:3478?transport=udp","turn:203.0.113.10:3478?transport=tcp"]}]'
 ```
 
 将示例 IP 换成实际地址。TURN 条目未提供 `shared_secret` 时使用 `COTURN_AUTH_SECRET`；单独指定的密钥必须与对应 TURN 服务一致，只保存在服务端。变量未设置或留空时使用默认列表；显式 `[]` 表示不下发 STUN / TURN，仅允许本地候选。
@@ -100,35 +100,35 @@ CROSSDESK_ICE_SERVERS='[{"urls":["stun:203.0.113.10:3478"]},{"urls":["turn:203.0
 
 ### 信任自己的服务器证书
 
-默认文件位于 `${CROSSDESK_DATA_DIR}/certs/`：
+默认文件位于 `${VIRTUALOFF_DATA_DIR}/certs/`：
 
 | 文件 | 用途 |
 | --- | --- |
-| `api.crossdesk.cn_root.crt` | 分发到客户端的根证书 |
-| `api.crossdesk.cn_bundle.crt` | 服务端证书链 |
-| `api.crossdesk.cn.key` | 服务端私钥，保留在服务器 |
+| `remote.virtualoff.ru_root.crt` | 分发到客户端的根证书 |
+| `remote.virtualoff.ru_bundle.crt` | 服务端证书链 |
+| `remote.virtualoff.ru.key` | 服务端私钥，保留在服务器 |
 
-这些是程序约定的**文件名**，不要求服务器使用 `api.crossdesk.cn` 域名。[自动生成脚本](../docker/generate_certs.sh) 只将 `EXTERNAL_IP` 写入证书的 IP 地址范围；客户端应使用该 IP。使用自定义域名时，需提供包含该域名的有效证书链和私钥，分别放到 `bundle.crt` 和 `.key` 对应的上述路径。
+这些是程序约定的**文件名**，不要求服务器使用 `remote.virtualoff.ru` 域名。[自动生成脚本](../docker/generate_certs.sh) 只将 `EXTERNAL_IP` 写入证书的 IP 地址范围；客户端应使用该 IP。使用自定义域名时，需提供包含该域名的有效证书链和私钥，分别放到 `bundle.crt` 和 `.key` 对应的上述路径。
 
 [启动脚本](../docker/start.sh) 会复用已有证书。升级镜像或修改 `.env` 中的 IP 后，原证书仍会生效。使用受系统信任的 CA 证书时通常无需额外导入根证书。
 
-将自己部署的 `api.crossdesk.cn_root.crt` 复制到客户端后，按平台导入系统信任库：
+将自己部署的 `remote.virtualoff.ru_root.crt` 复制到客户端后，按平台导入系统信任库：
 
 ```powershell
 # Windows：管理员 PowerShell，替换为实际文件路径
-certutil -addstore "Root" "C:\path\to\api.crossdesk.cn_root.crt"
+certutil -addstore "Root" "C:\path\to\remote.virtualoff.ru_root.crt"
 ```
 
 ```bash
 # Ubuntu / Debian
-sudo cp /path/to/api.crossdesk.cn_root.crt /usr/local/share/ca-certificates/
+sudo cp /path/to/remote.virtualoff.ru_root.crt /usr/local/share/ca-certificates/
 sudo update-ca-certificates
 ```
 
 ```bash
 # macOS
 sudo security add-trusted-cert -d -r trustRoot \
-  -k /Library/Keychains/System.keychain /path/to/api.crossdesk.cn_root.crt
+  -k /Library/Keychains/System.keychain /path/to/remote.virtualoff.ru_root.crt
 ```
 
 在 iPhone 或 iPad 上手动安装根证书描述文件后，打开 **设置 → 通用 → 关于本机 → 证书信任设置**，为该根证书启用完全信任。
@@ -137,11 +137,11 @@ sudo security add-trusted-cert -d -r trustRoot \
 
 ### 更换旧版自动生成的证书
 
-旧版脚本签发的服务器证书有效期为 3650 天，即使设备已信任根证书，iOS 仍会拒绝连接。可用 `openssl x509 -in api.crossdesk.cn_bundle.crt -noout -dates` 查看服务器证书的起止日期。新版脚本签发的服务器证书有效期为 825 天，请在到期前换证。
+旧版脚本签发的服务器证书有效期为 3650 天，即使设备已信任根证书，iOS 仍会拒绝连接。可用 `openssl x509 -in remote.virtualoff.ru_bundle.crt -noout -dates` 查看服务器证书的起止日期。新版脚本签发的服务器证书有效期为 825 天，请在到期前换证。
 
 1. 在服务器上用新版脚本运行 `bash docker/generate_certs.sh <EXTERNAL_IP> <新建空目录的绝对路径>`，将两个参数替换为实际值。脚本每次生成一套新证书。
-2. 将新目录中的 `api.crossdesk.cn_root.crt` 分发给所有客户端并启用信任，切换前保留对旧根证书的信任。
-3. 在部署目录运行 `sudo docker compose down`。将 `${CROSSDESK_DATA_DIR}/certs` 移到备份位置，把新目录放到原来的 `certs` 路径，然后运行 `sudo docker compose up -d --no-build`。
+2. 将新目录中的 `remote.virtualoff.ru_root.crt` 分发给所有客户端并启用信任，切换前保留对旧根证书的信任。
+3. 在部署目录运行 `sudo docker compose down`。将 `${VIRTUALOFF_DATA_DIR}/certs` 移到备份位置，把新目录放到原来的 `certs` 路径，然后运行 `sudo docker compose up -d --no-build`。
 4. 使用配置的 IP 重新连接。确认客户端均可连接后移除旧根证书的信任。如需回退，停止服务、恢复备份的证书目录，再启动服务。
 
 ### 配置控制端与被控端
@@ -153,8 +153,8 @@ sudo security add-trusted-cert -d -r trustRoot \
 
 桌面端使用**系统信任库**，此弹窗没有证书文件选择器。切换服务器后重新核对设备 ID；当前桌面端自动启用 SRTP，可与浏览器互通。
 
-- **Web：** 在主脚本加载前设置 `window.CROSSDESK_CONFIG.signalingUrl`，详见 [Web 部署指南](https://github.com/kunkundi/crossdesk-web-client/blob/HEAD/docs/DEPLOYMENT.md#configuration)。浏览器同样需要信任 WSS 证书，会话 ICE 节点由服务端下发。
-- **原生移动端：** 在应用的服务器设置中填写同一信令主机与端口。证书处理受平台影响，建议使用系统受信任 CA 签发的证书，尤其是 Android；具体见 [iOS](https://github.com/kunkundi/crossdesk/tree/HEAD/apps/ios) 和 [Android](https://github.com/kunkundi/crossdesk/tree/HEAD/apps/android) 应用说明。
+- **Web：** 在主脚本加载前设置 `window.VIRTUALOFF_CONFIG.signalingUrl`，详见 [Web 部署指南](https://github.com/VIRTUALOFF-git/remote.desk)。浏览器同样需要信任 WSS 证书，会话 ICE 节点由服务端下发。
+- **原生移动端：** 在应用的服务器设置中填写同一信令主机与端口。证书处理受平台影响，建议使用系统受信任 CA 签发的证书，尤其是 Android；具体见 [iOS](https://github.com/VIRTUALOFF-git/remote.desk) 和 [Android](https://github.com/VIRTUALOFF-git/remote.desk) 应用说明。
 
 <a id="stats"></a>
 
@@ -163,7 +163,7 @@ sudo security add-trusted-cert -d -r trustRoot \
 `GET /stats` 和 `GET /api/stats` 与 WSS 共用 HTTPS 端口，**无需管理登录**，返回汇总统计并允许跨域读取。可在服务器上使用以下命令检查；替换示例 IP，若调整了数据目录也需修改根证书路径：
 
 ```bash
-curl --fail --cacert /var/lib/crossdesk/certs/api.crossdesk.cn_root.crt \
+curl --fail --cacert /var/lib/virtualoff/certs/remote.virtualoff.ru_root.crt \
   https://203.0.113.10:9099/stats
 ```
 
@@ -197,13 +197,13 @@ CI 在 **Ubuntu 22.04、amd64 / arm64** 上构建。安装 Git、C++17 编译工
 sudo apt-get update
 sudo apt-get install -y ca-certificates git curl unzip build-essential
 
-git clone https://github.com/kunkundi/crossdesk-server.git
-cd crossdesk-server
+git clone https://github.com/VIRTUALOFF-git/remote.desk
+cd virtualoff-server
 xmake f -c -m release -y
-xmake b -vy crossdesk_server
+xmake b -vy virtualoff_server
 ```
 
-首次构建前需确保 `xmake --version` 可用。其他系统的源码配置见 [xmake.lua](../xmake.lua)，Windows x64 的构建、打包和运行步骤见 [Windows 部署指南](WINDOWS.md)。切换 Debug 使用 `xmake f -m debug`；`xmake r -d crossdesk_server` 表示使用调试器运行。
+首次构建前需确保 `xmake --version` 可用。其他系统的源码配置见 [xmake.lua](../xmake.lua)，Windows x64 的构建、打包和运行步骤见 [Windows 部署指南](WINDOWS.md)。切换 Debug 使用 `xmake f -m debug`；`xmake r -d virtualoff_server` 表示使用调试器运行。
 
 认证队列回归与旧协议 WSS 集成测试（需要 Python 3、`websockets>=15` 和 `openssl` 命令）：
 
@@ -223,11 +223,11 @@ Dockerfile **只打包已编译的 Linux 二进制**。先在与目标镜像架�
 
 ```bash
 # amd64；arm64 将 x86_64 替换为 arm64
-install -Dm755 build/linux/x86_64/release/crossdesk_server dist/crossdesk_server
-sudo docker build -f docker/dockerfile -t crossdesk-server:local .
+install -Dm755 build/linux/x86_64/release/virtualoff_server dist/virtualoff_server
+sudo docker build -f docker/dockerfile -t virtualoff-server:local .
 ```
 
-在仓库根目录将 `.env.example` 复制为 `.env`，按部署章节填写配置，并将 `CROSSDESK_IMAGE` 设为 `crossdesk-server:local`。然后执行：
+在仓库根目录将 `.env.example` 复制为 `.env`，按部署章节填写配置，并将 `VIRTUALOFF_IMAGE` 设为 `virtualoff-server:local`。然后执行：
 
 ```bash
 sudo docker compose config -q
@@ -235,8 +235,8 @@ sudo docker compose pull coturn
 sudo docker compose up -d --no-build
 ```
 
-直接运行二进制时，需要先准备 [main.cpp](../src/main.cpp) 规定的 `/var/lib/crossdesk/certs`、数据库和日志路径；`CROSSDESK_DATA_DIR` / `CROSSDESK_LOG_DIR` 是 Compose 的宿主机挂载设置，不是二进制的路径覆盖参数。二进制不会自动生成证书。
+直接运行二进制时，需要先准备 [main.cpp](../src/main.cpp) 规定的 `/var/lib/virtualoff/certs`、数据库和日志路径；`VIRTUALOFF_DATA_DIR` / `VIRTUALOFF_LOG_DIR` 是 Compose 的宿主机挂载设置，不是二进制的路径覆盖参数。二进制不会自动生成证书。
 
 ### CI 测试镜像
 
-默认分支成功构建后发布多架构 `crossdesk/crossdesk-server:test`，该 tag 随后续构建变化。测试环境可在 `.env` 中设置 `CROSSDESK_IMAGE=crossdesk/crossdesk-server:test`，再执行部署章节的拉取与启动命令。正式部署使用固定发布 tag。发布产物与镜像流程见 [CI 工作流](../.github/workflows/build.yml)。
+默认分支成功构建后发布多架构 `virtualoff/virtualoff-server:test`，该 tag 随后续构建变化。测试环境可在 `.env` 中设置 `VIRTUALOFF_IMAGE=virtualoff/virtualoff-server:test`，再执行部署章节的拉取与启动命令。正式部署使用固定发布 tag。发布产物与镜像流程见 [CI 工作流](../.github/workflows/build.yml)。

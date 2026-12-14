@@ -9,9 +9,9 @@
 
 #include "build_identity.h"
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
-constexpr wchar_t kRegistryKey[] = L"SOFTWARE\\CrossDesk\\Unattended";
+constexpr wchar_t kRegistryKey[] = L"SOFTWARE\\Virtualoff\\Unattended";
 
 uint64_t ProcessCreationTime(HANDLE process) {
   FILETIME created{}, exited{}, kernel{}, user{};
@@ -31,14 +31,14 @@ std::filesystem::path KnownFolder(REFKNOWNFOLDERID id) {
 
 std::filesystem::path UnattendedDataPath() {
   const auto base = KnownFolder(FOLDERID_ProgramData);
-  return base.empty() ? base : base / L"CrossDeskUnattended";
+  return base.empty() ? base : base / L"VirtualoffUnattended";
 }
 
 std::filesystem::path UnattendedLogPath() {
   // The logger opens and rotates files by name. Keep these writes in the
   // SYSTEM profile even when the machine identity directory needs recovery.
   const auto base = KnownFolder(FOLDERID_LocalAppData);
-  return base.empty() ? base : base / L"CrossDesk" / L"logs" / L"unattended";
+  return base.empty() ? base : base / L"Virtualoff" / L"logs" / L"unattended";
 }
 
 DWORD RemoveUninstallData() {
@@ -63,7 +63,7 @@ DWORD RemoveUninstallData() {
   const auto result = unattended_detail::RemovePrivateDirectory(UnattendedDataPath());
   if (result != ERROR_SUCCESS) return result;
   for (const auto& folder : folders) {
-    const auto error = unattended_detail::RemoveCrossDeskAppData(folder);
+    const auto error = unattended_detail::RemoveVirtualoffAppData(folder);
     if (error != ERROR_SUCCESS) return error;
   }
   return ERROR_SUCCESS;
@@ -174,8 +174,8 @@ std::string WindowsHostBuildId() {
   const auto& source = GetBuildIdentity();
   // This object is linked into both executables. Include its compile stamp
   // to distinguish local builds without Git metadata or with uncommitted edits.
-  return std::string(CROSSDESK_VERSION) + (sizeof(void*) == 8 ? "/x64/" : "/x86/") +
-      source.crossdesk_revision + "/" + source.crossdesk_state + "/" +
+  return std::string(VIRTUALOFF_VERSION) + (sizeof(void*) == 8 ? "/x64/" : "/x86/") +
+      source.virtualoff_revision + "/" + source.virtualoff_state + "/" +
       source.minirtc_revision + "/" + source.minirtc_state + "/" + __DATE__ " " __TIME__;
 }
 
@@ -290,4 +290,4 @@ std::string ReadUnattendedStatus() {
   }
   return status.dump(2);
 }
-}  // namespace crossdesk
+}  // namespace virtualoff

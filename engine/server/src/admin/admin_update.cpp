@@ -26,9 +26,9 @@ AdminHttpResponse AdminController::HandleUpdate(
   }
 
 #ifdef _WIN32
-  const auto* dir = _wgetenv(L"CROSSDESK_UPDATE_DIR");
+  const auto* dir = _wgetenv(L"VIRTUALOFF_UPDATE_DIR");
 #else
-  const auto* dir = std::getenv("CROSSDESK_UPDATE_DIR");
+  const auto* dir = std::getenv("VIRTUALOFF_UPDATE_DIR");
 #endif
   if (!dir || !*dir) {
     return post ? ErrorResponse(503, "updates_disabled")

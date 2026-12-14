@@ -42,7 +42,7 @@
 #include "unattended_config.h"
 #endif
 
-namespace crossdesk {
+namespace virtualoff {
 
 namespace {
 #if _WIN32
@@ -936,4 +936,4 @@ InputOutcome GuiRuntime::InjectRemoteMouse(const std::string& remote_id,
       ? InputOutcome::applied : InputOutcome::failed;
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff

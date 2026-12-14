@@ -74,7 +74,7 @@ size_t CleanupExpiredLogs(int retention_days) {
                       std::chrono::hours(int64_t{retention_days} * 24);
   const auto active = fs::path(g_file_sink->filename()).lexically_normal();
   static const std::regex server_name(
-      R"(^crossdesk-server(_[0-9]{4}-[0-9]{2}-[0-9]{2}|-[0-9]{8}-[0-9]{6})(\.[0-9]+)?\.log$)");
+      R"(^virtualoff-server(_[0-9]{4}-[0-9]{2}-[0-9]{2}|-[0-9]{8}-[0-9]{6})(\.[0-9]+)?\.log$)");
   static const std::regex coturn_name(R"(^turn_[0-9]{4}-[0-9]{2}-[0-9]{2}\.log$)");
   size_t removed = 0;
   auto clean = [&](const fs::path& directory, const std::regex& pattern) {

@@ -14,17 +14,17 @@
 
 #include "secure_desktop_cursor_state.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
-inline constexpr wchar_t kCrossDeskSessionHelperPipePrefix[] =
-    L"\\\\.\\pipe\\CrossDeskSessionHelper-";
-inline constexpr wchar_t kCrossDeskSecureInputHelperPipePrefix[] =
-    L"\\\\.\\pipe\\CrossDeskSecureInputHelper-";
-inline constexpr char kCrossDeskSessionHelperStatusCommand[] = "status";
-inline constexpr char kCrossDeskSecureInputKeyboardCommandPrefix[] =
+inline constexpr wchar_t kVirtualoffSessionHelperPipePrefix[] =
+    L"\\\\.\\pipe\\VirtualoffSessionHelper-";
+inline constexpr wchar_t kVirtualoffSecureInputHelperPipePrefix[] =
+    L"\\\\.\\pipe\\VirtualoffSecureInputHelper-";
+inline constexpr char kVirtualoffSessionHelperStatusCommand[] = "status";
+inline constexpr char kVirtualoffSecureInputKeyboardCommandPrefix[] =
     "keyboard:";
-inline constexpr char kCrossDeskSecureInputMouseCommandPrefix[] = "mouse:";
-inline constexpr char kCrossDeskRelativeMouseCommandPrefix[] = "relative-mouse:";
+inline constexpr char kVirtualoffSecureInputMouseCommandPrefix[] = "mouse:";
+inline constexpr char kVirtualoffRelativeMouseCommandPrefix[] = "relative-mouse:";
 // Local IPC flags following legacy mouse flags 0..8. Older helpers reject these
 // instead of interpreting a high-resolution delta as a number of notches.
 inline constexpr int kServicePreciseWheelVertical = 9;
@@ -34,23 +34,23 @@ inline constexpr int kServiceBackDown = 11;
 inline constexpr int kServiceBackUp = 12;
 inline constexpr int kServiceForwardDown = 13;
 inline constexpr int kServiceForwardUp = 14;
-inline constexpr char kCrossDeskSecureInputCaptureCommandPrefix[] = "capture:";
-inline constexpr char kCrossDeskSecureInputCaptureStartCommandPrefix[] =
+inline constexpr char kVirtualoffSecureInputCaptureCommandPrefix[] = "capture:";
+inline constexpr char kVirtualoffSecureInputCaptureStartCommandPrefix[] =
     "capture-start:";
-inline constexpr char kCrossDeskSecureInputCaptureStopCommand[] =
+inline constexpr char kVirtualoffSecureInputCaptureStopCommand[] =
     "capture-stop";
-inline constexpr DWORD kCrossDeskSecureInputPipeBufferBytes = 16 * 1024 * 1024;
-inline constexpr wchar_t kCrossDeskSecureDesktopFrameMappingPrefix[] =
-    L"Global\\CrossDeskSecureDesktopFrame-";
-inline constexpr wchar_t kCrossDeskSecureDesktopFrameReadyEventPrefix[] =
-    L"Global\\CrossDeskSecureDesktopFrameReady-";
-inline constexpr uint32_t kCrossDeskSecureDesktopFrameMagic = 0x50444358;
+inline constexpr DWORD kVirtualoffSecureInputPipeBufferBytes = 16 * 1024 * 1024;
+inline constexpr wchar_t kVirtualoffSecureDesktopFrameMappingPrefix[] =
+    L"Global\\VirtualoffSecureDesktopFrame-";
+inline constexpr wchar_t kVirtualoffSecureDesktopFrameReadyEventPrefix[] =
+    L"Global\\VirtualoffSecureDesktopFrameReady-";
+inline constexpr uint32_t kVirtualoffSecureDesktopFrameMagic = 0x50444358;
 // Version 3 distinguishes embedded, hidden and unavailable cursor states.
 // The GUI and local session helper must be deployed together.
-inline constexpr uint32_t kCrossDeskSecureDesktopFrameVersion = 3;
+inline constexpr uint32_t kVirtualoffSecureDesktopFrameVersion = 3;
 
 #pragma pack(push, 1)
-struct CrossDeskSecureDesktopFrameHeader {
+struct VirtualoffSecureDesktopFrameHeader {
   uint32_t magic;
   uint32_t version;
   int32_t left;
@@ -61,7 +61,7 @@ struct CrossDeskSecureDesktopFrameHeader {
   SecureDesktopCursorSnapshot cursor;
 };
 
-struct CrossDeskSecureDesktopSharedFrameHeader {
+struct VirtualoffSecureDesktopSharedFrameHeader {
   uint32_t magic;
   uint32_t version;
   volatile uint32_t writing;
@@ -76,28 +76,28 @@ struct CrossDeskSecureDesktopSharedFrameHeader {
 };
 #pragma pack(pop)
 
-inline std::wstring GetCrossDeskSessionHelperPipeName(DWORD session_id) {
-  return std::wstring(kCrossDeskSessionHelperPipePrefix) +
+inline std::wstring GetVirtualoffSessionHelperPipeName(DWORD session_id) {
+  return std::wstring(kVirtualoffSessionHelperPipePrefix) +
          std::to_wstring(session_id);
 }
 
-inline std::wstring GetCrossDeskSecureInputHelperPipeName(DWORD session_id) {
-  return std::wstring(kCrossDeskSecureInputHelperPipePrefix) +
+inline std::wstring GetVirtualoffSecureInputHelperPipeName(DWORD session_id) {
+  return std::wstring(kVirtualoffSecureInputHelperPipePrefix) +
          std::to_wstring(session_id);
 }
 
-inline std::wstring GetCrossDeskSecureDesktopFrameMappingName(
+inline std::wstring GetVirtualoffSecureDesktopFrameMappingName(
     DWORD session_id) {
-  return std::wstring(kCrossDeskSecureDesktopFrameMappingPrefix) +
+  return std::wstring(kVirtualoffSecureDesktopFrameMappingPrefix) +
          std::to_wstring(session_id);
 }
 
-inline std::wstring GetCrossDeskSecureDesktopFrameReadyEventName(
+inline std::wstring GetVirtualoffSecureDesktopFrameReadyEventName(
     DWORD session_id) {
-  return std::wstring(kCrossDeskSecureDesktopFrameReadyEventPrefix) +
+  return std::wstring(kVirtualoffSecureDesktopFrameReadyEventPrefix) +
          std::to_wstring(session_id);
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

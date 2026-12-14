@@ -24,16 +24,16 @@ if [[ -n "${MSYSTEM:-}" ]]; then
 fi
 
 # 文件名（使用完整路径）
-ROOT_KEY="$OUTPUT_DIR/api.crossdesk.cn_root.key"
-ROOT_CERT="$OUTPUT_DIR/api.crossdesk.cn_root.crt"
-SERVER_KEY="$OUTPUT_DIR/api.crossdesk.cn.key"
-SERVER_CSR="$OUTPUT_DIR/api.crossdesk.cn.csr"
-SERVER_CERT="$OUTPUT_DIR/api.crossdesk.cn_bundle.crt"
-FULLCHAIN_CERT="$OUTPUT_DIR/api.crossdesk.cn_fullchain.crt"
+ROOT_KEY="$OUTPUT_DIR/remote.virtualoff.ru_root.key"
+ROOT_CERT="$OUTPUT_DIR/remote.virtualoff.ru_root.crt"
+SERVER_KEY="$OUTPUT_DIR/remote.virtualoff.ru.key"
+SERVER_CSR="$OUTPUT_DIR/remote.virtualoff.ru.csr"
+SERVER_CERT="$OUTPUT_DIR/remote.virtualoff.ru_bundle.crt"
+FULLCHAIN_CERT="$OUTPUT_DIR/remote.virtualoff.ru_fullchain.crt"
 SAN_CONF="$OUTPUT_DIR/san.cnf"
 
 # 证书主题
-SUBJ="/C=CN/ST=Zhejiang/L=Hangzhou/O=CrossDesk/OU=CrossDesk/CN=$SERVER_IP"
+SUBJ="/C=CN/ST=Zhejiang/L=Hangzhou/O=Virtualoff/OU=Virtualoff/CN=$SERVER_IP"
 
 # 1. 生成根证书
 echo "Generating root private key..."
@@ -64,8 +64,8 @@ prompt = no
 C = CN
 ST = Zhejiang
 L = Hangzhou
-O = CrossDesk
-OU = CrossDesk
+O = Virtualoff
+OU = Virtualoff
 CN = $SERVER_IP
 
 [ req_ext ]

@@ -1,5 +1,5 @@
-#ifndef CROSSDESK_WINDOWS_CURSOR_IMAGE_H_
-#define CROSSDESK_WINDOWS_CURSOR_IMAGE_H_
+#ifndef VIRTUALOFF_WINDOWS_CURSOR_IMAGE_H_
+#define VIRTUALOFF_WINDOWS_CURSOR_IMAGE_H_
 
 #include <windows.h>
 
@@ -8,7 +8,7 @@
 
 #include "common/captured_cursor_image.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 inline std::shared_ptr<const CapturedCursorImage> ReadWindowsCursorImage(
     HCURSOR cursor) {
@@ -128,6 +128,6 @@ inline std::shared_ptr<const CapturedCursorImage> ReadWindowsCursorImage(
   return image;
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

@@ -17,7 +17,7 @@
 #include "rd_log.h"
 #include "clipboard_file_uri.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 std::string Clipboard::GetText() {
   Display* display = XOpenDisplay(nullptr);
@@ -297,4 +297,4 @@ void RunClipboardMonitor(int check_interval_ms) {
 void WakeClipboardMonitor() {}
 
 }  // namespace platform
-}  // namespace crossdesk
+}  // namespace virtualoff

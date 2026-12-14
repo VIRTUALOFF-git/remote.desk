@@ -7,7 +7,7 @@
 #ifndef _VB_CABLE_SETUP_H_
 #define _VB_CABLE_SETUP_H_
 
-namespace crossdesk {
+namespace virtualoff {
 
 enum class VbCableSetup { idle, installing, ready, check_device, restart_required, failed };
 
@@ -18,6 +18,6 @@ void RecoverVbCablePlaybackDefaults();
 unsigned long InstallVbCableDriver();
 VbCableSetup PrepareVbCable();
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

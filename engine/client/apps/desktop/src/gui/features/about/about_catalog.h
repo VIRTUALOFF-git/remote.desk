@@ -9,14 +9,14 @@
 
 #include <string>
 
-#include "crossdesk_ui.h"
+#include "virtualoff_ui.h"
 
-namespace crossdesk::about {
+namespace virtualoff::about {
 
 void SetInstalledReleaseNotes(const slint::ComponentHandle<ui::MainWindow>& window,
                               const std::string& language);
 void Populate(const slint::ComponentHandle<ui::MainWindow>& window);
 
-}  // namespace crossdesk::about
+}  // namespace virtualoff::about
 
 #endif

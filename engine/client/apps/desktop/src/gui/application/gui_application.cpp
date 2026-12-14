@@ -40,7 +40,7 @@
 #include <utility>
 #include <vector>
 
-#include "crossdesk_ui.h"
+#include "virtualoff_ui.h"
 #include "fa_solid_900.h"
 #include "features/about/about_catalog.h"
 #include "features/feedback/diagnostic_export.h"
@@ -125,13 +125,13 @@
 #include "ui/ui_localization.h"
 #include "ui/ui_theme.h"
 #include "update_checker.h"
-#if CROSSDESK_HAS_UPDATER
+#if VIRTUALOFF_HAS_UPDATER
 #include "updater/update_controller.h"
 #endif
 #include "window_geometry.h"
 #include "window_presentation.h"
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
 
 using namespace std::chrono_literals;
@@ -1698,7 +1698,7 @@ GuiApplication::GuiApplication(std::unique_ptr<ConfigCenter> config) {
 }
 GuiApplication::~GuiApplication() {
 #if defined(__linux__) && !defined(__OHOS__)
-  crossdesk_set_wayland_keyboard_observer(nullptr, nullptr);
+  virtualoff_set_wayland_keyboard_observer(nullptr, nullptr);
 #endif
 }
 
@@ -1711,7 +1711,7 @@ int GuiApplication::Run(bool login_launch) {
   std::string activation_error;
   activation_receiver->Start(activation_error);
 #endif
-  path_manager_ = std::make_unique<PathManager>("CrossDesk");
+  path_manager_ = std::make_unique<PathManager>("Virtualoff");
   if (!path_manager_) {
     return -1;
   }
@@ -1732,7 +1732,7 @@ int GuiApplication::Run(bool login_launch) {
     config_center_ = std::make_unique<ConfigCenter>(path_manager_->GetCachePath() / "config.ini");
 #if defined(__linux__) && !defined(__OHOS__)
   if (config_center_->IsIpDirectOnly() &&
-      (HeadlessConsole::Instance().active() || std::getenv("CROSSDESK_HEADLESS_ACTIVE"))) {
+      (HeadlessConsole::Instance().active() || std::getenv("VIRTUALOFF_HEADLESS_ACTIVE"))) {
     auto& console = HeadlessConsole::Instance();
     console.SetLanguage(static_cast<int>(config_center_->GetLanguage()));
     const auto message = console.Text("console_ip_only_unsupported");
@@ -1771,7 +1771,7 @@ int GuiApplication::Run(bool login_launch) {
             text += L"Reason: " + wide_error + L"\n\n";
           }
         }
-        text += L"Correct the reported problem, then open CrossDesk again.";
+        text += L"Correct the reported problem, then open VIRTUALOFF Remote again.";
         MessageBoxW(nullptr, text.c_str(), L"VIRTUALOFF Remote",
                     MB_OK | MB_ICONERROR | MB_SETFOREGROUND);
       }
@@ -1784,7 +1784,7 @@ int GuiApplication::Run(bool login_launch) {
   StartMacPermissionMigration(false);
 #endif
 
-  LOG_INFO("CrossDesk version: {} (Slint UI)", CROSSDESK_VERSION);
+  LOG_INFO("VIRTUALOFF Remote version: {} (Slint UI)", VIRTUALOFF_VERSION);
 
   strncpy(signal_server_ip_self_, config_center_->GetSignalServerHost().c_str(),
           sizeof(signal_server_ip_self_) - 1);
@@ -1808,7 +1808,7 @@ int GuiApplication::Run(bool login_launch) {
     platform::MacRuntimeDaemon::Instance().Shutdown(false);
     if (!login_launch) {
       const auto message = localization::Literal(
-          "无法加载或保存设备身份。请检查以下目录及其读写权限，然后重新打开 CrossDesk。",
+          "无法加载或保存设备身份。请检查以下目录及其读写权限，然后重新打开 VIRTUALOFF Remote。",
           static_cast<int>(config_center_->GetLanguage())) + "\n\n" + cache_path_;
       SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "VIRTUALOFF Remote", message.c_str(), nullptr);
     }
@@ -1859,12 +1859,12 @@ int GuiApplication::Run(bool login_launch) {
   LOG_INFO("Slint backend: {}; {}", backend.backend, backend.diagnostic);
 #endif
   InitializeModules();
-  update_checker_ = std::make_unique<UpdateChecker>(CROSSDESK_VERSION,
+  update_checker_ = std::make_unique<UpdateChecker>(VIRTUALOFF_VERSION,
       // VIRTUALOFF: обновления исходного проекта не проверяем и не скачиваем —
       // всегда «установлена последняя версия», без обращения в сеть.
-      [] { VersionInfo current; current.version = CROSSDESK_VERSION;
+      [] { VersionInfo current; current.version = VIRTUALOFF_VERSION;
            return UpdateCheckResult{current}; });
-#if CROSSDESK_HAS_UPDATER
+#if VIRTUALOFF_HAS_UPDATER
   updater_ = std::make_unique<updater::Controller>(path_manager_->GetCachePath());
 #endif
   InitializeUi();
@@ -1981,7 +1981,7 @@ bool GuiApplication::InitializeSDL() {
 #ifdef _WIN32
   // Slint owns the visible windows. SDL needs a window of its own to take
   // ownership of the Win32 clipboard. SDL_Quit destroys it with the video driver.
-  if (!SDL_CreateWindow("CrossDesk Clipboard", 1, 1, SDL_WINDOW_HIDDEN)) {
+  if (!SDL_CreateWindow("VIRTUALOFF Remote Clipboard", 1, 1, SDL_WINDOW_HIDDEN)) {
     LOG_WARN("Failed to create clipboard owner window: {}", SDL_GetError());
   }
 #endif
@@ -2013,7 +2013,7 @@ void GuiApplication::InitializeModules() {
 
 void GuiApplication::InitializeUi() {
 #if defined(__linux__) && !defined(__OHOS__)
-  crossdesk_set_wayland_keyboard_observer(
+  virtualoff_set_wayland_keyboard_observer(
       [](void* context, uint64_t surface, uint32_t seat, WaylandKeyEvent kind,
          uint32_t value, uint64_t order) {
         static_cast<KeyboardController*>(context)->ObserveWaylandKey(
@@ -2055,9 +2055,9 @@ void GuiApplication::InitializeUi() {
     wayland_display_guard.emplace("WAYLAND_DISPLAY");
     wayland_socket_guard.emplace("WAYLAND_SOCKET");
   }
-  // Match crossdesk.desktop even when the Debian launcher runs crossdesk-bin.
+  // Match virtualoff.desktop even when the Debian launcher runs virtualoff-bin.
   // Set this before creating any windows so X11 and Wayland share the same id.
-  slint::set_xdg_app_id("crossdesk");
+  slint::set_xdg_app_id("virtualoff");
 #endif
   ui_ = std::make_unique<SlintUi>();
 #ifdef _WIN32
@@ -2105,7 +2105,7 @@ void GuiApplication::InitializeUi() {
 #endif
 #if defined(__linux__) && !defined(__OHOS__)
   // Headless sessions already report the corrections in the log.
-  if (!HeadlessConsole::Instance().active() && !std::getenv("CROSSDESK_HEADLESS_ACTIVE"))
+  if (!HeadlessConsole::Instance().active() && !std::getenv("VIRTUALOFF_HEADLESS_ACTIVE"))
 #endif
   {
     std::string details;
@@ -2148,7 +2148,7 @@ void GuiApplication::InitializeUi() {
 #endif
   const auto last_presented = config_center_->GetLastPresentedRelease();
   ui_->main->set_release_welcome_pending(
-      last_presented.empty() || IsNewerVersion(last_presented, CROSSDESK_VERSION));
+      last_presented.empty() || IsNewerVersion(last_presented, VIRTUALOFF_VERSION));
 #if defined(__APPLE__)
   SetMacStreamImmersiveFullscreen(config_center_->IsMacosImmersiveFullscreenEnabled());
   ui_->video_scheduler.Start([this](double queued_ms) {
@@ -3052,7 +3052,7 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
     SwitchServer(change.target, choice, change.expected_id);
   });
   main->on_cancel_update([this] {
-#if CROSSDESK_HAS_UPDATER
+#if VIRTUALOFF_HAS_UPDATER
     if (updater_ && updater_->busy()) updater_->Cancel();
 #endif
   });
@@ -3062,7 +3062,7 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
                                                    : "https://github.com/VIRTUALOFF-git/remote.desk");
   });
   main->on_open_download([this, main] {
-#if CROSSDESK_HAS_UPDATER
+#if VIRTUALOFF_HAS_UPDATER
     const auto& latest = update_checker_->latest();
     if (updater_ && updater_->busy()) return;
     if (updater_ && latest && updater_->Available(latest->update_envelope)) {
@@ -3078,7 +3078,7 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
     if (!main->get_update_confirm_open()) return;
     for (const auto& window : {ui_->main, ui_->wall})
       window->set_update_confirm_open(false);
-#if CROSSDESK_HAS_UPDATER
+#if VIRTUALOFF_HAS_UPDATER
     const auto& latest = update_checker_->latest();
     if (!updater_ || updater_->busy() || !latest ||
         !updater_->Available(latest->update_envelope)) return;
@@ -3129,8 +3129,8 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
   main->on_dismiss_release_welcome([this] {
     ui_->main->set_release_welcome_open(false);
     // Retry if the initial write failed while the dialog was on screen.
-    if (config_center_->GetLastPresentedRelease() != CROSSDESK_VERSION &&
-        config_center_->SetLastPresentedRelease(CROSSDESK_VERSION) != 0) {
+    if (config_center_->GetLastPresentedRelease() != VIRTUALOFF_VERSION &&
+        config_center_->SetLastPresentedRelease(VIRTUALOFF_VERSION) != 0) {
       LOG_WARN("Could not persist the displayed release version");
     }
   });
@@ -3220,7 +3220,7 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
 #endif
   });
   main->on_open_portable_service([this] {
-#if _WIN32 && CROSSDESK_PORTABLE
+#if _WIN32 && VIRTUALOFF_PORTABLE
     if (portable_service_install_state_.load(std::memory_order_acquire) ==
         PortableServiceInstallState::installing) return;
     JoinPortableWindowsServiceInstallThread();
@@ -3235,7 +3235,7 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
 #endif
   });
   main->on_install_portable_service([this, main] {
-#if _WIN32 && CROSSDESK_PORTABLE
+#if _WIN32 && VIRTUALOFF_PORTABLE
     portable_service_do_not_remind_ = false;
     main->set_portable_service_do_not_remind(false);
     if (main->get_gallery_mode()) ui_->main->show();
@@ -3243,7 +3243,7 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
 #endif
   });
   main->on_cancel_portable_service([this, main] {
-#if _WIN32 && CROSSDESK_PORTABLE
+#if _WIN32 && VIRTUALOFF_PORTABLE
     if (portable_service_install_state_.load(std::memory_order_acquire) ==
         PortableServiceInstallState::installing) {
       return;
@@ -3259,7 +3259,7 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
 #endif
   });
   main->on_acknowledge_portable_service([this] {
-#if _WIN32 && CROSSDESK_PORTABLE
+#if _WIN32 && VIRTUALOFF_PORTABLE
     show_portable_service_install_window_ = false;
     portable_service_installed_ =
         portable_service_install_state_.load(std::memory_order_acquire) ==
@@ -3268,7 +3268,7 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
 #endif
   });
   main->on_acknowledge_portable_service_suppressed([this] {
-#if _WIN32 && CROSSDESK_PORTABLE
+#if _WIN32 && VIRTUALOFF_PORTABLE
     show_portable_service_prompt_suppressed_window_ = false;
 #endif
   });
@@ -4279,7 +4279,7 @@ void GuiApplication::Tick() {
       !ui_->file_dialog_open && !HasActiveSession()) {
     ui_->main->set_release_welcome_open(true);
     ui_->main->set_release_welcome_pending(false);
-    if (config_center_->SetLastPresentedRelease(CROSSDESK_VERSION) != 0) {
+    if (config_center_->SetLastPresentedRelease(VIRTUALOFF_VERSION) != 0) {
       LOG_WARN("Could not persist the displayed release version");
     }
   }
@@ -4307,7 +4307,7 @@ void GuiApplication::Tick() {
 }
 
 void GuiApplication::PollUpdateCheck() {
-#if CROSSDESK_HAS_UPDATER
+#if VIRTUALOFF_HAS_UPDATER
   if (updater_) {
     // The event loop is running and initialization has completed.
     static bool startup_confirmed = false;
@@ -5162,7 +5162,7 @@ void GuiApplication::SyncMainWindow() {
         main->set_update_check_status(ui::UpdateCheckStatus::CertificateError);
         break;
     }
-    main->set_current_version(CROSSDESK_VERSION);
+    main->set_current_version(VIRTUALOFF_VERSION);
     main->set_latest_version(UiText(latest_version_));
     main->set_release_name(UiText(release_name_));
     main->set_release_date(UiText(release_date_));
@@ -5445,7 +5445,7 @@ void GuiApplication::SyncPlatformDialogs() {
         state != VbCableSetup::installing && state != VbCableSetup::restart_required);
   }
 #endif
-#if _WIN32 && CROSSDESK_PORTABLE
+#if _WIN32 && VIRTUALOFF_PORTABLE
   CheckPortableWindowsService();
   const PortableServiceInstallState state =
       portable_service_install_state_.load(std::memory_order_acquire);
@@ -5906,7 +5906,7 @@ void GuiApplication::InitializeStreamWindow(StreamView& view) {
     view.endpoint = FormatPeerId(view.session->remote_id_.c_str());
   }
 #if defined(__linux__) && !defined(__OHOS__)
-  stream->window().set_xdg_app_id("crossdesk-remote-control");
+  stream->window().set_xdg_app_id("virtualoff-remote-control");
   stream->set_custom_titlebar(ui_->main->get_custom_titlebar());
 #endif
 #if defined(_WIN32)
@@ -6049,7 +6049,7 @@ void GuiApplication::BindDisplayWindowInput(StreamView& view, int slot) {
 #if defined(_WIN32)
   window->set_windows_titlebar(view.window->get_windows_titlebar());
 #elif defined(__linux__) && !defined(__OHOS__)
-  window->window().set_xdg_app_id("crossdesk-remote-control");
+  window->window().set_xdg_app_id("virtualoff-remote-control");
   window->set_custom_titlebar(view.window->get_custom_titlebar());
   window->on_stream_title_drag([&display](int phase, float x, float y) {
     DragWindow(display.window, phase, x, y, display.drag);
@@ -6282,7 +6282,7 @@ void GuiApplication::SyncStreamDisplayTabs(StreamView& view, bool connected) {
   for (size_t index = 0; index < display_info.size(); ++index) {
     const auto& name = display_info[index].name;
     auto full_name = UiText(localization::FormatDisplayLabel(index, name, localization_language_index_));
-    const auto& type = name == kCrossDeskVirtualDisplayName
+    const auto& type = name == kVirtualoffVirtualDisplayName
         ? localization::Literal("虚拟屏", localization_language_index_)
         : localization::display_screen[localization_language_index_];
     auto tab_label = UiText(type + " " + std::to_string(index + 1));
@@ -6648,7 +6648,7 @@ void GuiApplication::SyncStreamWindow(StreamView& view) {
 
   const auto net = props->net_traffic_stats_.Load();
   if (props->net_traffic_stats_button_pressed_) {
-    static const auto local_system = UiText(PlatformVersion(ClientPlatform(), CROSSDESK_VERSION));
+    static const auto local_system = UiText(PlatformVersion(ClientPlatform(), VIRTUALOFF_VERSION));
     stream->set_stats_controller(local_system);
     stream->set_stats_host(UiText(PlatformVersion(remote_platform, remote_version)));
     stream->set_stats_capture(UiText(status == MiniRtcConnectionConnected && !codecs.capture_method.empty()
@@ -7745,7 +7745,7 @@ bool GuiApplication::CanChangeIpOnlyPolicy() const {
   return QueryUnattendedEnabled(enabled) && !enabled &&
       !SharedHostIdentity::Configured() && !IsSharedIdentityServiceConfigured();
 #elif defined(__linux__)
-  return !HeadlessConsole::Instance().active() && !std::getenv("CROSSDESK_HEADLESS_ACTIVE");
+  return !HeadlessConsole::Instance().active() && !std::getenv("VIRTUALOFF_HEADLESS_ACTIVE");
 #else
   return true;
 #endif
@@ -9074,7 +9074,7 @@ std::string GuiApplication::DiagnosticReport(bool failure) const {
   char report[2048]{};
   if (MiniRtcReadDiagnosticReport(DiagnosticDirectory().c_str(), host.c_str(), port,
                                   failure, report, sizeof(report)) != 0) return {};
-  return std::string("VIRTUALOFF Remote ") + CROSSDESK_VERSION + " (" + SDL_GetPlatform() + ")\n" + report;
+  return std::string("VIRTUALOFF Remote ") + VIRTUALOFF_VERSION + " (" + SDL_GetPlatform() + ")\n" + report;
 }
 
 void GuiApplication::ExportDiagnosticLogs() {
@@ -9118,7 +9118,7 @@ void GuiApplication::ExportDiagnosticLogs() {
       directories.application = exec_log_path_;
       directories.transport = dll_log_path_;
 #ifdef _WIN32
-      directories.user_profile = platform::GetLogPath("CrossDesk");
+      directories.user_profile = platform::GetLogPath("Virtualoff");
       if (managed_host_frontend_) {
         directories.host = PathFromUtf8(local_host_status_.diagnostic_log_directory);
         directories.host_components = PathFromUtf8(local_host_status_.diagnostic_component_directory);
@@ -9128,7 +9128,7 @@ void GuiApplication::ExportDiagnosticLogs() {
 #endif
       ui_->diagnostic_export = std::async(std::launch::async,
           [directories = std::move(directories), destination] {
-            return feedback::ExportDiagnostics(directories, destination, CROSSDESK_VERSION);
+            return feedback::ExportDiagnostics(directories, destination, VIRTUALOFF_VERSION);
           });
     } catch (...) {
       for (const auto& window : {ui_->main, ui_->wall}) {
@@ -10312,7 +10312,7 @@ void GuiApplication::SyncGallery() {
   if (visible && ui_->wall->get_gallery_network_open() &&
       now - ui_->gallery_network_synced >= 1s) {
     ui_->gallery_network_synced = now;
-    ui_->wall->set_gallery_controller_system(UiText(PlatformVersion(ClientPlatform(), CROSSDESK_VERSION)));
+    ui_->wall->set_gallery_controller_system(UiText(PlatformVersion(ClientPlatform(), VIRTUALOFF_VERSION)));
     // This list follows live connections, independently of the wall's current
     // group and page. Never show saved, queued or still-connecting devices.
     std::vector<std::string> connected_ids;
@@ -10921,7 +10921,7 @@ void GuiApplication::Cleanup() {
   ui_->clipboard_notification.reset();
   ui_->timer.stop();
   ui_->video_timer.stop();
-#if _WIN32 && CROSSDESK_PORTABLE
+#if _WIN32 && VIRTUALOFF_PORTABLE
   JoinPortableWindowsServiceInstallThread();
 #endif
   privacy_.Disable();
@@ -10947,10 +10947,10 @@ void GuiApplication::Cleanup() {
   if (update_checker_) {
     update_checker_->Stop();
   }
-#if CROSSDESK_HAS_UPDATER
+#if VIRTUALOFF_HAS_UPDATER
   updater_.reset();
 #endif
   SDL_Quit();
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff

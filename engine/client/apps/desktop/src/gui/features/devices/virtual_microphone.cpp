@@ -8,7 +8,7 @@
 #include "rd_log.h"
 #endif
 
-namespace crossdesk {
+namespace virtualoff {
 
 #ifndef __OHOS__
 namespace {
@@ -145,4 +145,4 @@ void VirtualMicrophone::Close() {
   CloseLocked();
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff

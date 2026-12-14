@@ -13,7 +13,7 @@
 #include <cstdint>
 #include <optional>
 
-namespace crossdesk {
+namespace virtualoff {
 
 class ScrollAccumulator {
  public:
@@ -85,6 +85,6 @@ class ScrollAccumulator {
   Axis vertical_;
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

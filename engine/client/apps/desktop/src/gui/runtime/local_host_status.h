@@ -10,7 +10,7 @@
 #include <nlohmann/json.hpp>
 #include <string>
 
-namespace crossdesk {
+namespace virtualoff {
 
 // Pending sections survive deferred settings and failed local persistence.
 // Clear each flag only after its section has been applied successfully.
@@ -45,6 +45,6 @@ struct LocalHostStatus {
   }
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

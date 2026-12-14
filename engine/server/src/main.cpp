@@ -57,12 +57,12 @@ int main(int argc, char* argv[]) {
                                             static_cast<DWORD>(executable.size()));
     if (!length || length == executable.size())
       throw std::system_error(GetLastError(), std::system_category(),
-                              "Locate crossdesk_server.exe");
+                              "Locate virtualoff_server.exe");
     executable.resize(length);
     std::filesystem::current_path(std::filesystem::path(executable).parent_path());
     InitLogger("logs");
 #else
-    InitLogger("/var/log/crossdesk");
+    InitLogger("/var/log/virtualoff");
 #endif
     SignalServer s(ParsePort(port));
     s.Run();

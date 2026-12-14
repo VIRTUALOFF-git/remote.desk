@@ -10,9 +10,9 @@ if is_plat("windows") then
     add_requires("zlib 1.3.1", {system = false, configs = {shared = false}})
 end
 
-target("crossdesk_controller")
+target("virtualoff_controller")
     set_kind("static")
-    add_deps("minirtc", "crossdesk_wire", "crossdesk_file_browser")
+    add_deps("minirtc", "virtualoff_wire", "virtualoff_file_browser")
     add_packages("spdlog", "libpng", "libyuv")
     add_includedirs(path.join(controller_dir, "include"),
         path.join(minirtc_dir, "src/api"), {public = true})
@@ -24,9 +24,9 @@ target("crossdesk_controller")
     remove_files(path.join(controller_dir, "src/mobile_direct_connection.cpp"))
 target_end()
 
-target("crossdesk_terminal")
+target("virtualoff_terminal")
     set_kind("static")
-    add_deps("crossdesk_controller")
+    add_deps("virtualoff_controller")
     add_includedirs(path.join(terminal_dir, "include"), {public = true})
     add_files(path.join(terminal_dir, "src/*.cpp"))
     if is_plat("windows") then
@@ -36,10 +36,10 @@ target("crossdesk_terminal")
     end
 target_end()
 
-target("crossdesk-cli")
+target("virtualoff-cli")
     set_kind("binary")
     set_version("0.2.0")
-    add_deps("crossdesk_terminal")
+    add_deps("virtualoff_terminal")
     add_files("main.cpp")
     add_files("agent.cpp", "automation_protocol.cpp", "video_server.cpp")
     add_packages("asio", "websocketpp")

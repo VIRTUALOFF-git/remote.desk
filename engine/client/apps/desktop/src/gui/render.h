@@ -9,7 +9,7 @@
 
 #include <memory>
 
-namespace crossdesk {
+namespace virtualoff {
 
 class ConfigCenter;
 class GuiApplication;
@@ -35,6 +35,6 @@ private:
   std::unique_ptr<GuiApplication> application_;
 };
 
-} // namespace crossdesk
+} // namespace virtualoff
 
 #endif

@@ -16,7 +16,7 @@
 
 #include "screen_capturer.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 class ScreenCapturerSck : public ScreenCapturer {
  public:
@@ -64,5 +64,5 @@ class ScreenCapturerSck : public ScreenCapturer {
   std::unique_ptr<ScreenCapturer> screen_capturer_sck_impl_;
   PrivacyController* privacy_ = nullptr;
 };
-}  // namespace crossdesk
+}  // namespace virtualoff
 #endif

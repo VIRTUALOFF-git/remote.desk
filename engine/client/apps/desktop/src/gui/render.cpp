@@ -5,7 +5,7 @@
 
 #include "application/gui_application.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 Render::Render() : Render(nullptr) {}
 
@@ -21,4 +21,4 @@ int Render::RunUnattended(void* stop_event, UnattendedPower& power) {
 }
 #endif
 
-} // namespace crossdesk
+} // namespace virtualoff

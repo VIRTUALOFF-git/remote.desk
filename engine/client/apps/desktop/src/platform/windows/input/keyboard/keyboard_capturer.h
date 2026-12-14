@@ -14,7 +14,7 @@
 
 #include "device_controller.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 class PlatformKeyboardCapturer final : public KeyboardCapturer {
  public:
@@ -41,6 +41,6 @@ class PlatformKeyboardCapturer final : public KeyboardCapturer {
   OnKeyAction on_key_action_ = nullptr;
   void* user_ptr_ = nullptr;
 };
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

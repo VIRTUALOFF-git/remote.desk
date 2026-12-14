@@ -1,6 +1,6 @@
 #include "runtime/gui_runtime.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 void GuiRuntime::ResetRemoteServiceStatus(RemoteSession& props) {
   {
@@ -31,4 +31,4 @@ void GuiRuntime::ApplyRemoteServiceStatus(RemoteSession& props,
 void GuiRuntime::HandleWindowsServiceIntegration() {}
 #endif
 
-}  // namespace crossdesk
+}  // namespace virtualoff

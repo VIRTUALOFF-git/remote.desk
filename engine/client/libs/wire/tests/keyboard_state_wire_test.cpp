@@ -29,24 +29,24 @@ bool ExpectTrue(const char* name, bool value) {
 
 int main() {
   bool ok = true;
-  ok &= ExpectEqual("mouse type", crossdesk::ControlType::mouse, 0);
-  ok &= ExpectEqual("keyboard type", crossdesk::ControlType::keyboard, 1);
-  ok &= ExpectEqual("audio_capture type", crossdesk::ControlType::audio_capture,
+  ok &= ExpectEqual("mouse type", virtualoff::ControlType::mouse, 0);
+  ok &= ExpectEqual("keyboard type", virtualoff::ControlType::keyboard, 1);
+  ok &= ExpectEqual("audio_capture type", virtualoff::ControlType::audio_capture,
                     2);
   ok &= ExpectEqual("host_infomation type",
-                    crossdesk::ControlType::host_infomation, 3);
-  ok &= ExpectEqual("display_id type", crossdesk::ControlType::display_id, 4);
+                    virtualoff::ControlType::host_infomation, 3);
+  ok &= ExpectEqual("display_id type", virtualoff::ControlType::display_id, 4);
   ok &= ExpectEqual("service_status type",
-                    crossdesk::ControlType::service_status, 5);
+                    virtualoff::ControlType::service_status, 5);
   ok &= ExpectEqual("service_command type",
-                    crossdesk::ControlType::service_command, 6);
+                    virtualoff::ControlType::service_command, 6);
   ok &= ExpectEqual("keyboard_state type",
-                    crossdesk::ControlType::keyboard_state, 7);
-  ok &= ExpectEqual("cursor_state type", crossdesk::ControlType::cursor_state,
+                    virtualoff::ControlType::keyboard_state, 7);
+  ok &= ExpectEqual("cursor_state type", virtualoff::ControlType::cursor_state,
                     8);
 
-  crossdesk::RemoteAction action{};
-  action.type = crossdesk::ControlType::keyboard_state;
+  virtualoff::RemoteAction action{};
+  action.type = virtualoff::ControlType::keyboard_state;
   action.ks.seq = 42;
   action.ks.pressed_count = 2;
   action.ks.pressed_keys[0] = {65, 30, false};
@@ -54,10 +54,10 @@ int main() {
 
   const std::string json = action.to_json();
 
-  crossdesk::RemoteAction parsed{};
+  virtualoff::RemoteAction parsed{};
   ok &= ExpectTrue("parse keyboard_state", parsed.from_json(json));
   ok &= ExpectEqual("parsed type", parsed.type,
-                    crossdesk::ControlType::keyboard_state);
+                    virtualoff::ControlType::keyboard_state);
   ok &= ExpectEqual("parsed seq", parsed.ks.seq, 42);
   ok &= ExpectEqual("parsed pressed_count", parsed.ks.pressed_count, 2);
   ok &= ExpectEqual("parsed key 0", parsed.ks.pressed_keys[0].key_value, 65);

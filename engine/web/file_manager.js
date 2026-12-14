@@ -112,7 +112,7 @@
       });
       for (const selector of [".fm-file-picker", ".fm-folder-picker"]) this.query(selector).onchange = event => {
         if (this.pickerSession === this.browser && !this.browser?.closed && event.target.files.length) {
-          this.browser.selectLocal(new window.CrossDeskLocalDirectory(null, Array.from(event.target.files)));
+          this.browser.selectLocal(new window.VirtualoffLocalDirectory(null, Array.from(event.target.files)));
           void this.load(this.panes.local, this.browser.local.base);
         }
         event.target.value = ""; this.pickerSession = null;
@@ -120,11 +120,11 @@
       this.resizeObserver = new ResizeObserver(() => { for (const pane of Object.values(this.panes)) this.paint(pane); });
       for (const pane of Object.values(this.panes)) this.resizeObserver.observe(pane.viewport);
     }
-    open(files = window.CrossDeskFiles) {
+    open(files = window.VirtualoffFiles) {
       if (!files?.browser || files.closed) return;
       const browser = files.browser;
       if (browser.supported !== true) {
-        window.CrossDeskSessionControls?.showPage("files");
+        window.VirtualoffSessionControls?.showPage("files");
         return;
       }
       if (this.browser !== browser) {
@@ -138,8 +138,8 @@
       }
       browser.opened = true;
       this.preparing = false;
-      window.CrossDeskControl?.cancelLocalInput();
-      window.CrossDeskControl?.hideVirtualKeyboard();
+      window.VirtualoffControl?.cancelLocalInput();
+      window.VirtualoffControl?.hideVirtualKeyboard();
       if (document.pointerLockElement) document.exitPointerLock?.();
       if (!this.dialog.open) this.dialog.showModal();
       this.dialog.focus({ preventScroll: true });
@@ -158,7 +158,7 @@
       if (browser.supported !== true) {
         if (this.dialog.open) {
           this.hide();
-          if (window.CrossDeskFiles === browser.files) window.CrossDeskSessionControls?.showPage("files");
+          if (window.VirtualoffFiles === browser.files) window.VirtualoffSessionControls?.showPage("files");
         }
         return;
       }
@@ -182,9 +182,9 @@
       if (!browser || browser.closed) return;
       if (folder && typeof window.showDirectoryPicker === "function") {
         try {
-          const handle = await window.showDirectoryPicker({ mode: "readwrite", id: "crossdesk-files" });
+          const handle = await window.showDirectoryPicker({ mode: "readwrite", id: "virtualoff-files" });
           if (this.browser !== browser || browser.closed) return;
-          browser.selectLocal(new window.CrossDeskLocalDirectory(handle));
+          browser.selectLocal(new window.VirtualoffLocalDirectory(handle));
           await this.load(this.panes.local, browser.local.base);
         } catch (error) { if (this.browser === browser) this.report(error); }
       } else {
@@ -205,7 +205,7 @@
             if (current()) { pane.progress = total ? tr("fm.readingCountTotal", { count, total }) : tr("fm.readingCount", { count }); this.renderPane(pane); }
           });
         if (!current()) return;
-        pane.entries = result.entries.map(entry => ({ ...entry, path: entry.path || window.CrossDeskFileBrowser.join(result.path, entry.name) }));
+        pane.entries = result.entries.map(entry => ({ ...entry, path: entry.path || window.VirtualoffFileBrowser.join(result.path, entry.name) }));
         pane.path = result.path; pane.parent = result.parent; pane.loaded = true;
         const paths = new Set(pane.entries.map(entry => entry.path));
         pane.selected = preserve ? new Set([...pane.selected].filter(path => paths.has(path))) : new Set();
@@ -417,7 +417,7 @@
         if (!entry || entry.link || pane.busy || this.preparing || this.browser?.uploading) { event.preventDefault(); return; }
         if (!pane.selected.has(entry.path)) { pane.selected.clear(); this.select(pane, Number(row.dataset.index)); }
         this.drag = { browser: this.browser, side: pane.side, paths: [...pane.selected], ticket: pane.ticket };
-        event.dataTransfer.effectAllowed = "copy"; event.dataTransfer.setData("application/x-crossdesk-files", pane.side);
+        event.dataTransfer.effectAllowed = "copy"; event.dataTransfer.setData("application/x-virtualoff-files", pane.side);
       };
       pane.rows.ondragend = () => this.clearDrag();
       node.ondragover = event => {
@@ -451,10 +451,10 @@
           const root = { name: tr("fm.droppedFiles"), kind: "directory", async *values() { yield* handles; },
             async getDirectoryHandle(name) { const h = handles.find(h => h.name === name && h.kind === "directory"); if (!h) throw new DOMException("Not found", "NotFoundError"); return h; },
             async getFileHandle(name) { const h = handles.find(h => h.name === name && h.kind === "file"); if (!h) throw new DOMException("Not found", "NotFoundError"); return h; } };
-          const local = new window.CrossDeskLocalDirectory(root);
+          const local = new window.VirtualoffLocalDirectory(root);
           await browser.upload(handles.map(h => local.base + "/" + h.name), this.panes.remote.path, local);
         } else if (files.length) {
-          const local = new window.CrossDeskLocalDirectory(null, files);
+          const local = new window.VirtualoffLocalDirectory(null, files);
           await browser.upload(files.map(f => local.base + "/" + f.name), this.panes.remote.path, local);
         }
       } catch (error) { this.report(error); }
@@ -487,7 +487,7 @@
             const listing = pane.side === "local" ? await browser.local.list(entry.path, current) : await browser.listRemote(entry.path, current);
             if (!current()) return;
             for (const child of listing.entries.filter(e => e.directory && (pane.hidden || !e.name.startsWith("."))))
-              add({ ...child, path: child.path || window.CrossDeskFileBrowser.join(listing.path, child.name) }, children, depth + 1);
+              add({ ...child, path: child.path || window.VirtualoffFileBrowser.join(listing.path, child.name) }, children, depth + 1);
             if (!children.childNodes.length) children.append(el("span", "fm-tree-empty", tr("fm.noSubdirs")));
             toggle.textContent = "⌄"; toggle.setAttribute("aria-expanded", "true");
           } catch (error) { if (current()) this.report(error); }
@@ -511,7 +511,7 @@
     async send() {
       this.renderActions(); if (this.query(".fm-send").disabled) return;
       const browser = this.browser, source = this.panes[this.source], paths = [...source.selected];
-      if (paths.length > 256) { this.report(window.CrossDeskFileBrowser.failure("too_many_selected")); return; }
+      if (paths.length > 256) { this.report(window.VirtualoffFileBrowser.failure("too_many_selected")); return; }
       this.preparing = true; this.renderActions();
       try {
         if (this.source === "local") await browser.upload(paths, this.panes.remote.path);
@@ -562,5 +562,5 @@
       list.scrollTop = scroll; list.onscroll = () => this.renderTasks();
     }
   }
-  window.CrossDeskFileManager = new FileManager();
+  window.VirtualoffFileManager = new FileManager();
 })();

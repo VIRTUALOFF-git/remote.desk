@@ -3,7 +3,7 @@
 #include "rd_log.h"
 #include "web_clipboard_protocol.h"
 
-namespace crossdesk {
+namespace virtualoff {
 using Json = nlohmann::json;
 
 // These are the only outbound signals a media endpoint may submit through
@@ -377,4 +377,4 @@ bool GuiRuntime::HandleEndpointMessage(const Json& message) {
   }
   return true;
 }
-}  // namespace crossdesk
+}  // namespace virtualoff

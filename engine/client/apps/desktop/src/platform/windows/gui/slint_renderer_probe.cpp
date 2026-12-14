@@ -7,10 +7,10 @@
 #include <iostream>
 #include <string_view>
 
-#include "crossdesk_ui.h"
+#include "virtualoff_ui.h"
 #include "platform/windows/gui/slint_backend.h"
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
 
 bool NeedsRadeonFlickerWorkaround() {
@@ -96,4 +96,4 @@ int RunSlintRendererProbe() {
   return result;
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff

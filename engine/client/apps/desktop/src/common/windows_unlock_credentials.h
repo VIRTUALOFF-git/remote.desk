@@ -12,7 +12,7 @@
 
 #include "credential_store.h"
 
-namespace crossdesk::unlock {
+namespace virtualoff::unlock {
 using credential_store::Secret;
 struct Password : Secret {
   // An empty editor, a missing item and a failed vault read never imply a blank password.
@@ -36,6 +36,6 @@ bool IsCurrent(const SavedPassword& saved);
 bool FinishPassword(const SavedPassword& saved, bool accepted, const Password* remember);
 bool EditPassword(const std::string& history, const Password& value);
 bool ForgetPassword(const std::string& history);
-}  // namespace crossdesk::unlock
+}  // namespace virtualoff::unlock
 
 #endif

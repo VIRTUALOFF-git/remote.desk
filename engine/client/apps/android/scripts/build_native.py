@@ -51,7 +51,7 @@ def main(configure_only=False):
                     '-o', str(CACHE / 'build')], cwd=work, env=env, check=True)
     if configure_only:
         return
-    subprocess.run([xmake, '-P', str(work), '-y', 'crossdesk_android'], cwd=work, env=env, check=True)
+    subprocess.run([xmake, '-P', str(work), '-y', 'virtualoff_android'], cwd=work, env=env, check=True)
 
 
 if __name__ == '__main__':

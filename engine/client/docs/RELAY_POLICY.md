@@ -35,7 +35,7 @@ connection. macOS and HarmonyOS PC inherit the shared desktop switch. MCP's
 existing CLI invocations remain automatic unless they pass the CLI option; no
 MCP protocol or Flutter migration is included.
 
-A browser controller is a separate `crossdesk-web-client` repository. Its current
+A browser controller is a separate `virtualoff-web-client` repository. Its current
 version-1 session parser passes the supplied transports to browser WebRTC with
 `iceTransportPolicy: "all"`; browser ICE and VPN routing are not implemented by
 MiniRTC/libnice. The host side of a browser connection is covered above. Native

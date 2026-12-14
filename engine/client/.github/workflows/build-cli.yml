@@ -61,11 +61,11 @@ jobs:
         run: |
           printf 'version=%s\n' "${ImageVersion:?Missing GitHub runner image version}" >> "$GITHUB_OUTPUT"
           # Keep installed packages separate from the project's build/config state.
-          printf 'XMAKE_PKG_INSTALLDIR=%s/crossdesk-cli-packages\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          printf 'XMAKE_PKG_INSTALLDIR=%s/virtualoff-cli-packages\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: xmake-io/github-action-setup-xmake@v1
         with:
           xmake-version: ${{ env.XMAKE_VERSION }}
-          actions-cache-folder: ${{ runner.temp }}/crossdesk-cli-xmake-toolchain
+          actions-cache-folder: ${{ runner.temp }}/virtualoff-cli-xmake-toolchain
           actions-cache-key: cli-${{ matrix.runner }}-${{ matrix.target }}-image${{ steps.runner-image.outputs.version }}-xmake${{ env.XMAKE_VERSION }}
       - name: Configure MSVC (x64)
         if: runner.os == 'Windows'
@@ -104,7 +104,7 @@ jobs:
       # Windows, which makes host tools such as jom resolve for msys.
       - name: Read native dependency configuration
         id: dependency-config
-        run: xmake lua .github/scripts/cli-dependency-cache.lua "${{ matrix.plat }}" "${{ matrix.arch }}" "${{ runner.temp }}/crossdesk-cli-config.lua"
+        run: xmake lua .github/scripts/cli-dependency-cache.lua "${{ matrix.plat }}" "${{ matrix.arch }}" "${{ runner.temp }}/virtualoff-cli-config.lua"
       - name: Set native dependency cache key
         id: dependency-key
         shell: bash
@@ -126,7 +126,7 @@ jobs:
       - name: Test dependency setup error handling
         run: python .github/scripts/test_configure_cli_dependencies.py
       - name: Configure native dependencies
-        run: python .github/scripts/configure_cli_dependencies.py --import="${{ runner.temp }}/crossdesk-cli-config.lua"
+        run: python .github/scripts/configure_cli_dependencies.py --import="${{ runner.temp }}/virtualoff-cli-config.lua"
       # xmake f installs required packages. Save before compiling or packaging the CLI,
       # so failures in those later steps do not discard successfully installed dependencies.
       - name: Save native dependencies
@@ -136,12 +136,12 @@ jobs:
           path: ${{ env.XMAKE_PKG_INSTALLDIR }}
           key: ${{ steps.native-cache.outputs.cache-primary-key }}
       - name: Build
-        run: xmake build crossdesk-cli
+        run: xmake build virtualoff-cli
       - name: Sign macOS CLI
         if: runner.os == 'macOS'
-        run: codesign --force --sign - build/macosx/${{ matrix.arch }}/release/crossdesk-cli
+        run: codesign --force --sign - build/macosx/${{ matrix.arch }}/release/virtualoff-cli
       - name: Report native environment
-        run: xmake run crossdesk-cli doctor --json
+        run: xmake run virtualoff-cli doctor --json
       - name: Package native program and npm entry
         run: npm --prefix apps/cli run pack:npm
       - uses: actions/upload-artifact@v6
@@ -159,7 +159,7 @@ jobs:
         run: |
           native_dir=$(mktemp -d)
           trap 'rm -rf "$native_dir"' EXIT
-          native_archives=(build/npm/chunkdash-crossdesk-cli-*-*.tgz)
+          native_archives=(build/npm/chunkdash-virtualoff-cli-*-*.tgz)
           if [[ ${#native_archives[@]} -ne 1 || ! -f "${native_archives[0]}" ]]; then
             echo 'Expected exactly one native platform package' >&2
             exit 1
@@ -172,6 +172,6 @@ jobs:
           npm --prefix apps/mcp run pack:npm -- --native-package-dir "$native_package_dir"
       - uses: actions/upload-artifact@v6
         with:
-          name: crossdesk-mcp-${{ matrix.target }}
+          name: virtualoff-mcp-${{ matrix.target }}
           path: build/npm-mcp/*.tgz
           if-no-files-found: error

@@ -6,7 +6,7 @@ import { cryptoFramework } from '@kit.CryptoArchitectureKit';
 import { util } from '@kit.ArkTS';
 import { fileIo as fs } from '@kit.CoreFileKit';
 import { image } from '@kit.ImageKit';
-import bridge from 'libcrossdesk.so';
+import bridge from 'libvirtualoff.so';
 
 export interface SessionPreferences {
   relative: boolean; virtualMouseVisible: boolean; fixedMousePointer?: boolean; fixedPicture: boolean;
@@ -25,7 +25,7 @@ export class MobileStore {
   readonly previewDirectory: string;
   private previewEpoch: number = 0;
   static preferences(context: common.UIAbilityContext): preferences.Preferences {
-    return preferences.getPreferencesSync(context, { name: 'crossdesk_mobile' });
+    return preferences.getPreferencesSync(context, { name: 'virtualoff_mobile' });
   }
   constructor(context: common.UIAbilityContext) {
     this.data = MobileStore.preferences(context);
@@ -47,7 +47,7 @@ export class MobileStore {
   }
   private async query(key: string): Promise<asset.AssetMap> {
     const query: asset.AssetMap = new Map();
-    query.set(asset.Tag.ALIAS, new util.TextEncoder().encodeInto(await MobileStore.hash(`crossdesk-mobile:${key}`)));
+    query.set(asset.Tag.ALIAS, new util.TextEncoder().encodeInto(await MobileStore.hash(`virtualoff-mobile:${key}`)));
     return query;
   }
   async secret(key: string): Promise<string> {
@@ -129,7 +129,7 @@ export class MobileStore {
       const previous = await this.secret(key);
       const target = previous.substring(0, previous.indexOf(':'));
       // Never bind an offline edit to an account that has not been confirmed.
-      const prefix = !blank && /^CrossDesk\/WindowsUnlock\/viewer\/[0-9a-f]{64}$/.test(target) ?
+      const prefix = !blank && /^Virtualoff\/WindowsUnlock\/viewer\/[0-9a-f]{64}$/.test(target) ?
         target + ':' : MobileStore.pendingUnlock;
       await this.saveSecret(key, prefix + (blank ? 'B' : 'P' + password));
       return '';

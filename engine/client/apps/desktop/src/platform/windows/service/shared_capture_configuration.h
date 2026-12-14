@@ -7,7 +7,7 @@
 #ifndef _SHARED_CAPTURE_CONFIGURATION_H_
 #define _SHARED_CAPTURE_CONFIGURATION_H_
 
-namespace crossdesk {
+namespace virtualoff {
 
 // Desktop stage/name are hints for initial binding, not image configuration.
 // The producer follows the actual input desktop without restarting the stream.
@@ -28,5 +28,5 @@ struct SharedCaptureConfiguration {
   }
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 #endif  // _SHARED_CAPTURE_CONFIGURATION_H_

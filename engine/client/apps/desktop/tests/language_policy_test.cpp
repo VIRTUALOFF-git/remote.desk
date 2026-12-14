@@ -5,7 +5,7 @@
 
 #include "system_language.h"
 
-using namespace crossdesk::localization;
+using namespace virtualoff::localization;
 
 int main() {
   int failures = 0;

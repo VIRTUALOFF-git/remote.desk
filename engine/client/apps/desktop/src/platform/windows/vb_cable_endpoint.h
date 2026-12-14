@@ -14,7 +14,7 @@
 
 #include <string_view>
 
-namespace crossdesk {
+namespace virtualoff {
 inline bool IsVbCableEndpoint(IMMDevice* device) {
   Microsoft::WRL::ComPtr<IPropertyStore> props;
   if (FAILED(device->OpenPropertyStore(STGM_READ, &props))) return false;
@@ -35,6 +35,6 @@ inline bool IsVbCableEndpoint(IMMDevice* device) {
   PropVariantClear(&value);
   return cable;
 }
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

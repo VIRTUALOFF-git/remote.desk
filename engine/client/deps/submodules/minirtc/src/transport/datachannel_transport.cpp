@@ -669,7 +669,7 @@ void DataChannelTransport::ProcessBrowserFeedback(const std::string& message) {
     std::shared_ptr<::rtc::DataChannel> channel;
     {
       std::shared_lock data_lock(data_streams_mutex_);
-      const auto it = data_streams_.find("crossdesk-qos-v1");
+      const auto it = data_streams_.find("virtualoff-qos-v1");
       if (it != data_streams_.end()) channel = it->second;
     }
     if (channel && channel->isOpen() && channel->bufferedAmount() < 4096) {

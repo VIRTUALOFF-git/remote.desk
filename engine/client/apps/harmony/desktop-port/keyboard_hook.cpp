@@ -4,7 +4,7 @@
 #include "windows_key_metadata.h"
 #include <mutex>
 
-namespace crossdesk::harmony::desktop {
+namespace virtualoff::harmony::desktop {
 namespace {
 std::mutex lifecycle, delivery;
 KeyboardHook* owner = nullptr;

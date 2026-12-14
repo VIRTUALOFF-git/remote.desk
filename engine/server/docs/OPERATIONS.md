@@ -14,9 +14,9 @@
 
 ```bash
 sudo docker compose ps
-# 默认日志目录；自定义 CROSSDESK_LOG_DIR 时替换路径。
-sudo sh -c 'tail -n 100 /var/log/crossdesk/crossdesk-server_$(date +%F).log'
-sudo sh -c 'tail -n 100 /var/log/crossdesk/coturn/turn_$(date +%F).log'
+# 默认日志目录；自定义 VIRTUALOFF_LOG_DIR 时替换路径。
+sudo sh -c 'tail -n 100 /var/log/virtualoff/virtualoff-server_$(date +%F).log'
+sudo sh -c 'tail -n 100 /var/log/virtualoff/coturn/turn_$(date +%F).log'
 ```
 
 更新时先备份，再修改 `.env` 中的固定镜像 tag，并使用与该版本匹配的部署文件：
@@ -27,7 +27,7 @@ sudo docker compose pull
 sudo docker compose up -d --no-build
 ```
 
-`docker compose restart` 用于重启现有容器，不会应用修改后的环境变量或镜像。信令日志按服务进程的本地日期追加到 `${CROSSDESK_LOG_DIR}/crossdesk-server_YYYY-MM-DD.log`；Coturn 日志写入同目录下的 `coturn/turn_YYYY-MM-DD.log`，默认容器时区为 UTC，查看时请选择实际存在的日期文件。新版 Compose 关闭 Docker 日志副本，避免只按容量轮转的副本绕过保存期限；`docker compose logs` 不再提供这两个服务的日志。启动失败时，可用 `sudo docker compose run --rm --service-ports crossdesk-server` 在前台查看启动输出，运行前先停止原信令容器以避免端口冲突。
+`docker compose restart` 用于重启现有容器，不会应用修改后的环境变量或镜像。信令日志按服务进程的本地日期追加到 `${VIRTUALOFF_LOG_DIR}/virtualoff-server_YYYY-MM-DD.log`；Coturn 日志写入同目录下的 `coturn/turn_YYYY-MM-DD.log`，默认容器时区为 UTC，查看时请选择实际存在的日期文件。新版 Compose 关闭 Docker 日志副本，避免只按容量轮转的副本绕过保存期限；`docker compose logs` 不再提供这两个服务的日志。启动失败时，可用 `sudo docker compose run --rm --service-ports virtualoff-server` 在前台查看启动输出，运行前先停止原信令容器以避免端口冲突。
 
 信令服务的连接诊断日志可用于排查“进程仍在运行，但客户端无法连接”：
 
@@ -90,7 +90,7 @@ CLI 每次启动／新建连接发送 `{"type":"login","user_id":"cli"}`。成�
 
 1. 客户端发送 `{"type":"login","user_id":"<ID 或空串>","device_key":{"version":1,"public_key":"<32 字节公钥的小写十六进制>"}}`。
 2. 服务端返回 `login_challenge`，包含相同 `user_id`、`device_key_version: 1`、`nonce` 和 `password_required`。随机挑战为 32 字节的小写十六进制，只属于当前连接，有效期 10 秒；不同连接对相同 ID 发起挑战互不覆盖。
-3. 客户端签署紧凑 JSON 数组 `["crossdesk.device-login.v1", ID, public_key, nonce]`，再次发送 `login`，在 `device_key` 中增加 `nonce` 和 64 字节签名的小写十六进制 `signature`。首次注册签署空 ID。只有 `password_required: true` 的旧 ID 迁移提交 `ID@原密码`，签名中的 ID 仍不含密码。
+3. 客户端签署紧凑 JSON 数组 `["virtualoff.device-login.v1", ID, public_key, nonce]`，再次发送 `login`，在 `device_key` 中增加 `nonce` 和 64 字节签名的小写十六进制 `signature`。首次注册签署空 ID。只有 `password_required: true` 的旧 ID 迁移提交 `ID@原密码`，签名中的 ID 仍不含密码。
 4. 服务端消费挑战后验签；已绑定 ID 还需公钥匹配。成功沿用标准登录回复，并带 `device_key_version: 1`。首次注册仍返回 `新ID@远控密码`，其他登录返回 ID。签名登录不签发旧重连令牌。
 
 已绑定 ID 的登录绕过 Argon2id 队列、密码来源额度和失败冷却；无效签名不会锁定任何 ID。挑战使用独立的来源 IP 额度（每分钟 120 次），最多保留 16,384 个待处理挑战；签名只允许在有效挑战后验证一次。仍受 TLS、连接数、消息队列及服务器总资源约束，同出口流量会共享挑战额度。
@@ -127,20 +127,20 @@ CLI 每次启动／新建连接发送 `{"type":"login","user_id":"cli"}`。成�
 
 | 配置 | 默认值 | 作用与范围 |
 | --- | --- | --- |
-| `CROSSDESK_MAX_CONNECTIONS` | `8192` | 信令连接总上限，1–65536；设备、`C-*` 控制端及未完成连接都占用名额 |
-| `CROSSDESK_NOFILE` | `32768` | Compose 容器文件描述符上限；实际连接容量还会扣除已用与预留 FD |
-| `CROSSDESK_AUTH_WORKERS` | `2` | 同时执行密码计算的线程数，1–32；影响 CPU、内存和认证吞吐量 |
-| `CROSSDESK_AUTH_QUEUE_CAPACITY` | `4096` | 总未完成认证请求数，1–16384；扩大它能接住突发，不提高计算速度 |
-| `CROSSDESK_AUTH_SOURCE_CAPACITY` | `256` | 同一已验证控制端 ID／未验证 IP 的未完成请求数，1–4096；防止单一来源占满队列 |
-| `CROSSDESK_AUTH_SOURCE_PER_MINUTE` | `60` | 每个已验证控制端 ID／未验证 IP 每分钟启动认证数，1–6000；未验证客户端共享 NAT 额度 |
-| `CROSSDESK_AUTH_TIMEOUT_SECONDS` | `600` | 接纳后的最大认证期限，15–900 秒 |
-| `CROSSDESK_ANNOUNCEMENT_INTERVAL_MS` | `250` | 公告队列两次发送之间的最短间隔，10–60000 毫秒。默认每秒最多发送 4 个目录分片或旧版变更通知。新版每片最多 32 条，缓存有效的重连设备直接跳过队列。 |
+| `VIRTUALOFF_MAX_CONNECTIONS` | `8192` | 信令连接总上限，1–65536；设备、`C-*` 控制端及未完成连接都占用名额 |
+| `VIRTUALOFF_NOFILE` | `32768` | Compose 容器文件描述符上限；实际连接容量还会扣除已用与预留 FD |
+| `VIRTUALOFF_AUTH_WORKERS` | `2` | 同时执行密码计算的线程数，1–32；影响 CPU、内存和认证吞吐量 |
+| `VIRTUALOFF_AUTH_QUEUE_CAPACITY` | `4096` | 总未完成认证请求数，1–16384；扩大它能接住突发，不提高计算速度 |
+| `VIRTUALOFF_AUTH_SOURCE_CAPACITY` | `256` | 同一已验证控制端 ID／未验证 IP 的未完成请求数，1–4096；防止单一来源占满队列 |
+| `VIRTUALOFF_AUTH_SOURCE_PER_MINUTE` | `60` | 每个已验证控制端 ID／未验证 IP 每分钟启动认证数，1–6000；未验证客户端共享 NAT 额度 |
+| `VIRTUALOFF_AUTH_TIMEOUT_SECONDS` | `600` | 接纳后的最大认证期限，15–900 秒 |
+| `VIRTUALOFF_ANNOUNCEMENT_INTERVAL_MS` | `250` | 公告队列两次发送之间的最短间隔，10–60000 毫秒。默认每秒最多发送 4 个目录分片或旧版变更通知。新版每片最多 32 条，缓存有效的重连设备直接跳过队列。 |
 
 新版设备在身份登录时携带 `announcement_sync_version=2` 及本机完整目录的 `catalog_id` 和 `catalog_revision`。两项匹配时没有后续公告流量。目录缺失或落后时，设备进入与公开公告变更共用的队列。每个分片只包含标题、时间、ID 和单条版本。用户打开详情时按 ID 和版本读取仍公开的正文。旧客户端继续使用分页接口。
 
 2000 台设备保持在线不需要 2000 个认证线程；只有登录、加入会话等需要校验密码的操作使用线程。先保留 2 个线程，在目标机器测量认证吞吐量再增加，避免挤占 TLS、心跳和数据库的 CPU。每个正在计算的 Argon2id 任务需要约 19 MiB 算法内存，等待队列没有这项开销。使用密码集中恢复时，耗时约为请求数除以实测完成速率，另受单 IP 配额约束；队列期限要覆盖预计恢复时间。大量设备共用出口时，应同时评估来源队列、来源额度和恢复期限。
 
-现有 `.env` 的值会覆盖新默认值，例如保留 `CROSSDESK_MAX_CONNECTIONS=2048` 不会自动变成 8192。服务端请求的 TCP listen backlog 为 4096，实际值受操作系统上限约束；同时处理的未打开连接仍限制为 128。上述参数用于信令与重启恢复，不能代替目标机器上的持续在线、并发远控及 TURN 带宽压测。
+现有 `.env` 的值会覆盖新默认值，例如保留 `VIRTUALOFF_MAX_CONNECTIONS=2048` 不会自动变成 8192。服务端请求的 TCP listen backlog 为 4096，实际值受操作系统上限约束；同时处理的未打开连接仍限制为 128。上述参数用于信令与重启恢复，不能代替目标机器上的持续在线、并发远控及 TURN 带宽压测。
 
 近期握手来源 IP 的记录上限取 4096 与有效连接上限中的较大值。有效上限会考虑文件描述符余量。记录表满时，服务端拒绝尚未记录的来源，已记录的来源继续按各自的限流规则处理。集中重连时，可在 `Signal latency` 日志中用 `tracked_sources` 和 `source_tracking_limit` 查看占用与容量。`source_tracking_rejections_total` 的增量是该时段因表满被拒绝的连接尝试次数。
 
@@ -156,31 +156,31 @@ CLI 每次启动／新建连接发送 `{"type":"login","user_id":"cli"}`。成�
 | 原生设备 ID、登录公钥、密码盐和密码摘要 | 随过期设备在同一事务中删除；旧版本只留下身份、缺少离线时间的记录从首次升级开始计时 |
 | Web／CLI 临时身份、在线状态及历史关联 | 连接断开后删除；旧版遗留及异常退出的离线记录按批清理，不等待 180 天；跳过在线或仍被活动／恢复中会话引用的身份 |
 | 控制端日活去重记录 | 按北京时间仅保留今日、昨日；管理员清理历史／身份时同步删除，普通断开及临时身份自动清理不删除 |
-| 管理员数据操作审计 | 按 `CROSSDESK_LOG_RETENTION_DAYS`（默认 **185 天**）从记录生成时间计算，分批删除到期记录 |
+| 管理员数据操作审计 | 按 `VIRTUALOFF_LOG_RETENTION_DAYS`（默认 **185 天**）从记录生成时间计算，分批删除到期记录 |
 | 订阅关系、管理员会话 | 按原有登出／连接断开／会话过期规则清理；设备到期删除时也移除其内存订阅 |
 
-在后台「数据管理 → 自动清理」可在线调整留存策略。通过 `.env` 的 `CROSSDESK_LOG_RETENTION_DAYS=185`、`CROSSDESK_OFFLINE_RETENTION_DAYS=180`、`CROSSDESK_RETENTION_INTERVAL_SECONDS=3600` 设置启动默认值。天数范围为 1–3650，间隔范围为 60–86400 秒；空值使用默认值，非法值阻止启动，不会被解释为立即删除或永久保留。混合日志包含网络安全信息，缩短期限前须核对适用的法定留存要求；默认值不是对完整法律合规的保证。
+在后台「数据管理 → 自动清理」可在线调整留存策略。通过 `.env` 的 `VIRTUALOFF_LOG_RETENTION_DAYS=185`、`VIRTUALOFF_OFFLINE_RETENTION_DAYS=180`、`VIRTUALOFF_RETENTION_INTERVAL_SECONDS=3600` 设置启动默认值。天数范围为 1–3650，间隔范围为 60–86400 秒；空值使用默认值，非法值阻止启动，不会被解释为立即删除或永久保留。混合日志包含网络安全信息，缩短期限前须核对适用的法定留存要求；默认值不是对完整法律合规的保证。
 
 服务开始运行后约 5 秒执行第一轮，此后默认每小时执行。数据库每批最多选取 200 个过期设备（含对应控制端分身）和 200 条其他过期关联，有积压时约 5 秒后继续，事务失败回滚并重试。离线期限从最后离线时间计算，恰好达到期限时不删除；没有状态记录的新登记身份从登记时计时，管理员仅清理历史并保留身份时从该操作重新计时。实际完成时间受积压和运行状态影响。按整份日志文件清理，因此文件首条记录可能比配置期限多保留约一天，再加一次检查间隔。服务停止期间不执行清理，重新启动后继续。
 
-临时身份另以每批最多 200 个清理历史积压，沿用启动后约 5 秒首次执行、有积压约每 5 秒继续的调度；以 `Temporary controller cleanup` 日志查看进度。无需缩短 `CROSSDESK_OFFLINE_RETENTION_DAYS`，原生设备的身份保留规则不变。
+临时身份另以每批最多 200 个清理历史积压，沿用启动后约 5 秒首次执行、有积压约每 5 秒继续的调度；以 `Temporary controller cleanup` 日志查看进度。无需缩短 `VIRTUALOFF_OFFLINE_RETENTION_DAYS`，原生设备的身份保留规则不变。
 
-日志清理只处理指定日志目录中的已知日志文件，包括旧版 `crossdesk-server-YYYYMMDD-HHMMSS[.N].log`，以及 `coturn/turn_YYYY-MM-DD.log`；不递归扫描其他目录、不跟随符号链接，也不删除当前信令日志。确保该目录仅供这一组实例使用，并监控磁盘空间和 `Retention cleanup`／清理失败日志。文件日志无法初始化时服务启动失败。设备到期删除后，原设备 ID 和密码不再有效；再次上线需重置本地身份，以空设备 ID 发起新设备登记。
+日志清理只处理指定日志目录中的已知日志文件，包括旧版 `virtualoff-server-YYYYMMDD-HHMMSS[.N].log`，以及 `coturn/turn_YYYY-MM-DD.log`；不递归扫描其他目录、不跟随符号链接，也不删除当前信令日志。确保该目录仅供这一组实例使用，并监控磁盘空间和 `Retention cleanup`／清理失败日志。文件日志无法初始化时服务启动失败。设备到期删除后，原设备 ID 和密码不再有效；再次上线需重置本地身份，以空设备 ID 发起新设备登记。
 
 SQLite 启用 `secure_delete`，删除后尝试非阻塞 WAL 检查点；这不等于对文件系统快照、备份或底层介质的安全擦除。备份、外部日志平台、旧容器及其日志副本由部署方单独设置到期删除；本程序不会扫描或删除它们。升级时应重新创建容器应用日志配置，并按实际留存义务处置旧副本。隐私政策中的期限需在生产环境部署生效后同步更新。
 
 ### 备份与迁移
 
-备份 `.env`、`compose.yaml` 及 `${CROSSDESK_DATA_DIR}` 下的 `certs/` 和 `db/`；备份包含密钥与设备数据库。以下示例使用默认数据目录，在停止服务后打包，期间远程连接会中断：
+备份 `.env`、`compose.yaml` 及 `${VIRTUALOFF_DATA_DIR}` 下的 `certs/` 和 `db/`；备份包含密钥与设备数据库。以下示例使用默认数据目录，在停止服务后打包，期间远程连接会中断：
 
 ```bash
 sudo docker compose stop
-backup_file="crossdesk-backup-$(date +%Y%m%d-%H%M%S).tar.gz"
-sudo tar -czf "$backup_file" .env compose.yaml -C /var/lib/crossdesk certs db
+backup_file="virtualoff-backup-$(date +%Y%m%d-%H%M%S).tar.gz"
+sudo tar -czf "$backup_file" .env compose.yaml -C /var/lib/virtualoff certs db
 sudo docker compose up -d --no-build
 ```
 
-迁移时在目标服务器恢复配套文件，核对挂载目录和权限，再启动。公网 IP / 域名改变时，还需更新证书与客户端地址。旧部署使用自定义数据目录时，把 `.env` 的 `CROSSDESK_DATA_DIR` 和 `CROSSDESK_LOG_DIR` 指向原有目录。
+迁移时在目标服务器恢复配套文件，核对挂载目录和权限，再启动。公网 IP / 域名改变时，还需更新证书与客户端地址。旧部署使用自定义数据目录时，把 `.env` 的 `VIRTUALOFF_DATA_DIR` 和 `VIRTUALOFF_LOG_DIR` 指向原有目录。
 
 ### 常见问题
 

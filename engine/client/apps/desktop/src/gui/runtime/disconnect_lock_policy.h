@@ -14,7 +14,7 @@
 #include <unordered_set>
 #include <utility>
 
-namespace crossdesk {
+namespace virtualoff {
 
 // Guarded by GuiRuntime's connection_status_mutex_. Only incoming sessions
 // that reached Connected can request a lock; terminal callbacks may repeat.
@@ -68,6 +68,6 @@ struct DisconnectLockRequest {
   }
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

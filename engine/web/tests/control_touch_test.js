@@ -49,7 +49,7 @@ function createControl({ mode = "absolute", pointerEvents = true, desktop = fals
     PointerEvent: pointerEvents ? function PointerEvent() {} : undefined,
   };
   vm.runInNewContext(source, { window, document, console, Date: { now: () => now } });
-  const control = window.CrossDeskControl;
+  const control = window.VirtualoffControl;
   control.state.mobileControlMode = mode;
   control.setDataChannel({
     readyState: "open",

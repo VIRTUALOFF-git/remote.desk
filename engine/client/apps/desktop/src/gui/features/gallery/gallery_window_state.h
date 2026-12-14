@@ -13,7 +13,7 @@
 #include <cmath>
 #include <optional>
 
-namespace crossdesk::gallery {
+namespace virtualoff::gallery {
 
 struct WindowState {
   bool wall_fullscreen = false;
@@ -210,6 +210,6 @@ private:
   }
 };
 
-} // namespace crossdesk::gallery
+} // namespace virtualoff::gallery
 
 #endif

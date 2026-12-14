@@ -12,7 +12,7 @@
 
 #include <string>
 
-namespace crossdesk {
+namespace virtualoff {
 
 inline bool IsDesktopTransitionInputError(DWORD error) {
   return error == ERROR_ACCESS_DENIED ||
@@ -182,6 +182,6 @@ class ScopedInteractiveDesktop {
   std::wstring name_;
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

@@ -43,11 +43,11 @@ int wmain(int argc, wchar_t** argv) {
       (argc == 6 && (!capture_owner ||
                     WaitForSingleObject(capture_owner, 0) != WAIT_TIMEOUT)))
     return ERROR_INVALID_HANDLE;
-  auto shared = static_cast<crossdesk::PrivacyCursorReady*>(MapViewOfFile(
-      mapping, FILE_MAP_WRITE, 0, 0, sizeof(crossdesk::PrivacyCursorReady)));
+  auto shared = static_cast<virtualoff::PrivacyCursorReady*>(MapViewOfFile(
+      mapping, FILE_MAP_WRITE, 0, 0, sizeof(virtualoff::PrivacyCursorReady)));
   if (!shared) return static_cast<int>(FailureCode());
 
-  crossdesk::PrivacyCursorApi cursor;
+  virtualoff::PrivacyCursorApi cursor;
   DWORD error = ERROR_SUCCESS;
   if (!cursor.Initialize() || !cursor.Hide()) error = FailureCode();
   InterlockedExchange(&shared->error, static_cast<LONG>(error));

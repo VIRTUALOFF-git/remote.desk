@@ -9,7 +9,7 @@
 
 #include <Windows.h>
 
-namespace crossdesk {
+namespace virtualoff {
 
 enum class WindowsShutdownRole { host, helper };
 
@@ -31,6 +31,6 @@ inline DWORD ConfigureWindowsShutdownOrder(WindowsShutdownRole role) {
   return error != ERROR_SUCCESS ? error : ERROR_GEN_FAILURE;
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

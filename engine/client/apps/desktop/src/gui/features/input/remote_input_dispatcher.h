@@ -24,7 +24,7 @@
 
 #include "input_outcome.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 // Serializes native input, recovery and display resets off the RTC thread.
 class RemoteInputDispatcher {
@@ -124,6 +124,6 @@ class RemoteInputDispatcher {
   std::thread worker_;
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

@@ -22,14 +22,14 @@
 
 // These windows never take keyboard focus. Remote clicks pass through them;
 // physical input is intercepted independently on the controller's run loop.
-@interface CrossDeskPrivacyPanel : NSPanel
+@interface VirtualoffPrivacyPanel : NSPanel
 @end
-@implementation CrossDeskPrivacyPanel
+@implementation VirtualoffPrivacyPanel
 - (BOOL)canBecomeKeyWindow { return NO; }
 - (BOOL)canBecomeMainWindow { return NO; }
 @end
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
 using Clock = std::chrono::steady_clock;
 constexpr auto kFilterTimeout = std::chrono::seconds(3);
@@ -61,7 +61,7 @@ void PublishCovers(std::vector<uint32_t> windows, uint32_t cursor_window = 0, ui
     RequireNewFilterLocked();
   }
   dispatch_async(dispatch_get_main_queue(), ^{
-    [NSNotificationCenter.defaultCenter postNotificationName:@"CrossDeskPrivacyCoversChanged"
+    [NSNotificationCenter.defaultCenter postNotificationName:@"VirtualoffPrivacyCoversChanged"
                                                      object:nil];
   });
 }
@@ -70,7 +70,7 @@ struct Monitor {
   CGDirectDisplayID id = 0;
   CGRect bounds{};  // CoreGraphics desktop coordinates (points).
   NSRect frame{};   // AppKit desktop coordinates (bottom left).
-  CrossDeskPrivacyPanel* __strong cover = nil;
+  VirtualoffPrivacyPanel* __strong cover = nil;
   CGWindowID window_id = 0;
 };
 struct WindowState {
@@ -90,8 +90,8 @@ struct WindowState {
   Clock::time_point checked = Clock::now();
 };
 
-CrossDeskPrivacyPanel* MakePanel(NSRect frame, NSInteger level) {
-  auto* panel = [[CrossDeskPrivacyPanel alloc]
+VirtualoffPrivacyPanel* MakePanel(NSRect frame, NSInteger level) {
+  auto* panel = [[VirtualoffPrivacyPanel alloc]
       initWithContentRect:frame
                 styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel
                   backing:NSBackingStoreBuffered defer:NO];
@@ -108,7 +108,7 @@ CrossDeskPrivacyPanel* MakePanel(NSRect frame, NSInteger level) {
       NSWindowCollectionBehaviorStationary |
       NSWindowCollectionBehaviorIgnoresCycle;
   // Let screenshot tools that honor window sharing omit the local cover.
-  // CrossDesk still explicitly excludes it from every ScreenCaptureKit stream.
+  // Virtualoff still explicitly excludes it from every ScreenCaptureKit stream.
   panel.sharingType = NSWindowSharingNone;
   return panel;
 }
@@ -141,7 +141,7 @@ void SyncPrivacyDisplays(WindowState& state, NSArray<NSScreen*>* screens) {
         [NSString stringWithUTF8String:(text.allow_local_unlock ? text.unlock_hint : text.locked_hint).c_str()],
         text.allow_local_unlock, text.black_screen);
     if (!content) {
-      state.failure = "Could not load the CrossDesk privacy screen logo";
+      state.failure = "Could not load the VIRTUALOFF Remote privacy screen logo";
       return;
     }
     // Cover high-level input method panels while keeping the system cursor plane above us.
@@ -376,7 +376,7 @@ class MacPrivacyBackend final : public PrivacyBackend {
         if (!UpdateMacPrivacyCoverView(monitor.cover.contentView,
             [NSString stringWithUTF8String:(text.allow_local_unlock ? text.unlock_hint : text.locked_hint).c_str()],
             text.allow_local_unlock, text.black_screen)) {
-          state->failure = "Could not load the CrossDesk privacy screen logo";
+          state->failure = "Could not load the VIRTUALOFF Remote privacy screen logo";
           break;
         }
       }
@@ -523,7 +523,7 @@ class MacPrivacyBackend final : public PrivacyBackend {
       return event;
     }
     if (!event) return event;
-    if (CGEventGetIntegerValueField(event, kCGEventSourceUserData) == kCrossDeskInjectedEvent &&
+    if (CGEventGetIntegerValueField(event, kCGEventSourceUserData) == kVirtualoffInjectedEvent &&
         CGEventGetIntegerValueField(event, kCGEventSourceUnixProcessID) == getpid()) return event;
     const auto flags = CGEventGetFlags(event);
     const auto chord = kCGEventFlagMaskControl | kCGEventFlagMaskAlternate | kCGEventFlagMaskShift;
@@ -579,7 +579,7 @@ void RetryMacPrivacyCoverDiscovery(uint64_t revision, const std::vector<uint32_t
     if (current.revision != revision || current.applied_revision == revision) return;
     for (const auto id : missing) {
       NSWindow* window = [NSApp windowWithWindowNumber:id];
-      if (![window isKindOfClass:CrossDeskPrivacyPanel.class] ||
+      if (![window isKindOfClass:VirtualoffPrivacyPanel.class] ||
           window.sharingType != NSWindowSharingNone)
         continue;
       window.sharingType = NSWindowSharingReadOnly;
@@ -610,4 +610,4 @@ bool AcknowledgeMacPrivacyCapture(uint64_t revision) {
 std::unique_ptr<PrivacyBackend> CreateMacPrivacyBackend() {
   return std::make_unique<MacPrivacyBackend>();
 }
-}  // namespace crossdesk
+}  // namespace virtualoff

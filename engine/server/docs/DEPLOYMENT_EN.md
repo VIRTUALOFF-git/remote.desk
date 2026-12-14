@@ -10,7 +10,7 @@
 
 Use a Linux server with **Docker Engine and the Compose plugin** installed, and confirm that `docker compose version` works. Compose uses host networking; `INTERNAL_IP` must be an address the host can bind.
 
-On a Linux amd64/arm64 systemd host with Python 3.8+, Docker Engine and Compose, extract `crossdesk-compose.zip` from the [Release](https://github.com/kunkundi/crossdesk-server/releases) to a dedicated directory writable only by trusted host administrators. For a new installation, run:
+On a Linux amd64/arm64 systemd host with Python 3.8+, Docker Engine and Compose, extract `virtualoff-compose.zip` from the [Release](https://github.com/VIRTUALOFF-git/remote.desk) to a dedicated directory writable only by trusted host administrators. For a new installation, run:
 
 ```bash
 cp env.example .env
@@ -24,16 +24,16 @@ Complete these values in a text editor and replace every example address. Public
 
 | Variable | Purpose / default |
 | --- | --- |
-| `CROSSDESK_IMAGE` | Fixed release tag matching the deployment files |
+| `VIRTUALOFF_IMAGE` | Fixed release tag matching the deployment files |
 | `EXTERNAL_IP` | Public IP used for the default TURN endpoint and generated certificate |
 | `INTERNAL_IP` | Local interface IP used by Coturn for listening and relaying |
-| `CROSSDESK_SERVER_PORT` | Shared WSS / HTTPS port; Compose defaults to `9099` |
+| `VIRTUALOFF_SERVER_PORT` | Shared WSS / HTTPS port; Compose defaults to `9099` |
 | `COTURN_PORT` | STUN / TURN port; defaults to `3478` |
 | `MIN_PORT` / `MAX_PORT` | TURN media port range; defaults to `50000`–`60000` |
 | `COTURN_AUTH_SECRET` | Signing secret shared by signaling and Coturn; never enter it in clients |
 | `COTURN_STATELESS_NONCE_SECRET` | Separately generated, persistent nonce secret |
-| `CROSSDESK_DATA_DIR` | Host data/certificate directory; defaults to `/var/lib/crossdesk` |
-| `CROSSDESK_LOG_DIR` | Host application-log directory; defaults to `/var/log/crossdesk` |
+| `VIRTUALOFF_DATA_DIR` | Host data/certificate directory; defaults to `/var/lib/virtualoff` |
+| `VIRTUALOFF_LOG_DIR` | Host application-log directory; defaults to `/var/log/virtualoff` |
 
 The optional [separate admin port](ADMIN_EN.md#separate-port) binds to loopback by default and requires no public firewall rule.
 
@@ -54,7 +54,7 @@ Allow these ports through the host firewall and cloud security group:
 
 | Port | Protocol | Purpose |
 | --- | --- | --- |
-| `CROSSDESK_SERVER_PORT`, default `9099` | TCP | WSS, status API, and admin dashboard |
+| `VIRTUALOFF_SERVER_PORT`, default `9099` | TCP | WSS, status API, and admin dashboard |
 | `COTURN_PORT`, default `3478` | TCP / UDP | STUN / TURN |
 | `MIN_PORT`–`MAX_PORT`, default `50000`–`60000` | UDP | TURN media relay |
 
@@ -66,7 +66,7 @@ sudo python3 install-linux.py compose
 
 This starts the Compose stack and enables the host updater at boot. Once signed in, use **About → Server update** to check for a release and confirm installation.
 
-`crossdesk_server` creates its certificate and database on first startup; `crossdesk_coturn` waits for the certificate files. The Compose health check only verifies that the key/certificate files exist. Also verify the status API below and an actual client connection.
+`virtualoff_server` creates its certificate and database on first startup; `virtualoff_coturn` waits for the certificate files. The Compose health check only verifies that the key/certificate files exist. Also verify the status API below and an actual client connection.
 
 All connection examples below use the Compose default, **9099**. If you change it, update subsequent URLs and client settings as well. Running the binary directly without a port argument defaults to **9090**.
 
@@ -82,10 +82,10 @@ With an `--external-ip=EXTERNAL_IP/INTERNAL_IP` mapping, Coturn automatically al
 
 ### Session ICE endpoints
 
-By default, signaling advertises STUN and UDP / TCP TURN endpoints using `COTURN_PUBLIC_HOST` (or `EXTERNAL_IP`) and `COTURN_PORT`. To supply a complete custom list, set `CROSSDESK_ICE_SERVERS` in `.env`. This **replaces**, rather than appends to, the default list. For example:
+By default, signaling advertises STUN and UDP / TCP TURN endpoints using `COTURN_PUBLIC_HOST` (or `EXTERNAL_IP`) and `COTURN_PORT`. To supply a complete custom list, set `VIRTUALOFF_ICE_SERVERS` in `.env`. This **replaces**, rather than appends to, the default list. For example:
 
 ```dotenv
-CROSSDESK_ICE_SERVERS='[{"urls":["stun:203.0.113.10:3478"]},{"urls":["turn:203.0.113.10:3478?transport=udp","turn:203.0.113.10:3478?transport=tcp"]}]'
+VIRTUALOFF_ICE_SERVERS='[{"urls":["stun:203.0.113.10:3478"]},{"urls":["turn:203.0.113.10:3478?transport=udp","turn:203.0.113.10:3478?transport=tcp"]}]'
 ```
 
 Replace the documentation IP with your own endpoint. A TURN entry uses `COTURN_AUTH_SECRET` unless it supplies its own `shared_secret`, which must match that TURN service. Keep those secrets on the server. An unset or blank variable selects the default list; `[]` explicitly advertises no STUN / TURN servers and permits host candidates only.
@@ -100,35 +100,35 @@ Clients advertising `ice_config_version: 1` receive a complete, expiring session
 
 ### Trust your server's certificate
 
-Default files are stored under `${CROSSDESK_DATA_DIR}/certs/`:
+Default files are stored under `${VIRTUALOFF_DATA_DIR}/certs/`:
 
 | File | Purpose |
 | --- | --- |
-| `api.crossdesk.cn_root.crt` | Root certificate distributed to clients |
-| `api.crossdesk.cn_bundle.crt` | Server certificate chain |
-| `api.crossdesk.cn.key` | Server private key, retained on the server |
+| `remote.virtualoff.ru_root.crt` | Root certificate distributed to clients |
+| `remote.virtualoff.ru_bundle.crt` | Server certificate chain |
+| `remote.virtualoff.ru.key` | Server private key, retained on the server |
 
-These are **filenames expected by the program**; your server does not need the `api.crossdesk.cn` domain. The [certificate generator](../docker/generate_certs.sh) includes only `EXTERNAL_IP` as an IP subject alternative name. Use that IP in clients. For a custom domain, supply a valid certificate chain covering that domain and its private key at the `bundle.crt` and `.key` paths listed above.
+These are **filenames expected by the program**; your server does not need the `remote.virtualoff.ru` domain. The [certificate generator](../docker/generate_certs.sh) includes only `EXTERNAL_IP` as an IP subject alternative name. Use that IP in clients. For a custom domain, supply a valid certificate chain covering that domain and its private key at the `bundle.crt` and `.key` paths listed above.
 
 The [startup script](../docker/start.sh) reuses existing certificates across image upgrades and IP changes in `.env`. A certificate issued by a system-trusted CA usually needs no separate root import.
 
-Copy your deployment's `api.crossdesk.cn_root.crt` to each client and import it into the system trust store:
+Copy your deployment's `remote.virtualoff.ru_root.crt` to each client and import it into the system trust store:
 
 ```powershell
 # Windows: administrator PowerShell; substitute the actual file path
-certutil -addstore "Root" "C:\path\to\api.crossdesk.cn_root.crt"
+certutil -addstore "Root" "C:\path\to\remote.virtualoff.ru_root.crt"
 ```
 
 ```bash
 # Ubuntu / Debian
-sudo cp /path/to/api.crossdesk.cn_root.crt /usr/local/share/ca-certificates/
+sudo cp /path/to/remote.virtualoff.ru_root.crt /usr/local/share/ca-certificates/
 sudo update-ca-certificates
 ```
 
 ```bash
 # macOS
 sudo security add-trusted-cert -d -r trustRoot \
-  -k /Library/Keychains/System.keychain /path/to/api.crossdesk.cn_root.crt
+  -k /Library/Keychains/System.keychain /path/to/remote.virtualoff.ru_root.crt
 ```
 
 After manually installing the root certificate profile on an iPhone or iPad, open **Settings → General → About → Certificate Trust Settings** and enable full trust for that root.
@@ -137,11 +137,11 @@ After manually installing the root certificate profile on an iPhone or iPad, ope
 
 ### Replace certificates issued by the old generator
 
-The old generator issued server certificates valid for 3650 days. iOS rejects them even when the device trusts the root. Run `openssl x509 -in api.crossdesk.cn_bundle.crt -noout -dates` to check the server certificate's validity dates. The updated generator issues server certificates valid for 825 days. Schedule replacement before expiry.
+The old generator issued server certificates valid for 3650 days. iOS rejects them even when the device trusts the root. Run `openssl x509 -in remote.virtualoff.ru_bundle.crt -noout -dates` to check the server certificate's validity dates. The updated generator issues server certificates valid for 825 days. Schedule replacement before expiry.
 
 1. On the server, run the updated script with `bash docker/generate_certs.sh <EXTERNAL_IP> <absolute-path-to-new-empty-directory>`. Substitute the actual IP and directory. Each run creates a new root and server certificate.
-2. Distribute the new directory's `api.crossdesk.cn_root.crt` to all clients and enable trust for it. Keep the old root trusted until the switch is complete.
-3. In the deployment directory, run `sudo docker compose down`. Move `${CROSSDESK_DATA_DIR}/certs` to a backup location, put the new directory at the original `certs` path, then run `sudo docker compose up -d --no-build`.
+2. Distribute the new directory's `remote.virtualoff.ru_root.crt` to all clients and enable trust for it. Keep the old root trusted until the switch is complete.
+3. In the deployment directory, run `sudo docker compose down`. Move `${VIRTUALOFF_DATA_DIR}/certs` to a backup location, put the new directory at the original `certs` path, then run `sudo docker compose up -d --no-build`.
 4. Reconnect using the configured IP. Once all clients connect, remove trust for the old root. To roll back, stop the services, restore the saved certificate directory, and start the services again.
 
 ### Configure the controller and host
@@ -153,8 +153,8 @@ The old generator issued server certificates valid for 3650 days. iOS rejects th
 
 The desktop client uses the **system trust store** and has no certificate-file picker in this dialog. Recheck the device ID after switching servers. Current desktop builds enable SRTP automatically for browser interoperability.
 
-- **Web:** set `window.CROSSDESK_CONFIG.signalingUrl` before loading the main script. Follow the [Web deployment guide](https://github.com/kunkundi/crossdesk-web-client/blob/HEAD/docs/DEPLOYMENT_EN.md#configuration); the browser must also trust the WSS certificate. Session ICE endpoints come from the server.
-- **Native mobile clients:** configure the same signaling host and port in the app's server settings. Certificate handling depends on the platform; a system-trusted CA certificate is recommended, particularly on Android. See the [iOS](https://github.com/kunkundi/crossdesk/tree/HEAD/apps/ios) and [Android](https://github.com/kunkundi/crossdesk/tree/HEAD/apps/android) app guides for platform-specific setup.
+- **Web:** set `window.VIRTUALOFF_CONFIG.signalingUrl` before loading the main script. Follow the [Web deployment guide](https://github.com/VIRTUALOFF-git/remote.desk); the browser must also trust the WSS certificate. Session ICE endpoints come from the server.
+- **Native mobile clients:** configure the same signaling host and port in the app's server settings. Certificate handling depends on the platform; a system-trusted CA certificate is recommended, particularly on Android. See the [iOS](https://github.com/VIRTUALOFF-git/remote.desk) and [Android](https://github.com/VIRTUALOFF-git/remote.desk) app guides for platform-specific setup.
 
 <a id="stats"></a>
 
@@ -163,7 +163,7 @@ The desktop client uses the **system trust store** and has no certificate-file p
 `GET /stats` and `GET /api/stats` share the WSS HTTPS port, return aggregate statistics, allow cross-origin reads, and **do not require admin login**. Check from the server with the command below. Replace the example IP and adjust the root-certificate path if you changed the data directory:
 
 ```bash
-curl --fail --cacert /var/lib/crossdesk/certs/api.crossdesk.cn_root.crt \
+curl --fail --cacert /var/lib/virtualoff/certs/remote.virtualoff.ru_root.crt \
   https://203.0.113.10:9099/stats
 ```
 
@@ -197,13 +197,13 @@ CI builds on **Ubuntu 22.04, amd64 / arm64**. Install Git, a C++17 toolchain, an
 sudo apt-get update
 sudo apt-get install -y ca-certificates git curl unzip build-essential
 
-git clone https://github.com/kunkundi/crossdesk-server.git
-cd crossdesk-server
+git clone https://github.com/VIRTUALOFF-git/remote.desk
+cd virtualoff-server
 xmake f -c -m release -y
-xmake b -vy crossdesk_server
+xmake b -vy virtualoff_server
 ```
 
-Ensure `xmake --version` works before the first build. See [xmake.lua](../xmake.lua) for other platform configurations. For Windows x64, see the [build and deployment instructions](WINDOWS_EN.md). Select Debug with `xmake f -m debug`; `xmake r -d crossdesk_server` runs through a debugger.
+Ensure `xmake --version` works before the first build. See [xmake.lua](../xmake.lua) for other platform configurations. For Windows x64, see the [build and deployment instructions](WINDOWS_EN.md). Select Debug with `xmake f -m debug`; `xmake r -d virtualoff_server` runs through a debugger.
 
 Credential queue regression and legacy WSS integration tests require Python 3, `websockets>=15` and the `openssl` command:
 
@@ -223,11 +223,11 @@ The Dockerfile **packages an already compiled Linux binary**. Complete a Release
 
 ```bash
 # amd64; replace x86_64 with arm64 for an arm64 build
-install -Dm755 build/linux/x86_64/release/crossdesk_server dist/crossdesk_server
-sudo docker build -f docker/dockerfile -t crossdesk-server:local .
+install -Dm755 build/linux/x86_64/release/virtualoff_server dist/virtualoff_server
+sudo docker build -f docker/dockerfile -t virtualoff-server:local .
 ```
 
-Copy `.env.example` to `.env` in the repository root, complete the deployment settings above, and set `CROSSDESK_IMAGE=crossdesk-server:local`. Then run:
+Copy `.env.example` to `.env` in the repository root, complete the deployment settings above, and set `VIRTUALOFF_IMAGE=virtualoff-server:local`. Then run:
 
 ```bash
 sudo docker compose config -q
@@ -235,8 +235,8 @@ sudo docker compose pull coturn
 sudo docker compose up -d --no-build
 ```
 
-Direct binary execution requires the certificate, database, and log paths defined in [main.cpp](../src/main.cpp), including `/var/lib/crossdesk/certs`. `CROSSDESK_DATA_DIR` / `CROSSDESK_LOG_DIR` configure Compose host mounts; they do not override paths in the binary. The binary does not generate certificates.
+Direct binary execution requires the certificate, database, and log paths defined in [main.cpp](../src/main.cpp), including `/var/lib/virtualoff/certs`. `VIRTUALOFF_DATA_DIR` / `VIRTUALOFF_LOG_DIR` configure Compose host mounts; they do not override paths in the binary. The binary does not generate certificates.
 
 ### CI test image
 
-Successful default-branch builds publish the multi-architecture `crossdesk/crossdesk-server:test` tag, which changes with subsequent builds. Test deployments can set `CROSSDESK_IMAGE=crossdesk/crossdesk-server:test` in `.env` and use the pull/start commands above. Use fixed release tags for production. See the [CI workflow](../.github/workflows/build.yml) for artifacts and image publishing.
+Successful default-branch builds publish the multi-architecture `virtualoff/virtualoff-server:test` tag, which changes with subsequent builds. Test deployments can set `VIRTUALOFF_IMAGE=virtualoff/virtualoff-server:test` in `.env` and use the pull/start commands above. Use fixed release tags for production. See the [CI workflow](../.github/workflows/build.yml) for artifacts and image publishing.

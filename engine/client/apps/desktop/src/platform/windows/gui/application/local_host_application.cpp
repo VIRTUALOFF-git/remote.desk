@@ -16,7 +16,7 @@
 #include "rd_log.h"
 #include "platform/windows/screen_capturer/dxgi_cursor_state.h"
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
 using Json = nlohmann::json;
 Json DeviceInfo(const TrustedDevices::Device& device) {
@@ -213,7 +213,7 @@ void GuiApplication::PollHostPresence(uint64_t now) {
   if (!host_presence_worker_) {
     host_presence_worker_ = std::make_unique<ServiceQueryWorker>([](const std::string&) {
       ServiceQueryResult result;
-      result.response = QueryCrossDeskService("host-presence", 500);
+      result.response = QueryVirtualoffService("host-presence", 500);
       return result;
     });
   }
@@ -931,4 +931,4 @@ void GuiApplication::TickLocalHost() {
     }
   }
 }
-}  // namespace crossdesk
+}  // namespace virtualoff

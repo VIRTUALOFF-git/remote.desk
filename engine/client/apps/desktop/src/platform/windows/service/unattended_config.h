@@ -8,7 +8,7 @@
 
 #include "unattended_security.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 // This directory is deliberately separate from every user's GUI profile.
 std::filesystem::path UnattendedDataPath();
@@ -41,4 +41,4 @@ std::string ReadUnattendedStatus();
 std::string ReadUnattendedHostPresence();
 std::string ReadLiveHostBuildId(DWORD expected_pid);
 
-}  // namespace crossdesk
+}  // namespace virtualoff

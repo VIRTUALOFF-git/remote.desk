@@ -1,15 +1,15 @@
-#ifndef CROSSDESK_WINDOWS_AUTOSTART_TASK_H_
-#define CROSSDESK_WINDOWS_AUTOSTART_TASK_H_
+#ifndef VIRTUALOFF_WINDOWS_AUTOSTART_TASK_H_
+#define VIRTUALOFF_WINDOWS_AUTOSTART_TASK_H_
 
 #include <functional>
 #include <string>
 
-namespace crossdesk::platform {
+namespace virtualoff::platform {
 
-// Keep this in sync with crossdesk.rc and crossdesk_portable.rc. Elevating a
+// Keep this in sync with virtualoff.rc and virtualoff_portable.rc. Elevating a
 // portable build manually must not change its normal login startup policy.
-#if !defined(CROSSDESK_DEBUG) && \
-    (!defined(CROSSDESK_PORTABLE) || !CROSSDESK_PORTABLE)
+#if !defined(VIRTUALOFF_DEBUG) && \
+    (!defined(VIRTUALOFF_PORTABLE) || !VIRTUALOFF_PORTABLE)
 inline constexpr bool kAutostartRequiresElevation = true;
 #else
 inline constexpr bool kAutostartRequiresElevation = false;
@@ -95,6 +95,6 @@ bool IsInstalledAutostartAbsent(const std::string& app_name);
 
 bool MigrateInstalledAutostart(const std::string& app_name, bool relocate_login_task);
 
-}  // namespace crossdesk::platform
+}  // namespace virtualoff::platform
 
 #endif

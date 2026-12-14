@@ -1,4 +1,4 @@
-// CrossDesk's packed little-endian FileChunkHeader / FileTransferAck protocol.
+// Virtualoff's packed little-endian FileChunkHeader / FileTransferAck protocol.
 // Keep wire constants aligned with libs/wire/include/file_transfer_format.h.
 (function () {
   "use strict";
@@ -37,7 +37,7 @@
       this.probeTimer = null;
       this.pending = [];
       this.pendingBytes = 0;
-      this.browser = window.CrossDeskFileBrowserSession ? new window.CrossDeskFileBrowserSession(this) : null;
+      this.browser = window.VirtualoffFileBrowserSession ? new window.VirtualoffFileBrowserSession(this) : null;
       this.notify(true);
     }
 
@@ -47,14 +47,14 @@
     }
 
     get canWriteFiles() {
-      return window.CrossDeskDownloadWriter?.supported === true;
+      return window.VirtualoffDownloadWriter?.supported === true;
     }
 
     async openTarget(item) {
       if (await this.browser?.openTarget(item)) return;
       if (!this.receiving(item)) throw new Error("Transfer ended");
       if (!this.canWriteFiles) throw new DOMException("Streaming download unavailable", "NotSupportedError");
-      item.writer = new window.CrossDeskDownloadWriter(item.name, item.total, message => {
+      item.writer = new window.VirtualoffDownloadWriter(item.name, item.total, message => {
         if (this.receiving(item)) this.finishReceive(item, "failed", message);
       });
       await item.writer.open();
@@ -76,9 +76,9 @@
       const terminal = this.items.filter(item => !active(item));
       const retained = new Set(terminal.slice(-100));
       this.items = this.items.filter(item => active(item) || retained.has(item));
-      if (!this.closed || !window.CrossDeskFiles || window.CrossDeskFiles === this) {
-        window.CrossDeskFiles = this;
-        window.CrossDeskSessionControls?.renderFiles(this);
+      if (!this.closed || !window.VirtualoffFiles || window.VirtualoffFiles === this) {
+        window.VirtualoffFiles = this;
+        window.VirtualoffSessionControls?.renderFiles(this);
         this.browser?.notify();
       }
     }
@@ -97,7 +97,7 @@
     attach(channel) {
       const label = channel.label;
       if (!["file", "file_feedback"].includes(label)) return false;
-      if (this.closed || this.channels[label] || channel.protocol !== "crossdesk-file-v1" ||
+      if (this.closed || this.channels[label] || channel.protocol !== "virtualoff-file-v1" ||
           !channel.ordered || channel.maxRetransmits != null || channel.maxPacketLifeTime != null) {
         channel.close();
         return true;
@@ -192,7 +192,7 @@
     }
 
     enqueue(files, ids = []) {
-      if (window.CrossDeskControl?.viewOnly) throw new Error(tr("ft.viewOnly"));
+      if (window.VirtualoffControl?.viewOnly) throw new Error(tr("ft.viewOnly"));
       this.validate(files);
       this.error = "";
       for (let index = 0; index < files.length; index++) {
@@ -290,7 +290,7 @@
       item.detail = detail;
       item.file = null;
       item.wireName = null;
-      if (status === "completed") window.CrossDeskFileManager?.sent(this.browser);
+      if (status === "completed") window.VirtualoffFileManager?.sent(this.browser);
       if (this.outgoing === item) this.outgoing = null;
       this.notify(true);
       this.startNext();
@@ -390,7 +390,7 @@
           this.incoming.delete(item.id);
           this.remember(item.id, item.total, item.total, 1);
           this.ack(item.id, item.total, item.total, 1);
-          window.CrossDeskFileManager?.received(this.browser);
+          window.VirtualoffFileManager?.received(this.browser);
           this.notify(true);
         } else {
           this.ack(item.id, item.bytes, item.total, 0);
@@ -477,6 +477,6 @@
       this.notify(true);
     }
   }
-  window.CrossDeskFileTransferSession = FileTransferSession;
-  window.addEventListener("pagehide", () => window.CrossDeskFiles?.close());
+  window.VirtualoffFileTransferSession = FileTransferSession;
+  window.addEventListener("pagehide", () => window.VirtualoffFiles?.close());
 })();

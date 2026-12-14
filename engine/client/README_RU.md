@@ -1,7 +1,7 @@
 <div align="center">
-  <img src="docs/images/crossdesk-banner.svg" width="420" alt="Логотип CrossDesk" />
+  <img src="docs/images/virtualoff-banner.svg" width="420" alt="Логотип VIRTUALOFF Remote" />
   <p>Лёгкий кроссплатформенный клиент удалённого рабочего стола для компьютера, браузера, телефона и терминала. В DeskHub можно видеть экраны нескольких компьютеров и управлять ими из одного окна.</p>
-  <p><a href="https://www.crossdesk.cn/">Сайт</a> · <a href="https://github.com/kunkundi/crossdesk/releases">Скачать</a> · <a href="#quick-start">Быстрый старт</a> · <a href="#build">Сборка</a> · <a href="https://web.crossdesk.cn/">Открыть веб-клиент</a> · <a href="README.md">English</a> · <a href="README_ZH.md">中文</a> · <a href="README_JA.md">日本語</a></p>
+  <p><a href="https://remote.virtualoff.ru/">Сайт</a> · <a href="https://github.com/VIRTUALOFF-git/remote.desk">Скачать</a> · <a href="#quick-start">Быстрый старт</a> · <a href="#build">Сборка</a> · <a href="https://remote.virtualoff.ru/">Открыть веб-клиент</a> · <a href="README.md">English</a> · <a href="README_ZH.md">中文</a> · <a href="README_JA.md">日本語</a></p>
 </div>
 
 <div align="center">
@@ -10,22 +10,22 @@
 
 [![Клиенты](https://img.shields.io/badge/client-Desktop%20%7C%20Mobile%20%7C%20Web%20%7C%20CLI-2ea44f?style=flat)](#download)
 
-[![Релиз](https://img.shields.io/github/v/release/kunkundi/crossdesk?style=flat)](https://github.com/kunkundi/crossdesk/releases)
-[![npm](https://img.shields.io/npm/v/%40chunkdash%2Fcrossdesk-cli?style=flat)](https://www.npmjs.com/package/@chunkdash/crossdesk-cli)
-[![Сборка](https://img.shields.io/github/actions/workflow/status/kunkundi/crossdesk/build.yml?style=flat&label=build)](https://github.com/kunkundi/crossdesk/actions/workflows/build.yml)
+[![Релиз](https://github.com/VIRTUALOFF-git/remote.desk)](https://github.com/VIRTUALOFF-git/remote.desk)
+[![npm](https://github.com/VIRTUALOFF-git/remote.desk)](https://github.com/VIRTUALOFF-git/remote.desk)
+[![Сборка](https://github.com/VIRTUALOFF-git/remote.desk)](https://github.com/VIRTUALOFF-git/remote.desk)
 [![Лицензия GPL v3](https://img.shields.io/badge/license-GPL--3.0-blue?style=flat)](LICENSE)
-[![Звёзды на GitHub](https://img.shields.io/github/stars/kunkundi/crossdesk?style=flat&label=stars)](https://github.com/kunkundi/crossdesk/stargazers)
+[![Звёзды на GitHub](https://github.com/VIRTUALOFF-git/remote.desk)](https://github.com/VIRTUALOFF-git/remote.desk)
 
 </div>
 
 <p align="center">
-  <a href="https://trendshift.io/repositories/17514?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-17514" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/17514" alt="kunkundi%2Fcrossdesk | Trendshift" width="250" height="55"/></a>
+  <a href="https://trendshift.io/repositories/17514?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-17514" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/17514" alt="kunkundi%2Fvirtualoff | Trendshift" width="250" height="55"/></a>
 </p>
 
 <p align="center">
-  <a href="https://trendshift.io/repositories/17514?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-17514" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/17514/daily?language=C%2B%2B" alt="kunkundi%2Fcrossdesk | Trendshift" width="250" height="55"/></a>
-  <a href="https://trendshift.io/repositories/17514?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-17514" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/17514/weekly?language=C%2B%2B" alt="kunkundi%2Fcrossdesk | Trendshift" width="250" height="55"/></a>
-  <a href="https://trendshift.io/repositories/17514?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-17514" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/17514/monthly?language=C%2B%2B" alt="kunkundi%2Fcrossdesk | Trendshift" width="250" height="55"/></a>
+  <a href="https://trendshift.io/repositories/17514?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-17514" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/17514/daily?language=C%2B%2B" alt="kunkundi%2Fvirtualoff | Trendshift" width="250" height="55"/></a>
+  <a href="https://trendshift.io/repositories/17514?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-17514" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/17514/weekly?language=C%2B%2B" alt="kunkundi%2Fvirtualoff | Trendshift" width="250" height="55"/></a>
+  <a href="https://trendshift.io/repositories/17514?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-17514" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/17514/monthly?language=C%2B%2B" alt="kunkundi%2Fvirtualoff | Trendshift" width="250" height="55"/></a>
 </p>
 
 ## Специальный спонсор
@@ -34,12 +34,12 @@
 <tbody>
   <tr>
     <td align="center" valign="middle" width="160">
-      <a href="https://crossdesk.hualong-ai.com/">
+      <a href="https://github.com/VIRTUALOFF-git/remote.desk">
         <img src="apps/desktop/src/gui/ui/icons/sponsors/hualongai.png" width="128" height="128" alt="HuaLongAI 华龙算力" />
       </a>
     </td>
     <td valign="middle">
-      <p><strong><a href="https://crossdesk.hualong-ai.com/">HuaLongAI 华龙算力</a></strong></p>
+      <p><strong><a href="https://github.com/VIRTUALOFF-git/remote.desk">HuaLongAI 华龙算力</a></strong></p>
       <p>HuaLongAI предоставляет доступ по API к Codex, Kiro без инъекций и моделям семейства Claude. По данным компании, все модели поступают напрямую от официальных поставщиков без подмены, а средний показатель SLA превышает 99,2 %. Детализация до токена позволяет проверить каждое списание. Для организаций доступны договоры и счета.</p>
     </td>
   </tr>
@@ -47,12 +47,12 @@
 <tbody>
   <tr>
     <td align="center" valign="middle" width="160">
-      <a href="https://zhenapi.ai/p/crossdesk">
+      <a href="https://github.com/VIRTUALOFF-git/remote.desk">
         <img src="apps/desktop/src/gui/ui/icons/sponsors/zhenapi.png" width="128" height="128" alt="ZhenAPI.AI 真API" />
       </a>
     </td>
     <td valign="middle">
-      <p><strong><a href="https://zhenapi.ai/p/crossdesk">ZhenAPI.AI 真API</a></strong></p>
+      <p><strong><a href="https://github.com/VIRTUALOFF-git/remote.desk">ZhenAPI.AI 真API</a></strong></p>
       <p>Надёжная корпоративная платформа с прозрачными условиями доступа по API ко всем моделям Claude, Codex, GPT, Gemini, DeepSeek и других семейств. Все модели доступны напрямую от официальных поставщиков, с полной функциональностью и без подмены. Оплата по факту использования, средства на балансе не сгорают. При регистрации начисляется бесплатный пробный кредит. Для организаций доступны договоры и счета.</p>
     </td>
   </tr>
@@ -61,7 +61,7 @@
 
 ## О проекте
 
-CrossDesk позволяет подключаться к компьютеру из настольного или мобильного приложения, браузера и терминала. В DeskHub можно собрать несколько рабочих столов на одном экране. В основе CrossDesk лежит [MiniRTC](https://github.com/kunkundi/minirtc). Сервер можно развернуть самостоятельно.
+VIRTUALOFF Remote позволяет подключаться к компьютеру из настольного или мобильного приложения, браузера и терминала. В DeskHub можно собрать несколько рабочих столов на одном экране. В основе VIRTUALOFF Remote лежит [MiniRTC](https://github.com/kunkundi/minirtc). Сервер можно развернуть самостоятельно.
 
 [Возможности](#features) · [Загрузка и платформы](#download) · [Сборка](#build) · [Быстрый старт](#quick-start) · [Терминальный клиент](#cli) · [Агенты и MCP](#mcp) · [Навыки агента](#agent-skills) · [Подключение по IP](#lan-direct) · [Доверенные устройства](#trusted-devices) · [Снимки экрана](#preview) · [Руководство пользователя](docs/USER_GUIDE_EN.md) · [Свой сервер](#self-hosting) · [Документация и обратная связь](#development) · [Поддержать проект](#sponsor)
 
@@ -83,7 +83,7 @@ CrossDesk позволяет подключаться к компьютеру и
 
 ## Загрузка и поддерживаемые платформы
 
-Скачайте пакет для своей ОС и архитектуры процессора с [сайта проекта](https://www.crossdesk.cn/) или со [страницы релизов GitHub](https://github.com/kunkundi/crossdesk/releases). Для подключения из браузера откройте [веб-клиент](https://web.crossdesk.cn/).
+Скачайте пакет для своей ОС и архитектуры процессора с [сайта проекта](https://remote.virtualoff.ru/) или со [страницы релизов GitHub](https://github.com/VIRTUALOFF-git/remote.desk). Для подключения из браузера откройте [веб-клиент](https://remote.virtualoff.ru/).
 
 | Платформа | Что поддерживается и как установить |
 | --- | --- |
@@ -100,7 +100,7 @@ CrossDesk позволяет подключаться к компьютеру и
 
 Некоторые возможности текущей ветки могут появиться в установочных пакетах позже. Уточняйте состав версии в примечаниях к релизу.
 
-- **Linux.** Для компьютера с рабочим столом выберите `crossdesk-linux-…deb`. Если серверу нужен отдельный рабочий стол Xfce, выберите `crossdesk-virtual-desktop-xfce-…deb`. Достаточно одного из этих пакетов. См. [установку](docs/USER_GUIDE_EN.md#installation) и [работу без монитора](docs/HEADLESS_EN.md).
+- **Linux.** Для компьютера с рабочим столом выберите `virtualoff-linux-…deb`. Если серверу нужен отдельный рабочий стол Xfce, выберите `virtualoff-virtual-desktop-xfce-…deb`. Достаточно одного из этих пакетов. См. [установку](docs/USER_GUIDE_EN.md#installation) и [работу без монитора](docs/HEADLESS_EN.md).
 - **macOS.** При первом запуске разрешите запись экрана и доступ к функциям универсального доступа. Первое разрешение нужно для захвата изображения, второе — для удалённого ввода с клавиатуры и мыши. См. [настройку разрешений](docs/USER_GUIDE_EN.md#installation).
 - **iOS.** Установите приложение из [App Store](https://apps.apple.com/app/id6828859211). Сборку с GitHub перед установкой на устройство нужно подписать. См. [руководство по сборке для iOS](apps/ios/README.md).
 - **HarmonyOS.** CI собирает отдельные неподписанные пакеты HAP для ПК и мобильных устройств. Перед установкой подпишите пакет для своего устройства. [Сборка и подпись HAP (на китайском)](apps/harmony/README.md#github-actions-构建)
@@ -112,8 +112,8 @@ CrossDesk позволяет подключаться к компьютеру и
 Для настольного клиента установите Git, Xmake версии 3.1.1 или новее, инструменты сборки и зависимости для своей платформы. Затем клонируйте репозиторий вместе с подмодулями.
 
 ```bash
-git clone --recurse-submodules https://github.com/kunkundi/crossdesk.git
-cd crossdesk
+git clone --recurse-submodules https://github.com/VIRTUALOFF-git/remote.desk
+cd virtualoff
 ```
 
 - **Настольный клиент.** Инструкции по настройке, сборке и запуску доступны для [Windows](docs/BUILD_EN.md#windows), [macOS](docs/BUILD_EN.md#macos) и [Linux](docs/BUILD_EN.md#linux). Упаковка, подпись и настройка CI описаны в [полном руководстве](docs/BUILD_EN.md).
@@ -126,8 +126,8 @@ cd crossdesk
 
 ### Подключение по ID устройства
 
-1. **Подготовьте удалённый компьютер.** Установите и запустите на нём CrossDesk, выберите режим ID и дождитесь подключения к серверу. В разделе **Локальный рабочий стол** появятся ID и пароль.
-2. **Начните подключение.** На другом компьютере введите девятизначный ID удалённого компьютера и нажмите **Подключиться**. Для подключения также можно использовать мобильное приложение или [веб-клиент](https://web.crossdesk.cn/).
+1. **Подготовьте удалённый компьютер.** Установите и запустите на нём VIRTUALOFF Remote, выберите режим ID и дождитесь подключения к серверу. В разделе **Локальный рабочий стол** появятся ID и пароль.
+2. **Начните подключение.** На другом компьютере введите девятизначный ID удалённого компьютера и нажмите **Подключиться**. Для подключения также можно использовать мобильное приложение или [веб-клиент](https://remote.virtualoff.ru/).
 3. **Введите пароль.** Введите пароль удалённого компьютера. Если пароль постоянный, выберите **Запомнить пароль**, чтобы в следующий раз подключиться из раздела **Недавние подключения**.
 
 Чтобы временно предоставить доступ другому настольному клиенту, откройте на принимающем компьютере **Постоянный пароль → Временный пароль**. Укажите срок действия и число подключений, создайте пароль и нажмите **Копировать приглашение**. Получатель вводит его в обычном поле пароля. Истечение срока или отзыв приглашения блокирует новые подключения и сохраняет текущие сеансы. Для приглашений в режиме ID требуется совместимый сервер сигнализации.
@@ -213,7 +213,7 @@ cd crossdesk
 
 ## Управление сеансом и настройки
 
-Переключайте удалённые мониторы вкладками в заголовке окна. Отделите вкладку, чтобы развернуть монитор на весь экран в собственном окне. Закройте окно, чтобы вернуть вкладку. Кнопка **Сеть** на панели сеанса показывает платформы и версии CrossDesk обоих компьютеров и способ захвата экрана на удалённой стороне. Отдельной кнопкой на панели можно включить экран конфиденциальности. Если удалённый компьютер поддерживает блокировку, а автоматическая блокировка при отключении выключена, последнему управляющему устройству доступна команда **Заблокировать и отключиться**.
+Переключайте удалённые мониторы вкладками в заголовке окна. Отделите вкладку, чтобы развернуть монитор на весь экран в собственном окне. Закройте окно, чтобы вернуть вкладку. Кнопка **Сеть** на панели сеанса показывает платформы и версии VIRTUALOFF Remote обоих компьютеров и способ захвата экрана на удалённой стороне. Отдельной кнопкой на панели можно включить экран конфиденциальности. Если удалённый компьютер поддерживает блокировку, а автоматическая блокировка при отключении выключена, последнему управляющему устройству доступна команда **Заблокировать и отключиться**.
 
 Чтобы использовать свой микрофон в приложении для звонков или записи на удалённом компьютере, нажмите кнопку микрофона на панели сеанса. На мобильных устройствах с iOS, Android или HarmonyOS выберите **Поделиться микрофоном** в плавающем меню. В начале каждого сеанса передача выключена. Удалённый компьютер может одновременно принимать микрофон только от одного устройства. [Настройка микрофона на компьютере с Windows, macOS или Linux](docs/USER_GUIDE_EN.md#microphone-forwarding)
 
@@ -231,7 +231,7 @@ cd crossdesk
 
 ## Терминальный клиент
 
-`crossdesk-cli` подключается по девятизначному ID устройства. Сеанс начинается в режиме просмотра, звук отключён. Обычный терминал выводит рабочий стол символами ANSI. Терминалы с поддержкой Kitty или Sixel могут отображать его в виде растрового изображения. Можно выбрать монитор, настроить качество, увеличить участок экрана, перемещать область просмотра и включить управление клавиатурой и мышью. CLI собирается отдельно от графического клиента. На удалённом компьютере должен работать CrossDesk с графическим сеансом, доступным для захвата. Сервер сигнализации должен поддерживать временные идентификаторы `cli`.
+`virtualoff-cli` подключается по девятизначному ID устройства. Сеанс начинается в режиме просмотра, звук отключён. Обычный терминал выводит рабочий стол символами ANSI. Терминалы с поддержкой Kitty или Sixel могут отображать его в виде растрового изображения. Можно выбрать монитор, настроить качество, увеличить участок экрана, перемещать область просмотра и включить управление клавиатурой и мышью. CLI собирается отдельно от графического клиента. На удалённом компьютере должен работать VIRTUALOFF Remote с графическим сеансом, доступным для захвата. Сервер сигнализации должен поддерживать временные идентификаторы `cli`.
 
 ### Отображение в терминале
 
@@ -256,24 +256,24 @@ cd crossdesk
 
 ### Установка из npm и подключение
 
-Установите **Node.js 22 или новее** и npm, затем установите [@chunkdash/crossdesk-cli](https://www.npmjs.com/package/@chunkdash/crossdesk-cli). npm сам выберет исполняемый файл для вашей ОС и процессора. Xmake и компилятор C++ для этого не нужны.
+Установите **Node.js 22 или новее** и npm, затем установите [@chunkdash/virtualoff-cli](https://github.com/VIRTUALOFF-git/remote.desk). npm сам выберет исполняемый файл для вашей ОС и процессора. Xmake и компилятор C++ для этого не нужны.
 
 ```sh
-npm install -g @chunkdash/crossdesk-cli@latest
-crossdesk-cli doctor --json
-crossdesk-cli 123456789
+npm install -g @chunkdash/virtualoff-cli@latest
+virtualoff-cli doctor --json
+virtualoff-cli 123456789
 ```
 
-Замените `123456789` девятизначным ID удалённого компьютера. При запросе введите пароль, символы при вводе скрыты. Вы начнёте в режиме просмотра без звука. Команда `doctor` проверяет локальное окружение без подключения к компьютеру. Чтобы обновить клиент, повторите `npm install -g @chunkdash/crossdesk-cli@latest`.
+Замените `123456789` девятизначным ID удалённого компьютера. При запросе введите пароль, символы при вводе скрыты. Вы начнёте в режиме просмотра без звука. Команда `doctor` проверяет локальное окружение без подключения к компьютеру. Чтобы обновить клиент, повторите `npm install -g @chunkdash/virtualoff-cli@latest`.
 
 Чтобы запустить клиент без глобальной установки, используйте `npx`. При первом запуске он загрузит пакет для вашей платформы.
 
 ```sh
-npx @chunkdash/crossdesk-cli@latest doctor --json
-npx @chunkdash/crossdesk-cli@latest 123456789
+npx @chunkdash/virtualoff-cli@latest doctor --json
+npx @chunkdash/virtualoff-cli@latest 123456789
 ```
 
-Для установки выберите основной пакет `@chunkdash/crossdesk-cli` и оставьте включёнными необязательные зависимости npm. Параметр `--omit=optional` исключит нужный платформенный пакет. Установка одного лишь платформенного пакета не регистрирует команду `crossdesk-cli`. Требования к платформам, переход со старых версий и устранение неполадок описаны в [руководстве по npm-пакетам](apps/cli/docs/npm-distribution.md) (на китайском).
+Для установки выберите основной пакет `@chunkdash/virtualoff-cli` и оставьте включёнными необязательные зависимости npm. Параметр `--omit=optional` исключит нужный платформенный пакет. Установка одного лишь платформенного пакета не регистрирует команду `virtualoff-cli`. Требования к платформам, переход со старых версий и устранение неполадок описаны в [руководстве по npm-пакетам](apps/cli/docs/npm-distribution.md) (на китайском).
 
 ### Клавиши управления
 
@@ -281,13 +281,13 @@ npx @chunkdash/crossdesk-cli@latest 123456789
 
 ```sh
 # Символьный вывод в обычном терминале
-crossdesk-cli 123456789 --renderer ansi
+virtualoff-cli 123456789 --renderer ansi
 
 # Растровый вывод в терминале с поддержкой протокола Kitty
-crossdesk-cli 123456789 --renderer kitty
+virtualoff-cli 123456789 --renderer kitty
 ```
 
-Терминальный клиент подключается только по ID. В нём пока нет прямого подключения по IP, воспроизведения звука, передачи файлов и синхронизации буфера обмена. Он также не может подключаться к компьютерам, принимающим только доверенные устройства. На удалённом компьютере нужны CrossDesk и доступный рабочий стол. Если используется собственный сервер, он должен поддерживать CLI.
+Терминальный клиент подключается только по ID. В нём пока нет прямого подключения по IP, воспроизведения звука, передачи файлов и синхронизации буфера обмена. Он также не может подключаться к компьютерам, принимающим только доверенные устройства. На удалённом компьютере нужны VIRTUALOFF Remote и доступный рабочий стол. Если используется собственный сервер, он должен поддерживать CLI.
 
 [Полное руководство по CLI](apps/cli/README.md) · [Параметры, расширение Pi и сборка из исходников](apps/cli/docs/terminal-client.md) · [Решение проблем с установкой](apps/cli/docs/npm-distribution.md) (на китайском)
 
@@ -295,10 +295,10 @@ crossdesk-cli 123456789 --renderer kitty
 
 ## Агенты и MCP
 
-[CrossDesk MCP](apps/mcp/README.md) позволяет поручить агенту задачу в чате Codex или DeepSeek Harness и следить за удалённым экраном в правой панели. Запустите CrossDesk на удалённом компьютере. На локальном компьютере установите MCP по инструкции для своего приложения, затем выберите устройство и разрешите доступ.
+[VIRTUALOFF Remote MCP](apps/mcp/README.md) позволяет поручить агенту задачу в чате Codex или DeepSeek Harness и следить за удалённым экраном в правой панели. Запустите VIRTUALOFF Remote на удалённом компьютере. На локальном компьютере установите MCP по инструкции для своего приложения, затем выберите устройство и разрешите доступ.
 
 <p align="center">
-  <img src="docs/images/mcp-minesweeper.gif" width="784" alt="Codex через CrossDesk MCP подключается к Mac mini и выигрывает в «Сапёр» на среднем уровне сложности в браузере" />
+  <img src="docs/images/mcp-minesweeper.gif" width="784" alt="Codex через VIRTUALOFF Remote MCP подключается к Mac mini и выигрывает в «Сапёр» на среднем уровне сложности в браузере" />
 </p>
 
 | Приложение | Установка и настройка | Где отображается удалённый экран |
@@ -307,28 +307,28 @@ crossdesk-cli 123456789 --renderer kitty
 | DeepSeek Harness для компьютера (DSH) | Установите пакет плагина для своей платформы по [инструкции для DSH](apps/mcp/README.md#install-dsh) (на китайском). MCP регистрируется автоматически | Плагин открывает боковую панель браузера в текущем чате |
 
 1. [Скачайте пакет для локального компьютера](apps/mcp/README.md#install-package) и установите его по инструкции для своего приложения.
-2. Попросите агента открыть CrossDesk. Выберите устройство и введите его пароль в локальной панели наблюдения. Разрешите только просмотр или предоставьте управление. Сохранение пароля и разрешение на последующие автоматические подключения настраиваются отдельно.
+2. Попросите агента открыть VIRTUALOFF Remote. Выберите устройство и введите его пароль в локальной панели наблюдения. Разрешите только просмотр или предоставьте управление. Сохранение пароля и разрешение на последующие автоматические подключения настраиваются отдельно.
 3. Агент может получать снимки экрана, пользоваться клавиатурой, мышью и инструментами взаимодействия с рабочим столом. Вы можете наблюдать за ним, приостановить его действия, перехватить управление или завершить сеанс.
 
-Служба поддерживает до восьми одновременных сеансов, просмотр нескольких мониторов, текстовый буфер обмена, просмотр и передачу файлов, звук, блокировку системы и разблокировку паролем, введённым в локальной панели. Работа с окнами и элементами интерфейса зависит от ОС и разрешений удалённого компьютера. Некоторым инструментам нужен обновлённый CrossDesk. Требования к среде для браузерной панели, терминала и MCP Apps различаются. См. [настройку и совместимость MCP](apps/mcp/README.md) (на китайском).
+Служба поддерживает до восьми одновременных сеансов, просмотр нескольких мониторов, текстовый буфер обмена, просмотр и передачу файлов, звук, блокировку системы и разблокировку паролем, введённым в локальной панели. Работа с окнами и элементами интерфейса зависит от ОС и разрешений удалённого компьютера. Некоторым инструментам нужен обновлённый VIRTUALOFF Remote. Требования к среде для браузерной панели, терминала и MCP Apps различаются. См. [настройку и совместимость MCP](apps/mcp/README.md) (на китайском).
 
 <a id="agent-skills"></a>
 
 ## Плагин с навыками для агентов
 
-Плагин CrossDesk для Codex и Claude Code содержит четыре навыка для подключения к рабочему столу, работы с терминальным клиентом и MCP, а также сборки из исходников.
+Плагин VIRTUALOFF Remote для Codex и Claude Code содержит четыре навыка для подключения к рабочему столу, работы с терминальным клиентом и MCP, а также сборки из исходников.
 
 ```sh
 # Codex
-codex plugin marketplace add kunkundi/crossdesk
-codex plugin add crossdesk@crossdesk
+codex plugin marketplace add kunkundi/virtualoff
+codex plugin add virtualoff@virtualoff
 
 # Claude Code
-claude plugin marketplace add kunkundi/crossdesk
-claude plugin install crossdesk@crossdesk
+claude plugin marketplace add kunkundi/virtualoff
+claude plugin install virtualoff@virtualoff
 ```
 
-Для ручной установки скопируйте четыре папки из [каталога навыков](plugins/crossdesk/skills/) в каталог навыков своего агента. Для удалённого управления установите пакет MCP для своей платформы и зарегистрируйте точку входа Node. [Настройка MCP (на английском)](plugins/crossdesk/skills/crossdesk-mcp/SKILL.md#install-packages)
+Для ручной установки скопируйте четыре папки из [каталога навыков](plugins/virtualoff/skills/) в каталог навыков своего агента. Для удалённого управления установите пакет MCP для своей платформы и зарегистрируйте точку входа Node. [Настройка MCP (на английском)](plugins/virtualoff/skills/virtualoff-mcp/SKILL.md#install-packages)
 
 <a id="mobile"></a>
 
@@ -358,7 +358,7 @@ claude plugin install crossdesk@crossdesk
 
 ### HarmonyOS (в разработке)
 
-Версия для ПК может управлять другими устройствами и принимать подключения. Она использует общий настольный интерфейс CrossDesk и DeskHub. На телефонах и планшетах работает клиент на ArkUI с сенсорным управлением, поддержкой внешних устройств ввода, переключением мониторов, текстовым буфером обмена и передачей файлов. Для захвата экрана и ввода на ПК нужны системные разрешения. Проверка на физических устройствах и в длительных сеансах продолжается.
+Версия для ПК может управлять другими устройствами и принимать подключения. Она использует общий настольный интерфейс VIRTUALOFF Remote и DeskHub. На телефонах и планшетах работает клиент на ArkUI с сенсорным управлением, поддержкой внешних устройств ввода, переключением мониторов, текстовым буфером обмена и передачей файлов. Для захвата экрана и ввода на ПК нужны системные разрешения. Проверка на физических устройствах и в длительных сеансах продолжается.
 
 [Использование и ограничения](docs/USER_GUIDE_EN.md#harmonyos) (на английском) · [Сборка и подпись](apps/harmony/README.md) · [Версия для ПК](apps/harmony/desktop-port/README.md) · [Мобильные возможности](apps/harmony/MOBILE_PARITY.md) (на китайском)
 
@@ -366,8 +366,8 @@ claude plugin install crossdesk@crossdesk
 
 ## Доступ до входа в систему и работа без монитора
 
-- **Windows.** Служба CrossDesk Service позволяет управлять экраном блокировки, экраном входа и защищённым рабочим столом. В установленной Release-версии включите **Автозапуск**. В режиме подключения по ID до и после входа в систему действуют одни и те же ID и пароль. В режиме **Только прямое IP-подключение** можно подключиться до входа по локальному адресу, порту и паролю прямого подключения, даже если компьютер ещё не получил ID. После входа клиент запускается в области уведомлений, активное подключение сохраняется. В портативной и отладочной сборках этот переключатель недоступен. Если монитор не подключён, CrossDesk пытается создать виртуальный дисплей и восстановить ранее сохранённое разрешение. См. [возможности, ограничения и команды службы Windows](docs/USER_GUIDE_EN.md#windows-service).
-- **macOS.** Если пользователь вошёл в систему, а к Mac не подключён монитор, CrossDesk может автоматически создать виртуальный дисплей. Эта встроенная функция использует адаптированный код [Snug 2.8.0](https://github.com/zephyr4123/snug/tree/v2.8.0).
+- **Windows.** Служба VIRTUALOFF Remote Service позволяет управлять экраном блокировки, экраном входа и защищённым рабочим столом. В установленной Release-версии включите **Автозапуск**. В режиме подключения по ID до и после входа в систему действуют одни и те же ID и пароль. В режиме **Только прямое IP-подключение** можно подключиться до входа по локальному адресу, порту и паролю прямого подключения, даже если компьютер ещё не получил ID. После входа клиент запускается в области уведомлений, активное подключение сохраняется. В портативной и отладочной сборках этот переключатель недоступен. Если монитор не подключён, VIRTUALOFF Remote пытается создать виртуальный дисплей и восстановить ранее сохранённое разрешение. См. [возможности, ограничения и команды службы Windows](docs/USER_GUIDE_EN.md#windows-service).
+- **macOS.** Если пользователь вошёл в систему, а к Mac не подключён монитор, VIRTUALOFF Remote может автоматически создать виртуальный дисплей. Эта встроенная функция использует адаптированный код [Snug 2.8.0](https://github.com/zephyr4123/snug/tree/v2.8.0).
 - **Linux.** Консоль в режиме без монитора принимает подключения по ID. Она может использовать существующий рабочий стол или запустить отдельный сеанс Xvfb / Xfce. При запуске с настройкой «Только прямое IP-подключение» консоль завершает работу. [Работа в Linux без монитора](docs/HEADLESS_EN.md)
 
 <a id="self-hosting"></a>
@@ -376,7 +376,7 @@ claude plugin install crossdesk@crossdesk
 
 Разверните собственные службы сигнализации и TURN. Затем в разделе **Настройки → Общие → Сервер сигнализации** добавьте и выберите сервер. Управляющее устройство и удалённый компьютер должны использовать один и тот же сервер.
 
-[Развёртывание сервера](docs/SELF_HOSTING_EN.md) · [Настройка клиента](docs/USER_GUIDE_EN.md#self-hosting) · [Исходный код сервера](https://github.com/kunkundi/crossdesk-server) · [Развёртывание веб-клиента](https://github.com/kunkundi/crossdesk-web-client)
+[Развёртывание сервера](docs/SELF_HOSTING_EN.md) · [Настройка клиента](docs/USER_GUIDE_EN.md#self-hosting) · [Исходный код сервера](https://github.com/VIRTUALOFF-git/remote.desk) · [Развёртывание веб-клиента](https://github.com/VIRTUALOFF-git/remote.desk)
 
 <a id="development"></a>
 
@@ -391,7 +391,7 @@ claude plugin install crossdesk@crossdesk
 - [Архитектура и интеграция](docs/README.md#构建与集成) (на китайском) — устройство графического клиента, установление соединений, интерфейсы CLI и MCP и поддержка платформ.
 - [Версии и релизы](docs/VERSIONING.md) (на китайском) — согласование версий компонентов, нумерация релизов и манифесты обновлений.
 
-В настольном клиенте откройте **Главное меню → Отзывы и предложения → Экспорт журналов диагностики**. При сбое подключения по ID в мобильном клиенте для iOS, Android или HarmonyOS откройте **Настройки → О программе**, чтобы скопировать диагностический ID или сведения о последней ошибке. В отчёте укажите время сбоя, ОС и версию клиента на обоих устройствах, режим подключения и шаги для воспроизведения. Перед публикацией проверьте журналы и снимки экрана на наличие личных данных. [Сообщить о проблеме](https://github.com/kunkundi/crossdesk/issues) · [Диагностические журналы настольного клиента](docs/USER_GUIDE_EN.md#feedback)
+В настольном клиенте откройте **Главное меню → Отзывы и предложения → Экспорт журналов диагностики**. При сбое подключения по ID в мобильном клиенте для iOS, Android или HarmonyOS откройте **Настройки → О программе**, чтобы скопировать диагностический ID или сведения о последней ошибке. В отчёте укажите время сбоя, ОС и версию клиента на обоих устройствах, режим подключения и шаги для воспроизведения. Перед публикацией проверьте журналы и снимки экрана на наличие личных данных. [Сообщить о проблеме](https://github.com/VIRTUALOFF-git/remote.desk) · [Диагностические журналы настольного клиента](docs/USER_GUIDE_EN.md#feedback)
 
 <a id="sponsor"></a>
 
@@ -435,7 +435,7 @@ claude plugin install crossdesk@crossdesk
 
 ### Как поддержать проект
 
-Если вы пользуетесь CrossDesk и хотите поддержать разработку, тестирование на разных платформах и сопровождение проекта, это можно сделать через одну из площадок ниже. Спасибо за поддержку!
+Если вы пользуетесь VIRTUALOFF Remote и хотите поддержать разработку, тестирование на разных платформах и сопровождение проекта, это можно сделать через одну из площадок ниже. Спасибо за поддержку!
 
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-FF6433?logo=kofi&logoColor=white)](https://ko-fi.com/kunkundi)
 [![GitHub Sponsors](https://img.shields.io/badge/GitHub_Sponsors-C93C45?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/kunkundi)
@@ -443,15 +443,15 @@ claude plugin install crossdesk@crossdesk
 
 ## Благодарности и лицензия
 
-Благодарим [HelloGitHub](https://hellogithub.com/), [еженедельник Ruanyf](https://github.com/ruanyf/weekly) и сообщество [LinuxDo](https://linux.do) за публикации о CrossDesk и обратную связь.
+Благодарим [HelloGitHub](https://hellogithub.com/), [еженедельник Ruanyf](https://github.com/ruanyf/weekly) и сообщество [LinuxDo](https://linux.do) за публикации о VIRTUALOFF Remote и обратную связь.
 
 Copyright (c) 2026 JUNKUN DI.
 
-CrossDesk распространяется по лицензии [GPL-3.0-only](LICENSE). См. [политику конфиденциальности](PRIVACY.md#english) (на английском).
+VIRTUALOFF Remote распространяется по лицензии [GPL-3.0-only](LICENSE). См. [политику конфиденциальности](PRIVACY.md#english) (на английском).
 
 ### Подпись кода
 
-CrossDesk использует SignPath.io для подписи официальных релизов Windows, собранных из этого репозитория.
+VIRTUALOFF Remote использует SignPath.io для подписи официальных релизов Windows, собранных из этого репозитория.
 
 **Бесплатную подпись кода предоставляет [SignPath.io](https://signpath.io/), сертификат выдан [SignPath Foundation](https://signpath.org/).**
 

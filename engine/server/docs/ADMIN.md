@@ -30,11 +30,11 @@
 升级时保留原 `.env` 即可继续共用端口，客户端和管理网址都不用改。需要隔离后台时，在支持此功能的版本中使用配套的 `compose.yaml`，保留原管理员账号配置，并在 `.env` 中添加以下两行。
 
 ```dotenv
-CROSSDESK_ADMIN_PORT=9100
-CROSSDESK_ADMIN_BIND=127.0.0.1
+VIRTUALOFF_ADMIN_PORT=9100
+VIRTUALOFF_ADMIN_BIND=127.0.0.1
 ```
 
-运行 `sudo docker compose up -d --no-build crossdesk-server` 使配置生效。原生部署将相同变量写入服务进程的环境，然后重启服务。重启信令服务会短暂中断现有连接。管理端口必须与信令端口不同，绑定地址默认为回环，可指定本机的 IPv4 或 IPv6 地址。端口无效、冲突或无法绑定时服务会报错退出。清空 `CROSSDESK_ADMIN_PORT` 并重启可恢复共用端口，恢复前请检查公网访问规则。
+运行 `sudo docker compose up -d --no-build virtualoff-server` 使配置生效。原生部署将相同变量写入服务进程的环境，然后重启服务。重启信令服务会短暂中断现有连接。管理端口必须与信令端口不同，绑定地址默认为回环，可指定本机的 IPv4 或 IPv6 地址。端口无效、冲突或无法绑定时服务会报错退出。清空 `VIRTUALOFF_ADMIN_PORT` 并重启可恢复共用端口，恢复前请检查公网访问规则。
 
 | 入口 | 可访问的内容 |
 | --- | --- |
@@ -49,12 +49,12 @@ CROSSDESK_ADMIN_BIND=127.0.0.1
 
 登录后台，打开「服务器资源」查看整机 CPU、信令进程 CPU（单核为 100%）、可用内存与总内存、进程 RSS、默认 IPv4 网卡的收发速率、打开的文件描述符和信令连接数。Linux 部署以进程可见的主机及网络命名空间为准。速率需要连续两次采样；新打开页面或平台无法提供的指标显示为 `—`。这些数据仅在已认证的管理接口中返回。
 
-在「设置 → 调整连接上限」中提交整数后，新值立即用于信令接入，并保存在数据库中。首次升级沿用 `CROSSDESK_MAX_CONNECTIONS`；点击「恢复启动默认值」可清除覆盖。页面从运行中的服务端读取实际生效上限，并标明来源是后台覆盖、有效的环境变量，还是环境变量缺省或无效时使用的内置默认值。若进程的文件描述符预算限制了上限，页面会标明原因。下调至当前连接数以下时，已有连接继续工作，新连接等待连接数自然回落。
+在「设置 → 调整连接上限」中提交整数后，新值立即用于信令接入，并保存在数据库中。首次升级沿用 `VIRTUALOFF_MAX_CONNECTIONS`；点击「恢复启动默认值」可清除覆盖。页面从运行中的服务端读取实际生效上限，并标明来源是后台覆盖、有效的环境变量，还是环境变量缺省或无效时使用的内置默认值。若进程的文件描述符预算限制了上限，页面会标明原因。下调至当前连接数以下时，已有连接继续工作，新连接等待连接数自然回落。
 
 若仍共用端口，且连接已满以致后台无法打开，可通过 SSH 在生产主机上对**正在使用的同一个数据库**执行以下命令。将路径替换为实际数据卷内的数据库，将示例值换为目标值（1–65536，0 恢复启动默认值）。服务在下一轮维护时读取，通常约 5 秒；超过文件描述符预算的值按预算限制。
 
 ```sh
-sqlite3 -cmd '.timeout 3000' /var/lib/crossdesk/db/crossdesk-server.db 'UPDATE server_runtime SET max_connections=22528 WHERE id=1;'
+sqlite3 -cmd '.timeout 3000' /var/lib/virtualoff/db/virtualoff-server.db 'UPDATE server_runtime SET max_connections=22528 WHERE id=1;'
 ```
 
 ### 运行时配置
@@ -82,7 +82,7 @@ sqlite3 -cmd '.timeout 3000' /var/lib/crossdesk/db/crossdesk-server.db 'UPDATE s
 
 已绑定设备的签名登录、有效的旧重连凭据、现有会话及管理员登录不受这些规则影响。手动规则持久化，自动计数仅在当前进程内保存，重启后清空。升级时保留旧版 IP 手动规则，**移除旧版按被控端 ID 设置的规则**，不将其误转换为控制端规则。
 
-接口为 `GET /api/admin/risk` 和 `POST /api/admin/risk`。GET 支持 `search`、`scope=all|controller|ip|pair`、`kind=all|manual|auto`、`offset`，每页 50 条；同一来源的手动和自动状态合并，归入手动规则。POST 要求管理登录、JSON 和 `X-CrossDesk-CSRF`（通过 `/api/admin/data-session` 获取）：
+接口为 `GET /api/admin/risk` 和 `POST /api/admin/risk`。GET 支持 `search`、`scope=all|controller|ip|pair`、`kind=all|manual|auto`、`offset`，每页 50 条；同一来源的手动和自动状态合并，归入手动规则。POST 要求管理登录、JSON 和 `X-Virtualoff-CSRF`（通过 `/api/admin/data-session` 获取）：
 
 ```json
 {"action":"restrict","scope":"controller","target":"123456789","duration_seconds":3600,"reason":"连续密码尝试"}
@@ -114,9 +114,9 @@ CLI 使用临时 `cli-xxxxxxxxx` ID，仅可作为控制方；后台单独统计
 
 来源使用 TCP 对端 IP，不信任 `X-Forwarded-For` 或请求体中的来源字段；同一 NAT／反向代理后的用户共享来源额度。后台限流与设备密码限流相互独立，计数保存在服务进程内，重启后清空；多实例部署需在可信网关或共享存储中补充统一限流。
 
-前端源码位于 [src/admin/web](../src/admin/web)，容器内为 `/crossdesk-server/admin`。自定义 `CROSSDESK_ADMIN_WEB_DIR` 时，还需在 Compose 的 `environment` 中显式传入并挂载对应目录；仅添加到 `.env` 不会自动传入容器。修改前端资源后重启服务以刷新资源缓存。
+前端源码位于 [src/admin/web](../src/admin/web)，容器内为 `/virtualoff-server/admin`。自定义 `VIRTUALOFF_ADMIN_WEB_DIR` 时，还需在 Compose 的 `environment` 中显式传入并挂载对应目录；仅添加到 `.env` 不会自动传入容器。修改前端资源后重启服务以刷新资源缓存。
 
-升级时需部署新版服务端二进制或镜像及配套后台资源，并从部署环境中移除旧 `CROSSDESK_GEOIP_*` 配置和不再使用的 API 密钥。已有数据库可继续使用，其中历史地域列（如存在）不再读写。
+升级时需部署新版服务端二进制或镜像及配套后台资源，并从部署环境中移除旧 `VIRTUALOFF_GEOIP_*` 配置和不再使用的 API 密钥。已有数据库可继续使用，其中历史地域列（如存在）不再读写。
 
 ### 管理员处理设备数据请求
 
@@ -131,8 +131,8 @@ CLI 使用临时 `cli-xxxxxxxxx` ID，仅可作为控制方；后台单独统计
 
 清理要求设备和控制端身份离线，且没有活动或恢复中的远控会话。后台的“断开会话”不会让设备离线，需要先退出该设备上的客户端或断开其信令连接；不满足条件时接口返回 `409 device_busy`。操作与信令写入在同一个工作队列串行执行，并在数据库事务内复核状态与预览版本；预览后数据变化返回 `409 stale_preview`，需重新查询。清理同时移除相关内存订阅、网络信息及改密结果缓存，不影响其他设备的身份和统计。
 
-新接口为 `GET /api/admin/data-session`（获取当前管理会话的 CSRF 令牌）及 `POST /api/admin/device-data/query|export|cleanup`。所有接口要求有效管理会话；POST 还要求 JSON、`X-CrossDesk-CSRF` 请求头，导出／清理需要管理员密码复核。密码复核累计失败五次后暂停一分钟，限制在所有管理会话之间共享。清理采用参数化 SQL、原子事务和预览版本核对；相关关联或会话超过 10,000 条时拒绝处理，不会静默截断导出或执行部分删除。数据库操作设置一秒 SQL 执行预算，超时失败回滚，应重新查询确认状态后再试。
+新接口为 `GET /api/admin/data-session`（获取当前管理会话的 CSRF 令牌）及 `POST /api/admin/device-data/query|export|cleanup`。所有接口要求有效管理会话；POST 还要求 JSON、`X-Virtualoff-CSRF` 请求头，导出／清理需要管理员密码复核。密码复核累计失败五次后暂停一分钟，限制在所有管理会话之间共享。清理采用参数化 SQL、原子事务和预览版本核对；相关关联或会话超过 10,000 条时拒绝处理，不会静默截断导出或执行部分删除。数据库操作设置一秒 SQL 执行预算，超时失败回滚，应重新查询确认状态后再试。
 
-成功查询、导出及清理与 `admin_data_audit` 审计记录在同一事务提交；无法写审计时不返回数据、不提交清理。审计保存时间、管理员名称、请求编号、操作、范围和删除数量，不保存目标设备 ID、IP、密码或数据快照。审计按 `CROSSDESK_LOG_RETENTION_DAYS`（默认 185 天）逐条到期清理。请求编号对应的人工核验材料由运营者另行安全管理并设置必要的保留期限。
+成功查询、导出及清理与 `admin_data_audit` 审计记录在同一事务提交；无法写审计时不返回数据、不提交清理。审计保存时间、管理员名称、请求编号、操作、范围和删除数量，不保存目标设备 ID、IP、密码或数据快照。审计按 `VIRTUALOFF_LOG_RETENTION_DAYS`（默认 185 天）逐条到期清理。请求编号对应的人工核验材料由运营者另行安全管理并设置必要的保留期限。
 
 **范围限制**：导出不包含旧地域字段、运行时订阅、日志和备份；清理会删除对应数据库行中可能残留的旧地域字段，但不会扫描或删除日志、备份、快照、外部日志平台副本和客户端本地记录。界面与接口会明确告知这一点。处理用户完整的数据请求时，运营者还需按实际情况单独处理这些数据，不能将本工具执行成功视为所有副本均已删除。导出的文件只下载到管理员浏览器，服务端不额外保存导出文件；交付前应核对接收人并妥善保管。

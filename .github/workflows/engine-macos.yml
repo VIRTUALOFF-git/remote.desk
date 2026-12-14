@@ -70,8 +70,8 @@ jobs:
       - name: Сборка
         run: |
           xmake repo -u
-          xmake f -y --target_minver=${MACOSX_DEPLOYMENT_TARGET} --CROSSDESK_VERSION=${APP_VERSION} --USE_CUDA=false
-          xmake b -y crossdesk
+          xmake f -y --target_minver=${MACOSX_DEPLOYMENT_TARGET} --VIRTUALOFF_VERSION=${APP_VERSION} --USE_CUDA=false
+          xmake b -y virtualoff
 
       - name: Установщик
         timeout-minutes: 15

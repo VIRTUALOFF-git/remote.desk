@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-using namespace crossdesk;
+using namespace virtualoff;
 static void Expect(bool ok, const char* message) {
   if (!ok) {
     std::cerr << "FAIL: " << message << '\n';

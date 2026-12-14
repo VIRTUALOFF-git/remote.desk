@@ -13,7 +13,7 @@
 #include <optional>
 #include <string>
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
 using Microsoft::WRL::ComPtr;
 using Path = std::filesystem::path;
@@ -200,4 +200,4 @@ std::vector<std::filesystem::path> DragFilesAtPoint(int x, int y) {
 }
 
 bool SupportsFolderHitTesting() { return true; }
-}  // namespace crossdesk
+}  // namespace virtualoff

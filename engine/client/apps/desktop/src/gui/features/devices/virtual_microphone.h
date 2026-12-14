@@ -15,7 +15,7 @@
 
 struct SDL_AudioStream;
 
-namespace crossdesk {
+namespace virtualoff {
 
 // Feeds decoded 48 kHz, mono, signed 16-bit PCM into the playback side
 // of the host's virtual cable. Other applications record its capture side.
@@ -50,6 +50,6 @@ class VirtualMicrophone {
 #endif
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

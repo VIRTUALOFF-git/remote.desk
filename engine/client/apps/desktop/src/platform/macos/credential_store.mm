@@ -5,7 +5,7 @@
 
 #include <mutex>
 
-namespace crossdesk::credential_store {
+namespace virtualoff::credential_store {
 namespace {
 // The desktop client holds its per-user single-instance lease. Serialize its
 // UI and worker threads across each read/modify/write of the shared item.
@@ -18,11 +18,11 @@ NSDictionary* Query(NSString* service, NSString* account) {
 }
 
 NSDictionary* VaultQuery() {
-  return Query(@"CrossDesk Saved Passwords", @"CrossDesk/v1");
+  return Query(@"VIRTUALOFF Remote Saved Passwords", @"Virtualoff/v1");
 }
 
 NSDictionary* LegacyQuery(Purpose purpose, NSString* target) {
-  return Query(purpose == Purpose::Connection ? @"CrossDesk Connection" : @"CrossDesk Windows Unlock",
+  return Query(purpose == Purpose::Connection ? @"VIRTUALOFF Remote Connection" : @"VIRTUALOFF Remote Windows Unlock",
                target);
 }
 
@@ -251,4 +251,4 @@ bool Remove(Purpose purpose, const std::string& target) {
     return vault.Write();
   }
 }
-}  // namespace crossdesk::credential_store
+}  // namespace virtualoff::credential_store

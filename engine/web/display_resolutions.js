@@ -33,7 +33,7 @@
       try {
         const url = new URL(server);
         if (["ws:", "wss:"].includes(url.protocol) && remoteId)
-          this.key = "crossdesk.remoteDisplayResolutions.v1:" + JSON.stringify([url.origin, url.pathname, remoteId]);
+          this.key = "virtualoff.remoteDisplayResolutions.v1:" + JSON.stringify([url.origin, url.pathname, remoteId]);
       } catch (_) {}
     }
     load() {
@@ -193,5 +193,5 @@
       this.notify();
     }
   }
-  window.CrossDeskDisplayResolutionSession = DisplayResolutionSession;
+  window.VirtualoffDisplayResolutionSession = DisplayResolutionSession;
 })();

@@ -1,11 +1,11 @@
-#ifndef CROSSDESK_SECURE_DESKTOP_CURSOR_STATE_H_
-#define CROSSDESK_SECURE_DESKTOP_CURSOR_STATE_H_
+#ifndef VIRTUALOFF_SECURE_DESKTOP_CURSOR_STATE_H_
+#define VIRTUALOFF_SECURE_DESKTOP_CURSOR_STATE_H_
 
 #include <chrono>
 #include <cstdint>
 #include <mutex>
 
-namespace crossdesk {
+namespace virtualoff {
 
 // Fixed-width IPC metadata. Cursor handles belong to the helper's desktop and
 // must be converted to a semantic shape before crossing the process boundary.
@@ -62,6 +62,6 @@ inline SecureDesktopCursorState& SharedSecureDesktopCursorState() {
   return state;
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
-#endif  // CROSSDESK_SECURE_DESKTOP_CURSOR_STATE_H_
+#endif  // VIRTUALOFF_SECURE_DESKTOP_CURSOR_STATE_H_

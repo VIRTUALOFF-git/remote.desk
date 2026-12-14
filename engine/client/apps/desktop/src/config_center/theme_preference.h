@@ -10,7 +10,7 @@
 #include <array>
 #include <string_view>
 
-namespace crossdesk {
+namespace virtualoff {
 
 enum class ThemePreference { system, light, dark };
 
@@ -23,6 +23,6 @@ constexpr ThemePreference ParseThemePreference(std::string_view value) {
   return ThemePreference::system;
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

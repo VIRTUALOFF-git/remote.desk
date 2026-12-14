@@ -10,11 +10,11 @@
 #if defined(USE_CUDA) && USE_CUDA && \
     (defined(_WIN32) || \
      (defined(__linux__) && (defined(__x86_64__) || defined(__amd64__))))
-#define CROSSDESK_HAS_CUDA_DRIVER 1
+#define VIRTUALOFF_HAS_CUDA_DRIVER 1
 
 #include <cuda.h>
 
-namespace crossdesk {
+namespace virtualoff {
 
 // Application-owned driver entry points. No codec library or MiniRTC internals
 // are involved; the module remains loaded for this singleton's lifetime.
@@ -55,9 +55,9 @@ class CudaDriver {
   bool loaded_ = false;
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 #else
-#define CROSSDESK_HAS_CUDA_DRIVER 0
+#define VIRTUALOFF_HAS_CUDA_DRIVER 0
 #endif
 
 #endif

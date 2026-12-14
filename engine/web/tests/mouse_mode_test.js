@@ -10,7 +10,7 @@ const vm = require("node:vm");
 const test = require("node:test");
 
 const source = fs.readFileSync(path.join(__dirname, "../control.js"), "utf8");
-const STORAGE_KEY = "crossdesk.mouseMode";
+const STORAGE_KEY = "virtualoff.mouseMode";
 
 function surface() {
   return {
@@ -38,7 +38,7 @@ function initialMode({ finePointer, stored }) {
     PointerEvent: function PointerEvent() {},
   };
   vm.runInNewContext(source, { window, document, console, Date });
-  return window.CrossDeskControl.state.mobileControlMode;
+  return window.VirtualoffControl.state.mobileControlMode;
 }
 
 test("a computer with a mouse starts in absolute mode", () => {

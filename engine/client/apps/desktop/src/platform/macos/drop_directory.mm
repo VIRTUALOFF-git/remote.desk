@@ -8,7 +8,7 @@
 #include <cmath>
 #include <unistd.h>
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
 id Attribute(AXUIElementRef element, CFStringRef name) {
   CFTypeRef result = nullptr;
@@ -223,4 +223,4 @@ std::vector<std::filesystem::path> DragFilesAtPoint(int x, int y) {
   }
 }
 bool SupportsFolderHitTesting() { return AXIsProcessTrusted(); }
-}  // namespace crossdesk
+}  // namespace virtualoff

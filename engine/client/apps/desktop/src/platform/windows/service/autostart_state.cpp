@@ -9,11 +9,11 @@
 #include "shared_identity.h"
 #include "unattended_config.h"
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
 
 std::wstring ServiceExecutable() {
-  return platform::SiblingExecutablePath(L"crossdesk_service.exe").wstring();
+  return platform::SiblingExecutablePath(L"virtualoff_service.exe").wstring();
 }
 
 bool SharedHostArmed() {
@@ -26,7 +26,7 @@ bool SharedHostArmed() {
 bool IsServiceAutostartEnabled() {
   DWORD start_type = SERVICE_DEMAND_START;
   return SharedHostArmed() &&
-         QueryCrossDeskServiceRegistration(ServiceExecutable(), nullptr, &start_type) ==
+         QueryVirtualoffServiceRegistration(ServiceExecutable(), nullptr, &start_type) ==
              ServiceRegistrationState::current &&
          start_type == SERVICE_AUTO_START;
 }
@@ -43,13 +43,13 @@ bool StopInstalledServiceForTrayExit() {
   if (executable.empty()) return false;
   DWORD query_error = ERROR_SUCCESS;
   bool same_installation = false;
-  const auto state = QueryCrossDeskServiceRegistration(
+  const auto state = QueryVirtualoffServiceRegistration(
       executable, &query_error, nullptr, &same_installation);
   if (state == ServiceRegistrationState::query_failed) {
     LOG_ERROR("Cannot verify the service installation before tray exit, error={}", query_error);
     return false;
   }
-  return !same_installation || StopCrossDeskService();
+  return !same_installation || StopVirtualoffService();
 }
 
 bool ServiceAutostartMatches(bool enabled) {
@@ -58,19 +58,19 @@ bool ServiceAutostartMatches(bool enabled) {
     bool unattended = false;
     if (!QueryUnattendedEnabled(unattended) || unattended) return false;
     const auto registration =
-        QueryCrossDeskServiceRegistration(ServiceExecutable(), nullptr, &start_type);
+        QueryVirtualoffServiceRegistration(ServiceExecutable(), nullptr, &start_type);
     if (registration == ServiceRegistrationState::query_failed) return false;
     if (registration != ServiceRegistrationState::not_installed &&
         start_type != SERVICE_DEMAND_START && start_type != SERVICE_DISABLED)
       return false;
     // The flag can already be off after a partially failed disable. Only skip
     // the retry after checking the same registrations that cleanup removes.
-    return platform::IsInstalledAutostartAbsent("CrossDesk");
+    return platform::IsInstalledAutostartAbsent("Virtualoff");
   }
   return SharedHostArmed() &&
-         QueryCrossDeskServiceRegistration(ServiceExecutable(), nullptr, &start_type) ==
+         QueryVirtualoffServiceRegistration(ServiceExecutable(), nullptr, &start_type) ==
              ServiceRegistrationState::current &&
-         start_type == SERVICE_AUTO_START && platform::IsAutostartEnabled("CrossDesk");
+         start_type == SERVICE_AUTO_START && platform::IsAutostartEnabled("Virtualoff");
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff

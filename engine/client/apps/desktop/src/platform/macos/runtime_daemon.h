@@ -1,11 +1,11 @@
-#ifndef CROSSDESK_PLATFORM_MACOS_RUNTIME_DAEMON_H_
-#define CROSSDESK_PLATFORM_MACOS_RUNTIME_DAEMON_H_
+#ifndef VIRTUALOFF_PLATFORM_MACOS_RUNTIME_DAEMON_H_
+#define VIRTUALOFF_PLATFORM_MACOS_RUNTIME_DAEMON_H_
 
 #include <mutex>
 #include <string>
 #include <vector>
 
-namespace crossdesk::platform {
+namespace virtualoff::platform {
 
 inline constexpr char kMacDaemonArgument[] = "--macos-daemon";
 
@@ -35,6 +35,6 @@ class MacRuntimeDaemon {
 // Dispatch on the main thread before logging, GUI setup or instance locks.
 int RunMacRuntimeDaemon(int argc, char* argv[]);
 
-}  // namespace crossdesk::platform
+}  // namespace virtualoff::platform
 
 #endif

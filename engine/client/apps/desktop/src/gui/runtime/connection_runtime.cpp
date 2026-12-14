@@ -21,7 +21,7 @@
 #include "platform/windows/gui/application/device_registration.h"
 #endif
 
-namespace crossdesk {
+namespace virtualoff {
 
 namespace {
 constexpr auto kPresenceProbeTimeout = std::chrono::seconds(5);
@@ -569,7 +569,7 @@ int GuiRuntime::ForceSignalReconnect(bool register_device) {
       // retry for the next authenticated pipe and keep SCM calls off the UI.
       local_reconnect_on_attach_ = true;
       local_host_->Reconnect();
-      session_cleanup_queue_.PostTask([] { StartCrossDeskService(); });
+      session_cleanup_queue_.PostTask([] { StartVirtualoffService(); });
     }
     local_reconnect_deadline_ = GetTickCount64() + 10000;
     return 0;
@@ -1159,4 +1159,4 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
 
   return 0;
 }
-}  // namespace crossdesk
+}  // namespace virtualoff

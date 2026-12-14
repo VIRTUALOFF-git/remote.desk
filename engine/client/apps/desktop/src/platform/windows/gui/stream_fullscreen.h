@@ -9,7 +9,7 @@
 
 #include <windows.h>
 
-namespace crossdesk {
+namespace virtualoff {
 
 class WindowsStreamFullscreen {
  public:
@@ -31,6 +31,6 @@ class WindowsStreamFullscreen {
   RECT clipped_bounds_{};
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

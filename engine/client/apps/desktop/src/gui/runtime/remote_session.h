@@ -44,16 +44,16 @@
 #include "runtime/unlock_exchange.h"
 #include "runtime/confirmed_video_frame_rate.h"
 
-namespace crossdesk {
+namespace virtualoff {
 class PeerEventHandler;
 class Thumbnail;
 class VideoRenderer;
 namespace lan {
 struct Session;
 }
-}  // namespace crossdesk
+}  // namespace virtualoff
 
-namespace crossdesk::gui_detail {
+namespace virtualoff::gui_detail {
 
 struct FileTransferState {
   std::atomic<bool> file_sending_ = false;
@@ -361,6 +361,6 @@ struct RemoteSession {
 
 using RemoteSessionPtr = std::shared_ptr<RemoteSession>;
 
-}  // namespace crossdesk::gui_detail
+}  // namespace virtualoff::gui_detail
 
 #endif

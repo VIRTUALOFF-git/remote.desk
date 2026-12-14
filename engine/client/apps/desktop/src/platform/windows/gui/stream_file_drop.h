@@ -13,13 +13,13 @@
 #include <string>
 #include <vector>
 
-namespace crossdesk {
+namespace virtualoff {
 
 using WindowsFileDrop = std::function<void(POINT, std::vector<std::string>)>;
 void ConfigureWindowsFileDrop(HWND window, const WindowsFileDrop& drop);
 bool ConfirmWindowsFileDrop(HWND window, const std::string& prompt,
                             const std::vector<std::string>& paths);
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

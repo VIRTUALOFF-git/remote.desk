@@ -33,7 +33,7 @@
 #include "../privacy/privacy_capture_state.h"
 #include <algorithm>
 
-using namespace crossdesk;
+using namespace virtualoff;
 
 class ScreenCapturerSckImpl;
 
@@ -1230,10 +1230,10 @@ void ScreenCapturerSckImpl::StartOrReconfigureCapturer() {
   self = [super init];
   if (self) {
     _capturer = capturer;
-    _completion_queue = dispatch_queue_create("CrossDesk.ScreenCaptureKit.Completions",
+    _completion_queue = dispatch_queue_create("Virtualoff.ScreenCaptureKit.Completions",
                                               DISPATCH_QUEUE_SERIAL);
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(privacyCoversChanged:)
-        name:@"CrossDeskPrivacyCoversChanged" object:nil];
+        name:@"VirtualoffPrivacyCoversChanged" object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(screenParametersChanged:)
         name:NSApplicationDidChangeScreenParametersNotification object:nil];
   }

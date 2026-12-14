@@ -16,7 +16,7 @@
 
 #include "minirtc.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 class CapturedNv12Frame;
 
@@ -73,6 +73,6 @@ class CapturedNv12Frame final {
   MiniRtcNativeVideoFrame descriptor_{};
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

@@ -1,4 +1,4 @@
-name: Build CrossDesk Server
+name: Build Virtualoff Server
 
 on:
   push:
@@ -41,10 +41,10 @@ jobs:
         include:
           - arch: amd64
             runner: ubuntu-22.04
-            artifact_name: crossdesk_server-linux-amd64
+            artifact_name: virtualoff_server-linux-amd64
           - arch: arm64
             runner: ubuntu-22.04-arm
-            artifact_name: crossdesk_server-linux-arm64
+            artifact_name: virtualoff_server-linux-arm64
 
     container:
       image: ubuntu:22.04
@@ -81,8 +81,8 @@ jobs:
         shell: bash
         run: |
           xmake f -m release --root -y
-          xmake b --root -vy crossdesk_server
-          BINARY_PATH="$(find build -type f -path '*/release/crossdesk_server' | head -n 1)"
+          xmake b --root -vy virtualoff_server
+          BINARY_PATH="$(find build -type f -path '*/release/virtualoff_server' | head -n 1)"
           test -n "${BINARY_PATH}"
           mkdir -p dist
           cp "${BINARY_PATH}" "./dist/${{ matrix.artifact_name }}"
@@ -104,7 +104,7 @@ jobs:
         run: |
           xmake f -p windows -a x64 -m release --runtimes=MT -y
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          xmake b -y crossdesk_server
+          xmake b -y virtualoff_server
       - name: Set up Python for the Windows launcher
         uses: actions/setup-python@v5
         with:
@@ -116,8 +116,8 @@ jobs:
           ./windows/package.ps1
       - uses: actions/upload-artifact@v6
         with:
-          name: crossdesk_server-windows-x64
-          path: build/crossdesk_server-windows-x64.zip
+          name: virtualoff_server-windows-x64
+          path: build/virtualoff_server-windows-x64.zip
           if-no-files-found: error
           compression-level: 0
 
@@ -133,27 +133,27 @@ jobs:
       - name: Download amd64 binary artifact
         uses: actions/download-artifact@v4
         with:
-          name: crossdesk_server-linux-amd64
+          name: virtualoff_server-linux-amd64
           path: dist
 
       - name: Prepare runtime binary path
         shell: bash
         run: |
-          mv ./dist/crossdesk_server-linux-amd64 ./dist/crossdesk_server
+          mv ./dist/virtualoff_server-linux-amd64 ./dist/virtualoff_server
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
-      - name: Validate CrossDesk Docker image build
+      - name: Validate Virtualoff Docker image build
         uses: docker/build-push-action@v6
         with:
           context: .
           file: docker/dockerfile
           platforms: linux/amd64
           push: false
-          tags: crossdesk/crossdesk-server:ci
-          cache-from: type=gha,scope=crossdesk-server-amd64
-          cache-to: type=gha,scope=crossdesk-server-amd64,mode=max
+          tags: virtualoff/virtualoff-server:ci
+          cache-from: type=gha,scope=virtualoff-server-amd64
+          cache-to: type=gha,scope=virtualoff-server-amd64,mode=max
 
   docker-test:
     if: ${{ !startsWith(github.ref, 'refs/tags/') && github.ref_name == github.event.repository.default_branch }}
@@ -166,11 +166,11 @@ jobs:
           - arch: amd64
             platform: linux/amd64
             runner: ubuntu-22.04
-            artifact_name: crossdesk_server-linux-amd64
+            artifact_name: virtualoff_server-linux-amd64
           - arch: arm64
             platform: linux/arm64
             runner: ubuntu-22.04-arm
-            artifact_name: crossdesk_server-linux-arm64
+            artifact_name: virtualoff_server-linux-arm64
 
     steps:
       - name: Checkout
@@ -185,7 +185,7 @@ jobs:
       - name: Prepare runtime binary path
         shell: bash
         run: |
-          mv "./dist/${{ matrix.artifact_name }}" ./dist/crossdesk_server
+          mv "./dist/${{ matrix.artifact_name }}" ./dist/virtualoff_server
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -203,9 +203,9 @@ jobs:
           file: docker/dockerfile
           platforms: ${{ matrix.platform }}
           push: true
-          tags: ${{ secrets.DOCKERHUB_USERNAME }}/crossdesk-server:test-${{ matrix.arch }}
-          cache-from: type=registry,ref=${{ secrets.DOCKERHUB_USERNAME }}/crossdesk-server:buildcache-test-${{ matrix.arch }}
-          cache-to: type=registry,ref=${{ secrets.DOCKERHUB_USERNAME }}/crossdesk-server:buildcache-test-${{ matrix.arch }},mode=max
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/virtualoff-server:test-${{ matrix.arch }}
+          cache-from: type=registry,ref=${{ secrets.DOCKERHUB_USERNAME }}/virtualoff-server:buildcache-test-${{ matrix.arch }}
+          cache-to: type=registry,ref=${{ secrets.DOCKERHUB_USERNAME }}/virtualoff-server:buildcache-test-${{ matrix.arch }},mode=max
 
   docker-test-manifest:
     if: ${{ !startsWith(github.ref, 'refs/tags/') && github.ref_name == github.event.repository.default_branch }}
@@ -225,7 +225,7 @@ jobs:
       - name: Create test multi-arch manifest
         shell: bash
         run: |
-          IMAGE_NAME=${{ secrets.DOCKERHUB_USERNAME }}/crossdesk-server
+          IMAGE_NAME=${{ secrets.DOCKERHUB_USERNAME }}/virtualoff-server
 
           docker buildx imagetools create \
             -t ${IMAGE_NAME}:test \
@@ -243,11 +243,11 @@ jobs:
           - arch: amd64
             platform: linux/amd64
             runner: ubuntu-22.04
-            artifact_name: crossdesk_server-linux-amd64
+            artifact_name: virtualoff_server-linux-amd64
           - arch: arm64
             platform: linux/arm64
             runner: ubuntu-22.04-arm
-            artifact_name: crossdesk_server-linux-arm64
+            artifact_name: virtualoff_server-linux-arm64
 
     steps:
       - name: Checkout
@@ -262,7 +262,7 @@ jobs:
       - name: Prepare runtime binary path
         shell: bash
         run: |
-          mv "./dist/${{ matrix.artifact_name }}" ./dist/crossdesk_server
+          mv "./dist/${{ matrix.artifact_name }}" ./dist/virtualoff_server
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -284,12 +284,12 @@ jobs:
           file: docker/dockerfile
           platforms: ${{ matrix.platform }}
           push: true
-          labels: cn.crossdesk.server.compose-base64=${{ steps.compose-base.outputs.base }}
+          labels: ru.virtualoff.server.compose-base64=${{ steps.compose-base.outputs.base }}
           tags: |
-            ${{ secrets.DOCKERHUB_USERNAME }}/crossdesk-server:${{ github.ref_name }}-${{ matrix.arch }}
-            ${{ secrets.DOCKERHUB_USERNAME }}/crossdesk-server:latest-${{ matrix.arch }}
-          cache-from: type=registry,ref=${{ secrets.DOCKERHUB_USERNAME }}/crossdesk-server:buildcache-${{ matrix.arch }}
-          cache-to: type=registry,ref=${{ secrets.DOCKERHUB_USERNAME }}/crossdesk-server:buildcache-${{ matrix.arch }},mode=max
+            ${{ secrets.DOCKERHUB_USERNAME }}/virtualoff-server:${{ github.ref_name }}-${{ matrix.arch }}
+            ${{ secrets.DOCKERHUB_USERNAME }}/virtualoff-server:latest-${{ matrix.arch }}
+          cache-from: type=registry,ref=${{ secrets.DOCKERHUB_USERNAME }}/virtualoff-server:buildcache-${{ matrix.arch }}
+          cache-to: type=registry,ref=${{ secrets.DOCKERHUB_USERNAME }}/virtualoff-server:buildcache-${{ matrix.arch }},mode=max
 
   docker-manifest:
     if: startsWith(github.ref, 'refs/tags/')
@@ -309,7 +309,7 @@ jobs:
       - name: Create multi-arch manifests
         shell: bash
         run: |
-          IMAGE_NAME=${{ secrets.DOCKERHUB_USERNAME }}/crossdesk-server
+          IMAGE_NAME=${{ secrets.DOCKERHUB_USERNAME }}/virtualoff-server
 
           docker buildx imagetools create \
             -t ${IMAGE_NAME}:${GITHUB_REF_NAME} \
@@ -350,14 +350,14 @@ jobs:
       - name: Download release artifacts
         uses: actions/download-artifact@v4
         with:
-          pattern: crossdesk_server-linux-*
+          pattern: virtualoff_server-linux-*
           path: dist
           merge-multiple: true
 
       - name: Download Windows package
         uses: actions/download-artifact@v4
         with:
-          name: crossdesk_server-windows-x64
+          name: virtualoff_server-windows-x64
           path: dist
 
       - name: Download release image digests
@@ -369,35 +369,35 @@ jobs:
       - name: Prepare deployment assets
         shell: bash
         env:
-          CROSSDESK_IMAGE_REPOSITORY: ${{ secrets.DOCKERHUB_USERNAME }}/crossdesk-server
+          VIRTUALOFF_IMAGE_REPOSITORY: ${{ secrets.DOCKERHUB_USERNAME }}/virtualoff-server
         run: |
-          cp compose.yaml compose.update.yaml updater/{crossdesk-update,install-linux}.py dist/
+          cp compose.yaml compose.update.yaml updater/{virtualoff-update,install-linux}.py dist/
           for arch in amd64 arm64; do
             stage=$(mktemp -d)
-            cp "dist/crossdesk_server-linux-${arch}" "$stage/crossdesk_server"
-            chmod 0755 "$stage/crossdesk_server"
+            cp "dist/virtualoff_server-linux-${arch}" "$stage/virtualoff_server"
+            chmod 0755 "$stage/virtualoff_server"
             cp -r src/admin/web "$stage/admin"
-            cp updater/{crossdesk-update,install-linux}.py docker/generate_certs.sh "$stage/"
-            (cd "$stage" && zip -qr "$GITHUB_WORKSPACE/dist/crossdesk_server-linux-${arch}.zip" .)
+            cp updater/{virtualoff-update,install-linux}.py docker/generate_certs.sh "$stage/"
+            (cd "$stage" && zip -qr "$GITHUB_WORKSPACE/dist/virtualoff_server-linux-${arch}.zip" .)
           done
           sed \
-            "s|^CROSSDESK_IMAGE=.*|CROSSDESK_IMAGE=${CROSSDESK_IMAGE_REPOSITORY}:${GITHUB_REF_NAME}|" \
+            "s|^VIRTUALOFF_IMAGE=.*|VIRTUALOFF_IMAGE=${VIRTUALOFF_IMAGE_REPOSITORY}:${GITHUB_REF_NAME}|" \
             .env.example > dist/env.example
-          grep -F "CROSSDESK_IMAGE=${CROSSDESK_IMAGE_REPOSITORY}:${GITHUB_REF_NAME}" dist/env.example
-          (cd dist && zip -q crossdesk-compose.zip compose.yaml compose.update.yaml env.example install-linux.py crossdesk-update.py)
+          grep -F "VIRTUALOFF_IMAGE=${VIRTUALOFF_IMAGE_REPOSITORY}:${GITHUB_REF_NAME}" dist/env.example
+          (cd dist && zip -q virtualoff-compose.zip compose.yaml compose.update.yaml env.example install-linux.py virtualoff-update.py)
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/crossdesk_server-linux-amd64
-            dist/crossdesk_server-linux-arm64
-            dist/crossdesk_server-windows-x64.zip
-            dist/crossdesk_server-linux-amd64.zip
-            dist/crossdesk_server-linux-arm64.zip
-            dist/crossdesk-update.py
+            dist/virtualoff_server-linux-amd64
+            dist/virtualoff_server-linux-arm64
+            dist/virtualoff_server-windows-x64.zip
+            dist/virtualoff_server-linux-amd64.zip
+            dist/virtualoff_server-linux-arm64.zip
+            dist/virtualoff-update.py
             dist/compose.update.yaml
-            dist/crossdesk-compose.zip
+            dist/virtualoff-compose.zip
             dist/compose.yaml
             dist/env.example
             dist/docker-image.json

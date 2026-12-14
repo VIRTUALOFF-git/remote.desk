@@ -11,7 +11,7 @@
 
 #include <atomic>
 
-namespace crossdesk {
+namespace virtualoff {
 
 class MacKeyboardInputSource {
  public:
@@ -53,6 +53,6 @@ class MacKeyboardInputSource {
   std::atomic<bool> uses_input_method_{false};
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

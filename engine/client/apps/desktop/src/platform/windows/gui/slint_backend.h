@@ -13,7 +13,7 @@
 
 #include "config_center/slint_backend_preference.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 struct SlintBackendSelection {
   bool success = true;
@@ -37,6 +37,6 @@ void ConfigureWindowsSlintFontFallback(std::string_view locale);
 // Internal child-process entry point; never call in the main application.
 int RunSlintRendererProbe();
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

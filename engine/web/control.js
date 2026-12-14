@@ -25,7 +25,7 @@
   const TAP_MOVE_TOLERANCE = 10;
   const DOUBLE_TAP_RADIUS = 12;
   const PINCH_SPAN_TOLERANCE = 6;
-  const MOUSE_MODE_STORAGE_KEY = "crossdesk.mouseMode";
+  const MOUSE_MODE_STORAGE_KEY = "virtualoff.mouseMode";
 
   // A mouse works directly in the browser window (no Pointer Lock, no Esc to
   // leave, no edge panning); touch screens keep the touchpad-style mode.
@@ -102,7 +102,7 @@
         ctrlKey: event.ctrlKey, shiftKey: event.shiftKey,
         altKey: event.altKey, metaKey: event.metaKey,
       });
-      if (cancelled) mouse.crossdeskPointerCancelled = true;
+      if (cancelled) mouse.virtualoffPointerCancelled = true;
       target.dispatchEvent(mouse);
     }
 
@@ -1332,7 +1332,7 @@
         (event) => {
           if (this.viewOnly || !this.isChannelOpen()) return;
           if (this.isLocalKeyboardTarget(event.target)) return;
-          if (window.CrossDeskClipboard?.handleKeyDown(event)) return;
+          if (window.VirtualoffClipboard?.handleKeyDown(event)) return;
 
           if (event.cancelable) {
             event.preventDefault();
@@ -1482,14 +1482,14 @@
     showVirtualKeyboard() {
       if (!this.elements.virtualKeyboard) return;
       this.elements.virtualKeyboard.style.display = "block";
-      window.CrossDeskSessionControls?.layout();
+      window.VirtualoffSessionControls?.layout();
     }
 
     hideVirtualKeyboard() {
       this.releaseVirtualKeys();
       if (!this.elements.virtualKeyboard || this.elements.virtualKeyboard.style.display === "none") return;
       this.elements.virtualKeyboard.style.display = "none";
-      window.CrossDeskSessionControls?.layout();
+      window.VirtualoffSessionControls?.layout();
     }
 
     handleVirtualKeyPress(keyElement, isDown) {
@@ -1561,7 +1561,7 @@
     cancelLocalInput() {
       this.fixedPointerDrag = null;
       this.state.lastTap = null;
-      window.CrossDeskClipboard?.cancelPaste();
+      window.VirtualoffClipboard?.cancelPaste();
       for (const [button, press] of this.virtualPresses) this.releaseVirtualPress(button, press);
       this.releaseMouseButtons();
       this.releaseKeyboardKeys();
@@ -1926,7 +1926,7 @@
 
   const control = new ControlManager();
 
-  window.CrossDeskControl = control;
+  window.VirtualoffControl = control;
   window.sendRemoteActionAt = (x, y, flag, scroll) =>
     control.sendMouseAction({ x, y, flag, scroll });
   window.sendMouseEvent = (event) => control.handleExternalMouseEvent(event);

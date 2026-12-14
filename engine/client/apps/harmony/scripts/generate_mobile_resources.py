@@ -22,8 +22,8 @@ def main(output=OUTPUT):
     spec = importlib.util.spec_from_file_location('android_notices', ROOT / 'apps/android/scripts/generate_notices.py')
     android = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(android)
-    catalog = json.loads((ROOT / 'apps/ios/CrossDeskMobile/Resources/ThirdPartyLicenses.json').read_text())
-    components = [dict(c) for c in catalog['components'] if c['id'] in android.COMPONENTS | {'crossdesk'}]
+    catalog = json.loads((ROOT / 'apps/ios/VirtualoffMobile/Resources/ThirdPartyLicenses.json').read_text())
+    components = [dict(c) for c in catalog['components'] if c['id'] in android.COMPONENTS | {'virtualoff'}]
     additions = json.loads((ROOT / 'apps/android/licenses/additional-notices.json').read_text())
     components += [c for c in additions if c['id'] != 'android-ndk']
     native = Path(os.environ.get('DEVECO_SDK_HOME', '/Applications/DevEco-Studio.app/Contents/sdk')) / 'default/openharmony/native'
@@ -32,8 +32,8 @@ def main(output=OUTPUT):
         'documents': [{'title': 'LLVM NOTICE', 'text': (native / 'llvm/NOTICE').read_text()}]})
     revision = git('rev-parse', 'HEAD')
     mini = git('rev-parse', 'HEAD', cwd=ROOT / 'deps/submodules/minirtc')
-    source = f'https://github.com/kunkundi/crossdesk/tree/{revision}'
-    notice = ('CrossDesk HarmonyOS is GPL-3.0-only; MiniRTC is LGPL-3.0-only. Other components retain their licenses.\n'
+    source = f'https://github.com/VIRTUALOFF-git/remote.desk'
+    notice = ('VIRTUALOFF Remote HarmonyOS is GPL-3.0-only; MiniRTC is LGPL-3.0-only. Other components retain their licenses.\n'
               'You may modify, rebuild and relink these libraries, then install a HAP signed with your own HarmonyOS key.\n'
               'Open-source licenses govern use, modification and redistribution; their warranty limitations apply.\n')
     output.mkdir(parents=True, exist_ok=True)
@@ -45,7 +45,7 @@ def main(output=OUTPUT):
         (output / filename).write_text((ROOT / filename).read_text())
     (output / 'OPEN_SOURCE_NOTICE.txt').write_text(notice)
     for component in components:
-        if component['id'] == 'crossdesk':
+        if component['id'] == 'virtualoff':
             component['sourceURL'] = source
             component['documents'] = [{'title': 'LICENSE', 'text': (ROOT / 'LICENSE').read_text()}, {'title': 'Open-source rights', 'text': notice}]
         if component['id'] in {'minirtc', 'inih', 'webrtc'}:

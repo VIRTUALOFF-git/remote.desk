@@ -15,7 +15,7 @@
 
 #include "privacy_band_ipc.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 struct PrivacyScreenText;
 
@@ -47,6 +47,6 @@ class PrivacyBandGuard {
   std::filesystem::path broker_directory_;
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif  // _PRIVACY_BAND_GUARD_H_

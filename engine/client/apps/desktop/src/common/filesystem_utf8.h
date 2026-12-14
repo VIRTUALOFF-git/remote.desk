@@ -1,11 +1,11 @@
-#ifndef CROSSDESK_COMMON_FILESYSTEM_UTF8_H_
-#define CROSSDESK_COMMON_FILESYSTEM_UTF8_H_
+#ifndef VIRTUALOFF_COMMON_FILESYSTEM_UTF8_H_
+#define VIRTUALOFF_COMMON_FILESYSTEM_UTF8_H_
 
 #include <filesystem>
 #include <string>
 #include <string_view>
 
-namespace crossdesk {
+namespace virtualoff {
 
 inline std::filesystem::path PathFromUtf8(std::string_view value) {
 #if defined(__cpp_char8_t)
@@ -21,6 +21,6 @@ inline std::string PathToUtf8(const std::filesystem::path& path) {
   return {value.begin(), value.end()};
 }
 
-} // namespace crossdesk
+} // namespace virtualoff
 
-#endif // CROSSDESK_COMMON_FILESYSTEM_UTF8_H_
+#endif // VIRTUALOFF_COMMON_FILESYSTEM_UTF8_H_

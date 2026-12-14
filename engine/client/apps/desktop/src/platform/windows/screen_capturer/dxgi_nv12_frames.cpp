@@ -8,7 +8,7 @@
 
 #include "rd_log.h"
 
-namespace crossdesk {
+namespace virtualoff {
 using Microsoft::WRL::ComPtr;
 
 namespace {
@@ -333,4 +333,4 @@ ComPtr<DxgiNv12Frame> DxgiNv12Frames::Convert(ID3D11Texture2D* texture,
   return {};
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff

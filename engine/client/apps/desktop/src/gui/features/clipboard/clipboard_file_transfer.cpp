@@ -10,7 +10,7 @@
 #include "filesystem_utf8.h"
 #include "rd_log.h"
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
 using Json = nlohmann::json;
 using Clock = std::chrono::steady_clock;
@@ -37,7 +37,7 @@ std::filesystem::path MakeCache() {
   if (ec) return {};
   std::random_device random;
   for (int attempt = 0; attempt < 20; ++attempt) {
-    auto path = temp / ("crossdesk-clipboard-" + std::to_string(random()) +
+    auto path = temp / ("virtualoff-clipboard-" + std::to_string(random()) +
                        "-" + std::to_string(random()));
     if (!std::filesystem::create_directory(path, ec)) continue;
     std::filesystem::permissions(path, std::filesystem::perms::owner_all,
@@ -546,4 +546,4 @@ void ClipboardFileTransfer::Run() {
   { std::lock_guard lock(mutex_); stopping_ = true; }
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff

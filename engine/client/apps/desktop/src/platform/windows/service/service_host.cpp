@@ -36,7 +36,7 @@
 #include "shared_identity.h"
 #include "rdp_session_handoff.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 namespace {
 
@@ -45,9 +45,9 @@ using Json = nlohmann::json;
 constexpr char kSecureDesktopKeyboardIpcCommandPrefix[] = "secure-input-key:";
 constexpr char kSecureDesktopMouseIpcCommandPrefix[] = "secure-input-mouse:";
 constexpr char kRelativeMouseIpcCommandPrefix[] = "secure-input-relative-mouse:";
-constexpr wchar_t kCrossDeskClientProcessName[] = L"crossdesk.exe";
-constexpr DWORD kCrossDeskClientMonitorIntervalMs = 1000;
-constexpr ULONGLONG kCrossDeskClientMonitorStartupGraceMs = 5000;
+constexpr wchar_t kVirtualoffClientProcessName[] = L"virtualoff.exe";
+constexpr DWORD kVirtualoffClientMonitorIntervalMs = 1000;
+constexpr ULONGLONG kVirtualoffClientMonitorStartupGraceMs = 5000;
 constexpr ULONGLONG kSasSecureDesktopGraceMs = 15000;
 constexpr ULONGLONG kUserDesktopInputIdleMs = 5000;
 constexpr DWORD kActiveSessionPollMs = 250;
@@ -120,7 +120,7 @@ std::wstring QuoteWindowsArgument(const std::wstring& value) {
 void InitializeServiceLogger() {
   static std::once_flag once_flag;
   std::call_once(once_flag, []() {
-    PathManager path_manager("CrossDesk");
+    PathManager path_manager("Virtualoff");
     std::filesystem::path log_path = path_manager.GetLogPath() / "service";
     if (!log_path.empty() && path_manager.CreateDirectories(log_path)) {
       InitLogger(log_path);
@@ -198,7 +198,7 @@ std::string BuildErrorJson(const char* error, DWORD error_code = 0) {
   return stream.str();
 }
 
-bool HasRunningCrossDeskClientProcess() {
+bool HasRunningVirtualoffClientProcess() {
   HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
   if (snapshot == INVALID_HANDLE_VALUE) {
     LOG_ERROR("CreateToolhelp32Snapshot failed, error={}", GetLastError());
@@ -218,7 +218,7 @@ bool HasRunningCrossDeskClientProcess() {
   }
 
   do {
-    if (_wcsicmp(entry.szExeFile, kCrossDeskClientProcessName) == 0) {
+    if (_wcsicmp(entry.szExeFile, kVirtualoffClientProcessName) == 0) {
       CloseHandle(snapshot);
       return true;
     }
@@ -239,7 +239,7 @@ struct ServiceInstallResult {
   std::string step;
 };
 
-ServiceInstallResult GrantCrossDeskServiceStartAccessToAuthenticatedUsers(SC_HANDLE service) {
+ServiceInstallResult GrantVirtualoffServiceStartAccessToAuthenticatedUsers(SC_HANDLE service) {
   PACL existing_dacl = nullptr;
   PACL updated_dacl = nullptr;
   PSECURITY_DESCRIPTOR security_descriptor = nullptr;
@@ -318,7 +318,7 @@ std::string BuildSecureInputHelperKeyboardCommand(
     const std::string& interactive_stage,
     const std::string& interactive_desktop) {
   std::ostringstream stream;
-  stream << kCrossDeskSecureInputKeyboardCommandPrefix << key_code << ":"
+  stream << kVirtualoffSecureInputKeyboardCommandPrefix << key_code << ":"
          << (is_down ? 1 : 0) << ":" << scan_code << ":" << (extended ? 1 : 0);
   if (!interactive_stage.empty()) {
     stream << ":" << interactive_stage;
@@ -334,7 +334,7 @@ std::string BuildSecureInputHelperMouseCommand(
     const std::string& interactive_stage,
     const std::string& interactive_desktop) {
   std::ostringstream stream;
-  stream << (relative ? kCrossDeskRelativeMouseCommandPrefix : kCrossDeskSecureInputMouseCommandPrefix)
+  stream << (relative ? kVirtualoffRelativeMouseCommandPrefix : kVirtualoffSecureInputMouseCommandPrefix)
          << x << ":" << y << ":"
          << wheel << ":" << flag;
   if (!interactive_stage.empty()) {
@@ -880,20 +880,20 @@ struct KernelObjectSecurityAttributes {
 
 }  // namespace
 
-CrossDeskServiceHost* CrossDeskServiceHost::instance_ = nullptr;
+VirtualoffServiceHost* VirtualoffServiceHost::instance_ = nullptr;
 
-CrossDeskServiceHost::CrossDeskServiceHost() { InitializeServiceLogger(); }
+VirtualoffServiceHost::VirtualoffServiceHost() { InitializeServiceLogger(); }
 
-CrossDeskServiceHost::~CrossDeskServiceHost() { ShutdownRuntime(); }
+VirtualoffServiceHost::~VirtualoffServiceHost() { ShutdownRuntime(); }
 
-void WINAPI CrossDeskServiceHost::ServiceMain([[maybe_unused]] DWORD argc,
+void WINAPI VirtualoffServiceHost::ServiceMain([[maybe_unused]] DWORD argc,
                                               [[maybe_unused]] LPWSTR* argv) {
   if (instance_ != nullptr) {
     instance_->RunServiceLoop(true);
   }
 }
 
-BOOL WINAPI CrossDeskServiceHost::ConsoleControlHandler(DWORD control_type) {
+BOOL WINAPI VirtualoffServiceHost::ConsoleControlHandler(DWORD control_type) {
   if (instance_ == nullptr) {
     return FALSE;
   }
@@ -910,7 +910,7 @@ BOOL WINAPI CrossDeskServiceHost::ConsoleControlHandler(DWORD control_type) {
   }
 }
 
-DWORD WINAPI CrossDeskServiceHost::ServiceControlHandler(
+DWORD WINAPI VirtualoffServiceHost::ServiceControlHandler(
     DWORD control, DWORD event_type, LPVOID event_data,
     [[maybe_unused]] LPVOID context) {
   if (instance_ == nullptr) {
@@ -941,12 +941,12 @@ DWORD WINAPI CrossDeskServiceHost::ServiceControlHandler(
   }
 }
 
-int CrossDeskServiceHost::RunAsService() {
+int VirtualoffServiceHost::RunAsService() {
   instance_ = this;
 
   SERVICE_TABLE_ENTRYW service_table[] = {
-      {const_cast<LPWSTR>(kCrossDeskServiceName),
-       &CrossDeskServiceHost::ServiceMain},
+      {const_cast<LPWSTR>(kVirtualoffServiceName),
+       &VirtualoffServiceHost::ServiceMain},
       {nullptr, nullptr}};
 
   if (!StartServiceCtrlDispatcherW(service_table)) {
@@ -958,12 +958,12 @@ int CrossDeskServiceHost::RunAsService() {
   return 0;
 }
 
-int CrossDeskServiceHost::RunInConsole() {
+int VirtualoffServiceHost::RunInConsole() {
   instance_ = this;
   return RunServiceLoop(false);
 }
 
-int CrossDeskServiceHost::InitializeRuntime() {
+int VirtualoffServiceHost::InitializeRuntime() {
   if (IsUnattendedEnabled()) {
     std::string directory_diagnostic;
     bool directory_repaired = false;
@@ -989,7 +989,7 @@ int CrossDeskServiceHost::InitializeRuntime() {
       !StringFromGUID2(lifetime_id, lifetime_guid, 40))
     return ERROR_GEN_FAILURE;
   lifetime_mutex_name_ =
-      L"Global\\CrossDeskServiceLifetime-" + std::wstring(lifetime_guid);
+      L"Global\\VirtualoffServiceLifetime-" + std::wstring(lifetime_guid);
   PSECURITY_DESCRIPTOR lifetime_descriptor = nullptr;
   if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
           L"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;0x00100000;;;AU)", SDDL_REVISION_1,
@@ -1084,18 +1084,18 @@ int CrossDeskServiceHost::InitializeRuntime() {
   last_session_event_session_id_ = active_session_id_;
   RefreshSessionState();
   EnsureSessionHelper();
-  session_state_thread_ = std::thread(&CrossDeskServiceHost::SessionStateLoop, this);
-  ipc_thread_ = std::thread(&CrossDeskServiceHost::IpcServerLoop, this);
+  session_state_thread_ = std::thread(&VirtualoffServiceHost::SessionStateLoop, this);
+  ipc_thread_ = std::thread(&VirtualoffServiceHost::IpcServerLoop, this);
   if (!console_mode_) {
     client_process_monitor_thread_ =
-        std::thread(&CrossDeskServiceHost::ClientProcessMonitorLoop, this);
+        std::thread(&VirtualoffServiceHost::ClientProcessMonitorLoop, this);
   }
-  LOG_INFO("CrossDesk service runtime initialized, session_id={}",
+  LOG_INFO("VIRTUALOFF Remote service runtime initialized, session_id={}",
            active_session_id_);
   return 0;
 }
 
-void CrossDeskServiceHost::ShutdownRuntime() {
+void VirtualoffServiceHost::ShutdownRuntime() {
   if (stop_event_ != nullptr) {
     SetEvent(stop_event_);
   }
@@ -1127,19 +1127,19 @@ void CrossDeskServiceHost::ShutdownRuntime() {
   }
 }
 
-void CrossDeskServiceHost::RequestStop() {
+void VirtualoffServiceHost::RequestStop() {
   if (stop_event_ != nullptr) {
     SetEvent(stop_event_);
   }
 }
 
-void CrossDeskServiceHost::ClientProcessMonitorLoop() {
+void VirtualoffServiceHost::ClientProcessMonitorLoop() {
   const ULONGLONG monitor_started_at = GetTickCount64();
   uint64_t logoff_generation = unattended_logoff_generation_.load();
 
   while (stop_event_ != nullptr) {
     DWORD wait_result =
-        WaitForSingleObject(stop_event_, kCrossDeskClientMonitorIntervalMs);
+        WaitForSingleObject(stop_event_, kVirtualoffClientMonitorIntervalMs);
     if (wait_result == WAIT_OBJECT_0) {
       return;
     }
@@ -1167,12 +1167,12 @@ void CrossDeskServiceHost::ClientProcessMonitorLoop() {
       const DWORD signal = WaitForMultipleObjects(2, activity, FALSE, 0);
       const bool progressed = signal == WAIT_OBJECT_0 + 1;
       if (signal != WAIT_OBJECT_0 &&
-          unattended_health_.Expired(progressed, kCrossDeskClientMonitorIntervalMs)) {
+          unattended_health_.Expired(progressed, kVirtualoffClientMonitorIntervalMs)) {
         const DWORD pid = GetProcessId(unattended_process_);
         // The host can suspend or resume while the legacy status file is read.
         if (HasRecentHostStatus(pid, unattended_session_) ||
             WaitForMultipleObjects(2, activity, FALSE, 0) != WAIT_TIMEOUT) {
-          unattended_health_.Expired(true, kCrossDeskClientMonitorIntervalMs);
+          unattended_health_.Expired(true, kVirtualoffClientMonitorIntervalMs);
         } else {
           LOG_WARN("Unattended host main loop stopped responding; restarting pid={}", pid);
           StopUnattendedHost();
@@ -1198,21 +1198,21 @@ void CrossDeskServiceHost::ClientProcessMonitorLoop() {
     if (enabled) continue;
 
     if (GetTickCount64() - monitor_started_at <
-        kCrossDeskClientMonitorStartupGraceMs) {
+        kVirtualoffClientMonitorStartupGraceMs) {
       continue;
     }
 
-    if (HasRunningCrossDeskClientProcess()) {
+    if (HasRunningVirtualoffClientProcess()) {
       continue;
     }
 
-    LOG_INFO("No crossdesk client process detected, stopping service");
+    LOG_INFO("No virtualoff client process detected, stopping service");
     RequestStop();
     return;
   }
 }
 
-bool CrossDeskServiceHost::LaunchUnattendedHost(DWORD session_id) {
+bool VirtualoffServiceHost::LaunchUnattendedHost(DWORD session_id) {
   std::string directory_diagnostic;
   bool directory_repaired = false;
   if (!IsLocalSystemProcess() ||
@@ -1229,7 +1229,7 @@ bool CrossDeskServiceHost::LaunchUnattendedHost(DWORD session_id) {
         "Repaired machine identity directory permissions before host launch: {}",
         directory_diagnostic);
   }
-  const auto executable = platform::SiblingExecutablePath(L"CrossDesk.exe");
+  const auto executable = platform::SiblingExecutablePath(L"Virtualoff.exe");
   if (executable.empty()) {
     LOG_ERROR("Cannot resolve the unattended host next to the running service");
     return false;
@@ -1239,7 +1239,7 @@ bool CrossDeskServiceHost::LaunchUnattendedHost(DWORD session_id) {
   if (FAILED(CoCreateGuid(&nonce)) || !StringFromGUID2(nonce, guid, 40))
     return false;
   const std::wstring event_name =
-      L"Global\\CrossDeskUnattendedStop-" + std::wstring(guid);
+      L"Global\\VirtualoffUnattendedStop-" + std::wstring(guid);
   PSECURITY_DESCRIPTOR descriptor = nullptr;
   if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
           L"D:P(A;;GA;;;SY)", SDDL_REVISION_1, &descriptor, nullptr))
@@ -1308,7 +1308,7 @@ bool CrossDeskServiceHost::LaunchUnattendedHost(DWORD session_id) {
   return true;
 }
 
-void CrossDeskServiceHost::StopUnattendedHost() {
+void VirtualoffServiceHost::StopUnattendedHost() {
   unattended_process_id_ = 0;
   if (unattended_stop_event_) SetEvent(unattended_stop_event_);
   if (unattended_process_) WaitForSingleObject(unattended_process_, 5000);
@@ -1329,7 +1329,7 @@ void CrossDeskServiceHost::StopUnattendedHost() {
   unattended_session_ = 0xFFFFFFFF;
 }
 
-void CrossDeskServiceHost::ReportServiceStatus(DWORD current_state,
+void VirtualoffServiceHost::ReportServiceStatus(DWORD current_state,
                                                DWORD win32_exit_code,
                                                DWORD wait_hint) {
   if (status_handle_ == nullptr) {
@@ -1348,12 +1348,12 @@ void CrossDeskServiceHost::ReportServiceStatus(DWORD current_state,
   SetServiceStatus(status_handle_, &service_status_);
 }
 
-int CrossDeskServiceHost::RunServiceLoop(bool as_service) {
+int VirtualoffServiceHost::RunServiceLoop(bool as_service) {
   console_mode_ = !as_service;
 
   if (as_service) {
     status_handle_ = RegisterServiceCtrlHandlerExW(
-        kCrossDeskServiceName, &CrossDeskServiceHost::ServiceControlHandler,
+        kVirtualoffServiceName, &VirtualoffServiceHost::ServiceControlHandler,
         this);
     if (status_handle_ == nullptr) {
       DWORD error = GetLastError();
@@ -1376,8 +1376,8 @@ int CrossDeskServiceHost::RunServiceLoop(bool as_service) {
   }
 
   if (console_mode_) {
-    SetConsoleCtrlHandler(&CrossDeskServiceHost::ConsoleControlHandler, TRUE);
-    std::cout << "CrossDesk service running in console mode. Press "
+    SetConsoleCtrlHandler(&VirtualoffServiceHost::ConsoleControlHandler, TRUE);
+    std::cout << "VIRTUALOFF Remote service running in console mode. Press "
                  "Ctrl+C to stop."
               << std::endl;
   }
@@ -1391,7 +1391,7 @@ int CrossDeskServiceHost::RunServiceLoop(bool as_service) {
   ShutdownRuntime();
 
   if (console_mode_) {
-    SetConsoleCtrlHandler(&CrossDeskServiceHost::ConsoleControlHandler, FALSE);
+    SetConsoleCtrlHandler(&VirtualoffServiceHost::ConsoleControlHandler, FALSE);
   }
 
   if (as_service) {
@@ -1401,7 +1401,7 @@ int CrossDeskServiceHost::RunServiceLoop(bool as_service) {
   return 0;
 }
 
-void CrossDeskServiceHost::IpcServerLoop() {
+void VirtualoffServiceHost::IpcServerLoop() {
   PipeSecurityAttributes security_attributes;
   SECURITY_ATTRIBUTES* pipe_attributes = nullptr;
   if (security_attributes.Initialize()) {
@@ -1422,7 +1422,7 @@ void CrossDeskServiceHost::IpcServerLoop() {
     // made high-rate mouse clients observe FILE_NOT_FOUND and sleep on retries.
     if (pipe == INVALID_HANDLE_VALUE) {
       pipe = CreateNamedPipeW(
-          kCrossDeskServicePipeName, PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED,
+          kVirtualoffServicePipeName, PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED,
           PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_WAIT, 1, 4096, 4096, 0,
           pipe_attributes);
     }
@@ -1495,7 +1495,7 @@ void CrossDeskServiceHost::IpcServerLoop() {
   if (pipe != INVALID_HANDLE_VALUE) CloseHandle(pipe);
 }
 
-std::optional<uint64_t> CrossDeskServiceHost::RefreshSessionState() {
+std::optional<uint64_t> VirtualoffServiceHost::RefreshSessionState() {
   // WTS/process enumeration can be slow. Requests can use a recent sample
   // while the worker queries Windows for the next one.
   const ULONGLONG probe_started = GetTickCount64();
@@ -1562,7 +1562,7 @@ std::optional<uint64_t> CrossDeskServiceHost::RefreshSessionState() {
   return generation;
 }
 
-void CrossDeskServiceHost::ResetSessionHelperReportedStateLocked(
+void VirtualoffServiceHost::ResetSessionHelperReportedStateLocked(
     const char* error, DWORD error_code) {
   session_helper_status_ok_ = false;
   session_helper_status_error_ = error != nullptr ? error : "";
@@ -1584,17 +1584,17 @@ void CrossDeskServiceHost::ResetSessionHelperReportedStateLocked(
   session_helper_report_uptime_ms_ = 0;
 }
 
-bool CrossDeskServiceHost::GetEffectiveSessionLockedLocked() const {
+bool VirtualoffServiceHost::GetEffectiveSessionLockedLocked() const {
   return session_lock_state_known_ || !session_helper_status_ok_
              ? session_locked_ : session_helper_report_session_locked_;
 }
 
-bool CrossDeskServiceHost::IsHelperReportingLockScreenLocked() const {
+bool VirtualoffServiceHost::IsHelperReportingLockScreenLocked() const {
   return session_helper_report_lock_app_visible_ ||
          session_helper_report_interactive_stage_ == "lock-screen";
 }
 
-bool CrossDeskServiceHost::HasSecureInputUiLocked() const {
+bool VirtualoffServiceHost::HasSecureInputUiLocked() const {
   const bool service_host_credential_ui_visible =
       !session_helper_status_ok_ &&
       IsCredentialUiVisible(prelogin_, session_locked_, logon_ui_visible_,
@@ -1611,7 +1611,7 @@ bool CrossDeskServiceHost::HasSecureInputUiLocked() const {
          session_helper_report_interactive_stage_ == "secure-desktop";
 }
 
-void CrossDeskServiceHost::UpdateSasSecureDesktopGraceLocked(
+void VirtualoffServiceHost::UpdateSasSecureDesktopGraceLocked(
     const std::string& observed_stage) {
   if (sas_secure_desktop_until_tick_ == 0) {
     sas_secure_desktop_seen_ = false;
@@ -1630,12 +1630,12 @@ void CrossDeskServiceHost::UpdateSasSecureDesktopGraceLocked(
   }
 }
 
-bool CrossDeskServiceHost::IsSasSecureDesktopGraceActiveLocked() const {
+bool VirtualoffServiceHost::IsSasSecureDesktopGraceActiveLocked() const {
   return last_sas_success_ && sas_secure_desktop_until_tick_ != 0 &&
          GetTickCount64() < sas_secure_desktop_until_tick_;
 }
 
-bool CrossDeskServiceHost::ShouldKeepSecureInputHelperLocked(
+bool VirtualoffServiceHost::ShouldKeepSecureInputHelperLocked(
     DWORD target_session_id) const {
   if (target_session_id == 0xFFFFFFFF) {
     return false;
@@ -1645,7 +1645,7 @@ bool CrossDeskServiceHost::ShouldKeepSecureInputHelperLocked(
          GetTickCount64() < user_desktop_input_until_tick_;
 }
 
-std::string CrossDeskServiceHost::ResolveInteractiveStageLocked() const {
+std::string VirtualoffServiceHost::ResolveInteractiveStageLocked() const {
   // Session 0's input desktop cannot describe a console that has no user
   // helper yet. Pre-login must always use the SYSTEM secure-desktop path.
   if (prelogin_) return "credential-ui";
@@ -1675,7 +1675,7 @@ std::string CrossDeskServiceHost::ResolveInteractiveStageLocked() const {
       session_helper_report_secure_desktop_active_ || secure_desktop_active_);
 }
 
-std::string CrossDeskServiceHost::ResolveInteractiveDesktopLocked(
+std::string VirtualoffServiceHost::ResolveInteractiveDesktopLocked(
     const std::string& interactive_stage) const {
   if (prelogin_) return "Winlogon";
   if (session_helper_status_ok_ &&
@@ -1707,26 +1707,26 @@ std::string CrossDeskServiceHost::ResolveInteractiveDesktopLocked(
   return "";
 }
 
-std::wstring CrossDeskServiceHost::GetSessionHelperPath() const {
-  return platform::SiblingExecutablePath(L"crossdesk_session_helper.exe").wstring();
+std::wstring VirtualoffServiceHost::GetSessionHelperPath() const {
+  return platform::SiblingExecutablePath(L"virtualoff_session_helper.exe").wstring();
 }
 
-std::wstring CrossDeskServiceHost::GetSessionHelperStopEventName(
+std::wstring VirtualoffServiceHost::GetSessionHelperStopEventName(
     DWORD session_id) const {
-  return L"Global\\CrossDeskSessionHelperStop-" + std::to_wstring(session_id);
+  return L"Global\\VirtualoffSessionHelperStop-" + std::to_wstring(session_id);
 }
 
-std::wstring CrossDeskServiceHost::GetSecureInputHelperPath() const {
+std::wstring VirtualoffServiceHost::GetSecureInputHelperPath() const {
   return GetSessionHelperPath();
 }
 
-std::wstring CrossDeskServiceHost::GetSecureInputHelperStopEventName(
+std::wstring VirtualoffServiceHost::GetSecureInputHelperStopEventName(
     DWORD session_id) const {
-  return L"Global\\CrossDeskSecureInputHelperStop-" +
+  return L"Global\\VirtualoffSecureInputHelperStop-" +
          std::to_wstring(session_id);
 }
 
-void CrossDeskServiceHost::ReapSessionHelper() {
+void VirtualoffServiceHost::ReapSessionHelper() {
   HANDLE process_handle = nullptr;
   HANDLE stop_event_handle = nullptr;
   DWORD exit_code = 0;
@@ -1762,7 +1762,7 @@ void CrossDeskServiceHost::ReapSessionHelper() {
   }
 }
 
-void CrossDeskServiceHost::ReapSecureInputHelper() {
+void VirtualoffServiceHost::ReapSecureInputHelper() {
   HANDLE process_handle = nullptr;
   HANDLE stop_event_handle = nullptr;
   DWORD exit_code = 0;
@@ -1801,7 +1801,7 @@ void CrossDeskServiceHost::ReapSecureInputHelper() {
   }
 }
 
-void CrossDeskServiceHost::StopSessionHelper() {
+void VirtualoffServiceHost::StopSessionHelper() {
   HANDLE process_handle = nullptr;
   HANDLE stop_event_handle = nullptr;
 
@@ -1836,7 +1836,7 @@ void CrossDeskServiceHost::StopSessionHelper() {
   }
 }
 
-void CrossDeskServiceHost::StopSecureInputHelper() {
+void VirtualoffServiceHost::StopSecureInputHelper() {
   HANDLE process_handle = nullptr;
   HANDLE stop_event_handle = nullptr;
 
@@ -1872,7 +1872,7 @@ void CrossDeskServiceHost::StopSecureInputHelper() {
   }
 }
 
-bool CrossDeskServiceHost::LaunchSessionHelper(DWORD session_id) {
+bool VirtualoffServiceHost::LaunchSessionHelper(DWORD session_id) {
   std::wstring helper_path = GetSessionHelperPath();
   if (helper_path.empty() || !std::filesystem::exists(helper_path)) {
     std::lock_guard<std::mutex> lock(state_mutex_);
@@ -1986,7 +1986,7 @@ bool CrossDeskServiceHost::LaunchSessionHelper(DWORD session_id) {
   return true;
 }
 
-bool CrossDeskServiceHost::LaunchSecureInputHelper(
+bool VirtualoffServiceHost::LaunchSecureInputHelper(
     DWORD session_id, const std::string& interactive_stage,
     const std::string& interactive_desktop) {
   std::wstring helper_path = GetSecureInputHelperPath();
@@ -2094,7 +2094,7 @@ bool CrossDeskServiceHost::LaunchSecureInputHelper(
   return true;
 }
 
-void CrossDeskServiceHost::EnsureSessionHelper() {
+void VirtualoffServiceHost::EnsureSessionHelper() {
   ReapSessionHelper();
 
   DWORD target_session_id = 0xFFFFFFFF;
@@ -2127,7 +2127,7 @@ void CrossDeskServiceHost::EnsureSessionHelper() {
   LaunchSessionHelper(target_session_id);
 }
 
-void CrossDeskServiceHost::RefreshSessionHelperReportedState() {
+void VirtualoffServiceHost::RefreshSessionHelperReportedState() {
   DWORD target_session_id = 0xFFFFFFFF;
   bool helper_running = false;
   uint64_t generation = 0;
@@ -2146,8 +2146,8 @@ void CrossDeskServiceHost::RefreshSessionHelperReportedState() {
   }
 
   std::string response = QueryNamedPipeMessage(
-      GetCrossDeskSessionHelperPipeName(target_session_id),
-      kCrossDeskSessionHelperStatusCommand, 300);
+      GetVirtualoffSessionHelperPipeName(target_session_id),
+      kVirtualoffSessionHelperStatusCommand, 300);
   Json json = Json::parse(response, nullptr, false);
   if (json.is_discarded()) {
     std::lock_guard<std::mutex> lock(state_mutex_);
@@ -2222,7 +2222,7 @@ void CrossDeskServiceHost::RefreshSessionHelperReportedState() {
   UpdateSasSecureDesktopGraceLocked(session_helper_report_interactive_stage_);
 }
 
-void CrossDeskServiceHost::RecordSessionEvent(DWORD event_type,
+void VirtualoffServiceHost::RecordSessionEvent(DWORD event_type,
                                               DWORD session_id) {
   if (event_type == WTS_SESSION_LOGOFF) {
     std::lock_guard<std::mutex> lock(state_mutex_);
@@ -2272,7 +2272,7 @@ void CrossDeskServiceHost::RecordSessionEvent(DWORD event_type,
   WakeSessionState();
 }
 
-std::string CrossDeskServiceHost::HandleIpcCommand(const std::string& command,
+std::string VirtualoffServiceHost::HandleIpcCommand(const std::string& command,
                                                  DWORD client_session_id,
                                                  HANDLE client_pipe) {
   // Password text is case/whitespace sensitive. Parse before normalizing the
@@ -2310,7 +2310,7 @@ std::string CrossDeskServiceHost::HandleIpcCommand(const std::string& command,
   if (normalized == "runtime-builds") {
     const auto pid = unattended_process_id_.load();
     const auto host = ReadLiveHostBuildId(pid);
-    const auto registration = QueryCrossDeskServiceRegistration(platform::CurrentExecutablePath());
+    const auto registration = QueryVirtualoffServiceRegistration(platform::CurrentExecutablePath());
     return Json{{"service", WindowsHostBuildId()},
                 {"registered_binary", registration == ServiceRegistrationState::current},
                 {"host", unattended_process_id_.load() == pid ? host : ""}}.dump();
@@ -2339,11 +2339,11 @@ std::string CrossDeskServiceHost::HandleIpcCommand(const std::string& command,
   return BuildErrorJson("unknown_command");
 }
 
-void CrossDeskServiceHost::WakeSessionState() {
+void VirtualoffServiceHost::WakeSessionState() {
   if (session_state_event_) SetEvent(session_state_event_);
 }
 
-void CrossDeskServiceHost::SessionStateLoop() {
+void VirtualoffServiceHost::SessionStateLoop() {
   HANDLE events[] = {stop_event_, session_state_event_};
   while (WaitForSingleObject(stop_event_, 0) != WAIT_OBJECT_0) {
     RefreshInteractiveState();
@@ -2357,7 +2357,7 @@ void CrossDeskServiceHost::SessionStateLoop() {
   }
 }
 
-void CrossDeskServiceHost::RefreshInteractiveState() {
+void VirtualoffServiceHost::RefreshInteractiveState() {
   ReapSecureInputHelper();
   ReapSessionHelper();
   const auto sample_started = GetTickCount64();
@@ -2399,7 +2399,7 @@ void CrossDeskServiceHost::RefreshInteractiveState() {
   }
 }
 
-std::string CrossDeskServiceHost::AwaitInteractiveSample(
+std::string VirtualoffServiceHost::AwaitInteractiveSample(
     std::unique_lock<std::mutex>& lock, DWORD client_session_id) {
   if (client_session_id == 0xFFFFFFFF ||
       client_session_id != WTSGetActiveConsoleSessionId())
@@ -2422,7 +2422,7 @@ std::string CrossDeskServiceHost::AwaitInteractiveSample(
   return {};
 }
 
-std::string CrossDeskServiceHost::BuildStatusResponse(DWORD client_session_id) {
+std::string VirtualoffServiceHost::BuildStatusResponse(DWORD client_session_id) {
   std::unique_lock lock(state_mutex_);
   if (auto error = AwaitInteractiveSample(lock, client_session_id); !error.empty()) return error;
   std::string username_utf8 = EscapeJsonString(session_username_);
@@ -2484,7 +2484,7 @@ std::string CrossDeskServiceHost::BuildStatusResponse(DWORD client_session_id) {
   std::string raw_interactive_stage = ResolveInteractiveStageLocked();
   std::string interactive_stage = EscapeJsonString(raw_interactive_stage);
   std::ostringstream stream;
-  stream << "{\"ok\":true,\"service\":\"CrossDeskService\""
+  stream << "{\"ok\":true,\"service\":\"VirtualoffService\""
          << ",\"active_session_id\":" << active_session_id_
          << ",\"process_session_id\":" << process_session_id_
          << ",\"session_locked\":" << (session_locked_ ? "true" : "false")
@@ -2609,7 +2609,7 @@ std::string CrossDeskServiceHost::BuildStatusResponse(DWORD client_session_id) {
   return stream.str();
 }
 
-std::string CrossDeskServiceHost::SendSecureAttentionSequence(
+std::string VirtualoffServiceHost::SendSecureAttentionSequence(
     DWORD client_session_id) {
   if (client_session_id == 0xFFFFFFFF ||
       client_session_id != WTSGetActiveConsoleSessionId()) {
@@ -2637,7 +2637,7 @@ std::string CrossDeskServiceHost::SendSecureAttentionSequence(
   return "{\"ok\":true,\"sent\":\"sas\"}";
 }
 
-std::string CrossDeskServiceHost::ResolveSecureInputTarget(
+std::string VirtualoffServiceHost::ResolveSecureInputTarget(
     DWORD client_session_id, SecureInputTarget& target) {
   bool helper_running = false;
   bool can_inject = false;
@@ -2675,7 +2675,7 @@ std::string CrossDeskServiceHost::ResolveSecureInputTarget(
   return {};
 }
 
-std::string CrossDeskServiceHost::SendSecureDesktopKeyboardInput(
+std::string VirtualoffServiceHost::SendSecureDesktopKeyboardInput(
     DWORD client_session_id, int key_code, bool is_down,
     uint32_t scan_code, bool extended) {
   SecureInputTarget target;
@@ -2683,37 +2683,37 @@ std::string CrossDeskServiceHost::SendSecureDesktopKeyboardInput(
   if (!error.empty()) return error;
 
   return QueryNamedPipeMessage(
-      GetCrossDeskSecureInputHelperPipeName(target.session_id),
+      GetVirtualoffSecureInputHelperPipeName(target.session_id),
       BuildSecureInputHelperKeyboardCommand(key_code, is_down, scan_code,
                                             extended, target.stage,
                                             target.desktop),
       1000);
 }
 
-std::string CrossDeskServiceHost::SendSecureDesktopMouseInput(
+std::string VirtualoffServiceHost::SendSecureDesktopMouseInput(
     DWORD client_session_id, int x, int y, int wheel, int flag, bool relative) {
   SecureInputTarget target;
   const auto error = ResolveSecureInputTarget(client_session_id, target);
   if (!error.empty()) return error;
 
   return QueryNamedPipeMessage(
-      GetCrossDeskSecureInputHelperPipeName(target.session_id),
+      GetVirtualoffSecureInputHelperPipeName(target.session_id),
       BuildSecureInputHelperMouseCommand(x, y, wheel, flag, relative, target.stage,
                                          target.desktop),
       1000);
 }
 
-std::string CrossDeskServiceHost::SendSecureDesktopTextInput(
+std::string VirtualoffServiceHost::SendSecureDesktopTextInput(
     DWORD client_session_id, const std::string& text) {
   SecureInputTarget target;
   const auto error = ResolveSecureInputTarget(client_session_id, target);
   if (!error.empty()) return error;
   return QueryNamedPipeMessage(
-      GetCrossDeskSecureInputHelperPipeName(target.session_id),
+      GetVirtualoffSecureInputHelperPipeName(target.session_id),
       BuildSecureTextInputCommand(text, target.stage, target.desktop), 1000);
 }
 
-ServiceRegistrationState QueryCrossDeskServiceRegistration(
+ServiceRegistrationState QueryVirtualoffServiceRegistration(
     const std::wstring& binary_path, DWORD* error_code, DWORD* start_type,
     bool* matches_binary) {
   if (matches_binary) *matches_binary = false;
@@ -2726,7 +2726,7 @@ ServiceRegistrationState QueryCrossDeskServiceRegistration(
   SC_HANDLE manager = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT);
   if (!manager) return failed(GetLastError());
   SC_HANDLE service =
-      OpenServiceW(manager, kCrossDeskServiceName, SERVICE_QUERY_CONFIG);
+      OpenServiceW(manager, kVirtualoffServiceName, SERVICE_QUERY_CONFIG);
   const DWORD open_error = service ? ERROR_SUCCESS : GetLastError();
   CloseServiceHandle(manager);
   if (!service) {
@@ -2781,7 +2781,7 @@ ServiceRegistrationState QueryCrossDeskServiceRegistration(
   if (config->dwStartType == SERVICE_DISABLED ||
       !std::filesystem::is_regular_file(expected, error) ||
       !std::filesystem::is_regular_file(
-          expected.parent_path() / L"crossdesk_session_helper.exe", error)) {
+          expected.parent_path() / L"virtualoff_session_helper.exe", error)) {
     return ServiceRegistrationState::repair_required;
   }
   return ServiceRegistrationState::current;
@@ -2801,7 +2801,7 @@ ServiceInstallResult RegisterService(const std::wstring& binary_path, DWORD star
                         CloseServiceHandle);
   if (!manager) return {GetLastError(), "OpenSCManagerW"};
 
-  ServiceHandle service(OpenServiceW(manager.get(), kCrossDeskServiceName, access),
+  ServiceHandle service(OpenServiceW(manager.get(), kVirtualoffServiceName, access),
                         CloseServiceHandle);
   if (!service) {
     const DWORD error = GetLastError();
@@ -2811,18 +2811,18 @@ ServiceInstallResult RegisterService(const std::wstring& binary_path, DWORD star
                           CloseServiceHandle);
     if (!creator) return {GetLastError(), "OpenSCManagerW (create)"};
     service.reset(CreateServiceW(
-        creator.get(), kCrossDeskServiceName, kCrossDeskServiceDisplayName,
+        creator.get(), kVirtualoffServiceName, kVirtualoffServiceDisplayName,
         access, SERVICE_WIN32_OWN_PROCESS, start_type, SERVICE_ERROR_NORMAL,
         command.c_str(), nullptr, nullptr, nullptr, nullptr, nullptr));
     if (!service) return {GetLastError(), "CreateServiceW"};
   } else if (!ChangeServiceConfigW(service.get(), SERVICE_NO_CHANGE, start_type,
                                    SERVICE_NO_CHANGE, command.c_str(),
                                    nullptr, nullptr, nullptr, nullptr, nullptr,
-                                   kCrossDeskServiceDisplayName)) {
+                                   kVirtualoffServiceDisplayName)) {
     return {GetLastError(), "ChangeServiceConfigW"};
   }
 
-  const auto grant = GrantCrossDeskServiceStartAccessToAuthenticatedUsers(service.get());
+  const auto grant = GrantVirtualoffServiceStartAccessToAuthenticatedUsers(service.get());
   if (grant.error) return grant;
 
   SC_ACTION actions[] = {{SC_ACTION_RESTART, 5000},
@@ -2844,7 +2844,7 @@ ServiceInstallResult InstallFromCommand(const std::wstring& binary_path) {
   std::error_code ec;
   if (!std::filesystem::is_regular_file(service, ec))
     return {ec ? static_cast<DWORD>(ec.value()) : ERROR_FILE_NOT_FOUND, "Check service executable"};
-  if (!std::filesystem::is_regular_file(service.parent_path() / L"crossdesk_session_helper.exe", ec))
+  if (!std::filesystem::is_regular_file(service.parent_path() / L"virtualoff_session_helper.exe", ec))
     return {ec ? static_cast<DWORD>(ec.value()) : ERROR_FILE_NOT_FOUND, "Check session helper"};
 
   // Wait out a concurrent CLI or the final handles of a previous uninstall.
@@ -2878,10 +2878,10 @@ int RunServiceInstallCommand(const std::wstring& binary_path) {
   // The installer captures console output even when the user log is unwritable.
   std::shared_ptr<spdlog::logger> logger;
   try {
-    PathManager paths("CrossDesk");
-    InitLogger(paths.GetLogPath(), "crossdesk-service-cli");
+    PathManager paths("Virtualoff");
+    InitLogger(paths.GetLogPath(), "virtualoff-service-cli");
     logger = get_logger();
-    logger->info("Registering CrossDesk service");
+    logger->info("Registering VIRTUALOFF Remote service");
   } catch (const std::exception& error) {
     std::cerr << "Cannot open service command log: " << error.what() << '\n';
   }
@@ -2891,32 +2891,32 @@ int RunServiceInstallCommand(const std::wstring& binary_path) {
     if (logger) logger->error("{} failed, error={}", result.step, result.error);
     else std::cerr << result.step << " failed, error=" << result.error << '\n';
   } else {
-    if (logger) logger->info("CrossDesk service registered");
+    if (logger) logger->info("VIRTUALOFF Remote service registered");
     std::cout << "install ok\n";
   }
   return static_cast<int>(result.error);
 }
 
-bool InstallCrossDeskService(const std::wstring& binary_path) {
-  return InstallCrossDeskService(binary_path, IsUnattendedEnabled() ? SERVICE_AUTO_START
+bool InstallVirtualoffService(const std::wstring& binary_path) {
+  return InstallVirtualoffService(binary_path, IsUnattendedEnabled() ? SERVICE_AUTO_START
                                                                   : SERVICE_DEMAND_START);
 }
 
-bool InstallCrossDeskService(const std::wstring& binary_path, DWORD start_type) {
+bool InstallVirtualoffService(const std::wstring& binary_path, DWORD start_type) {
   const auto result = RegisterService(binary_path, start_type);
   if (result.error) LOG_ERROR("{} failed, error={}", result.step, result.error);
   return result.error == ERROR_SUCCESS;
 }
 
-bool SetCrossDeskServiceAutoStart(bool enabled) {
-  return SetCrossDeskServiceStartType(enabled ? SERVICE_AUTO_START : SERVICE_DEMAND_START);
+bool SetVirtualoffServiceAutoStart(bool enabled) {
+  return SetVirtualoffServiceStartType(enabled ? SERVICE_AUTO_START : SERVICE_DEMAND_START);
 }
 
-bool SetCrossDeskServiceStartType(DWORD start_type) {
+bool SetVirtualoffServiceStartType(DWORD start_type) {
   SC_HANDLE manager = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT);
   if (!manager) return false;
   SC_HANDLE service =
-      OpenServiceW(manager, kCrossDeskServiceName, SERVICE_CHANGE_CONFIG);
+      OpenServiceW(manager, kVirtualoffServiceName, SERVICE_CHANGE_CONFIG);
   const DWORD open_error = service ? ERROR_SUCCESS : GetLastError();
   CloseServiceHandle(manager);
   if (!service) return start_type == SERVICE_DEMAND_START && open_error == ERROR_SERVICE_DOES_NOT_EXIST;
@@ -2928,27 +2928,27 @@ bool SetCrossDeskServiceStartType(DWORD start_type) {
   return changed;
 }
 
-bool RepairCrossDeskService(const std::wstring& binary_path) {
+bool RepairVirtualoffService(const std::wstring& binary_path) {
   const std::filesystem::path service_path(binary_path);
   std::error_code error;
   if (!std::filesystem::is_regular_file(service_path, error) ||
       !std::filesystem::is_regular_file(
-          service_path.parent_path() / L"crossdesk_session_helper.exe", error)) {
+          service_path.parent_path() / L"virtualoff_session_helper.exe", error)) {
     LOG_ERROR("Service repair failed: service binaries missing");
     return false;
   }
   // If the old process cannot stop, leave its path registered so the next
   // launch can still detect and retry the relocation.
-  return StopCrossDeskService() && InstallCrossDeskService(binary_path) &&
-         StartAndWaitForCrossDeskService() &&
-         QueryCrossDeskServiceRegistration(binary_path) == ServiceRegistrationState::current;
+  return StopVirtualoffService() && InstallVirtualoffService(binary_path) &&
+         StartAndWaitForVirtualoffService() &&
+         QueryVirtualoffServiceRegistration(binary_path) == ServiceRegistrationState::current;
 }
 
-bool StartAndWaitForCrossDeskService() {
-  if (!StartCrossDeskService()) return false;
+bool StartAndWaitForVirtualoffService() {
+  if (!StartVirtualoffService()) return false;
   const ULONGLONG deadline = GetTickCount64() + 10000;
   while (GetTickCount64() < deadline) {
-    const auto response = Json::parse(QueryCrossDeskService("ping", 500),
+    const auto response = Json::parse(QueryVirtualoffService("ping", 500),
                                       nullptr, false);
     if (response.is_object() && response.value("ok", false) &&
         response.value("reply", std::string{}) == "pong") {
@@ -2960,7 +2960,7 @@ bool StartAndWaitForCrossDeskService() {
   return false;
 }
 
-bool StartCrossDeskService() {
+bool StartVirtualoffService() {
   SC_HANDLE manager = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT);
   if (manager == nullptr) {
     LOG_ERROR("OpenSCManagerW failed, error={}", GetLastError());
@@ -2968,7 +2968,7 @@ bool StartCrossDeskService() {
   }
 
   SC_HANDLE service =
-      OpenServiceW(manager, kCrossDeskServiceName, SERVICE_START);
+      OpenServiceW(manager, kVirtualoffServiceName, SERVICE_START);
   if (service == nullptr) {
     DWORD error = GetLastError();
     if (error != ERROR_SERVICE_DOES_NOT_EXIST) {
@@ -2989,14 +2989,14 @@ bool StartCrossDeskService() {
   return success || error == ERROR_SERVICE_ALREADY_RUNNING;
 }
 
-bool StopCrossDeskService(DWORD timeout_ms) {
+bool StopVirtualoffService(DWORD timeout_ms) {
   SC_HANDLE manager = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT);
   if (manager == nullptr) {
     LOG_ERROR("OpenSCManagerW failed, error={}", GetLastError());
     return false;
   }
 
-  SC_HANDLE service = OpenServiceW(manager, kCrossDeskServiceName,
+  SC_HANDLE service = OpenServiceW(manager, kVirtualoffServiceName,
                                    SERVICE_STOP | SERVICE_QUERY_STATUS);
   if (service == nullptr) {
     DWORD error = GetLastError();
@@ -3052,7 +3052,7 @@ bool StopCrossDeskService(DWORD timeout_ms) {
   return false;
 }
 
-bool UninstallCrossDeskService() {
+bool UninstallVirtualoffService() {
   if (!SetUnattendedEnabled(false)) return false;
   SC_HANDLE manager = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_ALL_ACCESS);
   if (manager == nullptr) {
@@ -3061,7 +3061,7 @@ bool UninstallCrossDeskService() {
   }
 
   SC_HANDLE service =
-      OpenServiceW(manager, kCrossDeskServiceName,
+      OpenServiceW(manager, kVirtualoffServiceName,
                    DELETE | SERVICE_STOP | SERVICE_QUERY_STATUS);
   if (service == nullptr) {
     DWORD error = GetLastError();
@@ -3073,7 +3073,7 @@ bool UninstallCrossDeskService() {
     return false;
   }
 
-  if (!StopCrossDeskService()) {
+  if (!StopVirtualoffService()) {
     CloseServiceHandle(service);
     CloseServiceHandle(manager);
     return false;
@@ -3089,9 +3089,9 @@ bool UninstallCrossDeskService() {
   return success;
 }
 
-std::string QueryCrossDeskService(const std::string& command,
+std::string QueryVirtualoffService(const std::string& command,
                                   DWORD timeout_ms) {
-  return QueryNamedPipeMessage(kCrossDeskServicePipeName, command, timeout_ms);
+  return QueryNamedPipeMessage(kVirtualoffServicePipeName, command, timeout_ms);
 }
 
 namespace {
@@ -3100,7 +3100,7 @@ std::string QueryDesktopInput(const std::string& command, DWORD timeout_ms) {
   for (;;) {
     const auto now = GetTickCount64();
     if (now >= deadline) return BuildErrorJson("secure_input_helper_not_ready", ERROR_NOT_READY);
-    const std::string response = QueryCrossDeskService(
+    const std::string response = QueryVirtualoffService(
         command, static_cast<DWORD>(deadline - now));
     const auto json = Json::parse(response, nullptr, false);
     if (!json.is_object() || json.value("ok", false)) return response;
@@ -3122,7 +3122,7 @@ std::string QueryDesktopInput(const std::string& command, DWORD timeout_ms) {
 }
 }  // namespace
 
-std::string SendCrossDeskSecureDesktopKeyInput(int key_code, bool is_down,
+std::string SendVirtualoffSecureDesktopKeyInput(int key_code, bool is_down,
                                                uint32_t scan_code,
                                                bool extended,
                                                DWORD timeout_ms) {
@@ -3131,15 +3131,15 @@ std::string SendCrossDeskSecureDesktopKeyInput(int key_code, bool is_down,
                                timeout_ms);
 }
 
-std::string SendCrossDeskSecureDesktopMouseInput(int x, int y, int wheel,
+std::string SendVirtualoffSecureDesktopMouseInput(int x, int y, int wheel,
                                                  int flag, bool relative, DWORD timeout_ms) {
   return QueryDesktopInput(
       BuildSecureDesktopMouseIpcCommand(x, y, wheel, flag, relative), timeout_ms);
 }
 
-std::string SendCrossDeskSecureDesktopTextInput(const std::string& text,
+std::string SendVirtualoffSecureDesktopTextInput(const std::string& text,
                                                 DWORD timeout_ms) {
   return QueryDesktopInput(BuildSecureTextInputCommand(text), timeout_ms);
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff

@@ -4,14 +4,14 @@
  * Copyright (c) 2026 by DI JUNKUN, All Rights Reserved.
  */
 
-#ifndef CROSSDESK_DISPLAY_LABEL_H_
-#define CROSSDESK_DISPLAY_LABEL_H_
+#ifndef VIRTUALOFF_DISPLAY_LABEL_H_
+#define VIRTUALOFF_DISPLAY_LABEL_H_
 
 #include <Windows.h>
 
 #include <string>
 
-namespace crossdesk {
+namespace virtualoff {
 
 inline std::string WideToUtf8(const std::wstring& wstr) {
   if (wstr.empty()) return {};
@@ -36,6 +36,6 @@ inline std::string GetDisplayLabel(const std::wstring& wide_name) {
   return name;
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
-#endif  // CROSSDESK_DISPLAY_LABEL_H_
+#endif  // VIRTUALOFF_DISPLAY_LABEL_H_

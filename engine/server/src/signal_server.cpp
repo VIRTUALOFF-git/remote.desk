@@ -111,26 +111,26 @@ void SignalServer::SetAdminResponse(server::connection_ptr con,
 
 SignalServer::SignalServer(uint16_t port)
 #ifdef _WIN32
-    : SignalServer(port, "certs", "db/crossdesk-server.db") {}
+    : SignalServer(port, "certs", "db/virtualoff-server.db") {}
 #else
-    : SignalServer(port, "/var/lib/crossdesk/certs",
-                   "/var/lib/crossdesk/db/crossdesk-server.db") {}
+    : SignalServer(port, "/var/lib/virtualoff/certs",
+                   "/var/lib/virtualoff/db/virtualoff-server.db") {}
 #endif
 
 SignalServer::SignalServer(uint16_t port, std::string certs_dir,
                            std::string db_path)
     : diagnostic_instance_(DiagnosticInstance()), port_(port), certs_dir_(std::move(certs_dir)) {
   LOG_INFO(
-      "Starting CrossDesk Signaling Server on port {}, certs_dir: {}, "
+      "Starting VIRTUALOFF Remote Signaling Server on port {}, certs_dir: {}, "
       "db_path: {}",
       port_, certs_dir_, db_path);
 
-  if (!EnvString("CROSSDESK_ADMIN_PORT").empty()) {
+  if (!EnvString("VIRTUALOFF_ADMIN_PORT").empty()) {
     admin_listener_ = std::make_unique<AdminListener>();
     fd_reserve_ += kAdminConnections;
   }
   DevicePassword::CheckSupport();
-  credential_worker_count_ = EnvMillis("CROSSDESK_AUTH_WORKERS", 2, 1, 32);
+  credential_worker_count_ = EnvMillis("VIRTUALOFF_AUTH_WORKERS", 2, 1, 32);
   const auto retention = RetentionPolicy::FromEnvironment();
   auto routes = std::make_shared<SessionRoutes>();
   device_db_manager_ = std::make_unique<DeviceDBManager>(
@@ -277,7 +277,7 @@ SignalServer::SignalServer(uint16_t port, std::string certs_dir,
   admin_controller_->SetConnectionLimitHandler([this](int limit) {
     server_.get_io_service().post([this, limit] { ApplyConnectionLimit(limit); });
   });
-  const auto env_limit = EnvMillis("CROSSDESK_MAX_CONNECTIONS", 0, 1, 65536);
+  const auto env_limit = EnvMillis("VIRTUALOFF_MAX_CONNECTIONS", 0, 1, 65536);
   environment_limit_ = env_limit > 0 ? env_limit : 8192;
   const auto saved_limit = device_db_manager_->ReadConnectionLimit();
   if (!saved_limit) throw std::runtime_error("Cannot read connection limit");
@@ -340,8 +340,8 @@ context_ptr SignalServer::OnTlsInit(websocketpp::connection_hdl) {
 }
 
 void SignalServer::ReloadTlsContext() {
-  const auto cert = certs_dir_ + "/api.crossdesk.cn_bundle.crt";
-  const auto key = certs_dir_ + "/api.crossdesk.cn.key";
+  const auto cert = certs_dir_ + "/remote.virtualoff.ru_bundle.crt";
+  const auto key = certs_dir_ + "/remote.virtualoff.ru.key";
   auto stamp = [](const std::string& path) {
     return std::to_string(
                std::chrono::duration_cast<std::chrono::nanoseconds>(
@@ -1066,7 +1066,7 @@ AdminHttpRequest SignalServer::HttpRequest(const server::connection_ptr& con,
           con->get_resource(),
           con->get_request_body(),
           con->get_request_header("Cookie"),
-          con->get_request_header("X-CrossDesk-CSRF"),
+          con->get_request_header("X-Virtualoff-CSRF"),
           con->get_request_header("Content-Type"),
           std::move(source),
           {}};

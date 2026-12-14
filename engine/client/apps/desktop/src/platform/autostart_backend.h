@@ -1,9 +1,9 @@
-#ifndef CROSSDESK_PLATFORM_AUTOSTART_BACKEND_H_
-#define CROSSDESK_PLATFORM_AUTOSTART_BACKEND_H_
+#ifndef VIRTUALOFF_PLATFORM_AUTOSTART_BACKEND_H_
+#define VIRTUALOFF_PLATFORM_AUTOSTART_BACKEND_H_
 
 #include <string>
 
-namespace crossdesk::platform {
+namespace virtualoff::platform {
 
 std::string GetAutostartExecutablePath();
 bool EnableAutostart(const std::string& app_name,
@@ -13,6 +13,6 @@ bool IsAutostartEnabled(const std::string& app_name);
 // Upgrade existing login entries for this installation without enabling startup.
 bool MigrateLegacyAutostart(const std::string& app_name);
 
-}  // namespace crossdesk::platform
+}  // namespace virtualoff::platform
 
-#endif  // CROSSDESK_PLATFORM_AUTOSTART_BACKEND_H_
+#endif  // VIRTUALOFF_PLATFORM_AUTOSTART_BACKEND_H_

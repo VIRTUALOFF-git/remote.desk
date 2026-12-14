@@ -11,8 +11,8 @@
 With Git and Python 3 installed:
 
 ```bash
-git clone https://github.com/kunkundi/crossdesk-web-client.git
-cd crossdesk-web-client
+git clone https://github.com/VIRTUALOFF-git/remote.desk
+cd virtualoff-web-client
 python3 -m http.server 8080 --bind 127.0.0.1
 ```
 
@@ -24,7 +24,7 @@ Open the [local page](http://127.0.0.1:8080/) and press Ctrl+C in the terminal t
 
 ### GitHub Pages
 
-1. Fork this repository. To use the GitHub-provided domain, delete the fork's [CNAME](../CNAME), which names `web.crossdesk.cn`, and leave **Settings → Pages → Custom domain** empty. For your own domain, configure it in Pages and set up DNS.
+1. Fork this repository. To use the GitHub-provided domain, delete the fork's [CNAME](../CNAME), which names `remote.virtualoff.ru`, and leave **Settings → Pages → Custom domain** empty. For your own domain, configure it in Pages and set up DNS.
 2. For a self-hosted server, apply the configuration below and commit it to your publishing branch.
 3. In **Settings → Pages → Build and deployment → Source**, select **Deploy from a branch**, `main` (or your publishing branch), and **`/(root)`**, then **Save**.
 4. Wait for deployment, open the URL shown in Pages, and confirm **Enforce HTTPS** is enabled. Check Actions for deployment failures.
@@ -66,9 +66,9 @@ favicon.ico
 manifest.json
 ```
 
-The website serves static files. CrossDesk Server and Coturn provide WSS signaling and STUN / TURN. If you put WSS behind a reverse proxy, it must support WebSocket upgrades and route the path used by `signalingUrl`.
+The website serves static files. VIRTUALOFF Remote Server and Coturn provide WSS signaling and STUN / TURN. If you put WSS behind a reverse proxy, it must support WebSocket upgrades and route the path used by `signalingUrl`.
 
-**Custom domains or subpaths:** [index.html](../index.html) contains the official URL in its canonical, social, and structured-data metadata, as do [robots.txt](../robots.txt) and [sitemap.xml](../sitemap.xml). Update these for your own site. The current [manifest.json](../manifest.json) uses `/` as `start_url`; for a subpath such as `/crossdesk-web-client/`, change it to `./` or the actual site path so home-screen launches open the correct page. File reception uses a same-directory Service Worker for streaming downloads only; it does not cache site assets or enable offline remote control.
+**Custom domains or subpaths:** [index.html](../index.html) contains the official URL in its canonical, social, and structured-data metadata, as do [robots.txt](../robots.txt) and [sitemap.xml](../sitemap.xml). Update these for your own site. The current [manifest.json](../manifest.json) uses `/` as `start_url`; for a subpath such as `/virtualoff-web-client/`, change it to `./` or the actual site path so home-screen launches open the correct page. File reception uses a same-directory Service Worker for streaming downloads only; it does not cache site assets or enable offline remote control.
 
 <a id="configuration"></a>
 
@@ -76,13 +76,13 @@ The website serves static files. CrossDesk Server and Coturn provide WSS signali
 
 ### 1. Configure WSS and STUN
 
-Deploy signaling and Coturn with the [CrossDesk Server instructions](https://github.com/kunkundi/crossdesk-server/blob/HEAD/README_EN.md#run-services), then configure the remote desktop client to use that service.
+Deploy signaling and Coturn with the [VIRTUALOFF Remote Server instructions](https://github.com/VIRTUALOFF-git/remote.desk), then configure the remote desktop client to use that service.
 
 Default endpoints are in `DEFAULT_CONFIG` in [web_client.js](../web_client.js). To override them, insert the following block near the bottom of [index.html](../index.html), **before the existing `control.js` script tag**. Keep all existing scripts, their order and `?v=` parameters. Load `display_resolutions.js` before `web_client.js`, and `session_controls.js` after both.
 
 ```html
 <script>
-  window.CROSSDESK_CONFIG = {
+  window.VIRTUALOFF_CONFIG = {
     signalingUrl: "wss://203.0.113.10:9099",
     iceServers: [
       { urls: ["stun:203.0.113.10:3478"] },
@@ -98,7 +98,7 @@ Configuration uses a shallow merge: omitted fields keep their defaults, while `i
 ### 2. Configure certificate trust and networking
 
 - Both page HTTPS and signaling WSS require certificates accepted by the browser. A valid website certificate does not validate WSS on a different hostname or port.
-- For a self-signed deployment, install and trust the server's root certificate on the browsing device, and ensure the certificate covers the hostname or IP in `signalingUrl`. Follow the [server certificate instructions](https://github.com/kunkundi/crossdesk-server/blob/HEAD/README_EN.md#clients). The page has no certificate import or verification bypass switch.
+- For a self-signed deployment, install and trust the server's root certificate on the browsing device, and ensure the certificate covers the hostname or IP in `signalingUrl`. Follow the [server certificate instructions](https://github.com/VIRTUALOFF-git/remote.desk). The page has no certificate import or verification bypass switch.
 - First open `https://your-signaling-host:9099/stats` in the same browser and check that JSON loads without certificate errors. This verifies HTTPS reachability only; an actual remote session is still needed to verify WebSocket and media connectivity.
 - Open the configured WSS TCP port, STUN / TURN TCP and UDP ports, and Coturn's UDP relay range. Loading the website alone does not verify the remote-control network path.
 
@@ -120,8 +120,8 @@ Normally, configure only STUN in `iceServers`. The signaling service sends tempo
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
-| `signalingUrl` | `wss://api.crossdesk.cn:9099` | Signaling endpoint |
-| `iceServers` | `[{ urls: ["stun:api.crossdesk.cn:3478"] }]` | Base list for older servers without session ICE configuration |
+| `signalingUrl` | `wss://remote.virtualoff.ru:9099` | Signaling endpoint |
+| `iceServers` | `[{ urls: ["stun:remote.virtualoff.ru:3478"] }]` | Base list for older servers without session ICE configuration |
 | `heartbeatIntervalMs` | `3000` | Heartbeat interval |
 | `heartbeatTimeoutMs` | `10000` | Heartbeat response timeout |
 | `reconnectDelayMs` | `2000` | Initial signaling retry delay, followed by exponential backoff |
@@ -180,8 +180,8 @@ WebRTC Adapter is pinned to **9.0.1**. The page first loads `vendor/adapter-9.0.
 
 Rebuild the desktop client with MiniRTC support for mapping registered file streams to WebRTC DataChannels. Publishing the website alone does not enable uploads to older desktop builds; the page disables sending until file channels are ready and prompts for an update when unavailable. No server upload endpoint is needed: files travel over the current WebRTC session.
 
-File channels share the PC registrations `AddDataStream("file", true)` and `AddDataStream("file_feedback", true)`. When establishing a WebRTC connection, the host directly creates DataChannels for these registered file streams, preserving their reliability settings and using protocol `crossdesk-file-v1`. Binary messages go to the existing desktop transfer engine. No additional `file_transfer_version` field or `web_qos_hello` is required for file transfer; the hello remains for input and QoS capabilities. The browser enables transfers once both file channels are ready and prompts for a host upgrade if they time out. Native PC sessions retain their existing underlying transport while sharing file formats, stream names, and application handling.
+File channels share the PC registrations `AddDataStream("file", true)` and `AddDataStream("file_feedback", true)`. When establishing a WebRTC connection, the host directly creates DataChannels for these registered file streams, preserving their reliability settings and using protocol `virtualoff-file-v1`. Binary messages go to the existing desktop transfer engine. No additional `file_transfer_version` field or `web_qos_hello` is required for file transfer; the hello remains for input and QoS capabilities. The browser enables transfers once both file channels are ready and prompts for a host upgrade if they time out. Native PC sessions retain their existing underlying transport while sharing file formats, stream names, and application handling.
 
-Binary packets use CrossDesk's little-endian 31-byte file header and 28-byte acknowledgment. Uploads read slices with at most 1 MiB outstanding and complete only after the final acknowledgment. Received files automatically stream through the browser download manager to its default download location, without a directory picker or Save button. The previous 256 MiB limit is removed. The receive queue is capped at 8 MiB and acknowledgments follow stream consumption, propagating backpressure without buffering the entire file in the page. Completion means the data has been handed to the browser; check its download list for the final save result. Disconnecting or refreshing aborts active transfers; completed downloads remain. Resume and directory transfers are not supported.
+Binary packets use VIRTUALOFF Remote's little-endian 31-byte file header and 28-byte acknowledgment. Uploads read slices with at most 1 MiB outstanding and complete only after the final acknowledgment. Received files automatically stream through the browser download manager to its default download location, without a directory picker or Save button. The previous 256 MiB limit is removed. The receive queue is capped at 8 MiB and acknowledgments follow stream consumption, propagating backpressure without buffering the entire file in the page. Completion means the data has been handed to the browser; check its download list for the final save result. Disconnecting or refreshing aborts active transfers; completed downloads remain. Resume and directory transfers are not supported.
 
 Streaming reception requires a browser with Service Worker support and HTTPS or localhost. It is unavailable on `file://` or plain remote HTTP pages. Serve `file_download_sw.js` from the same directory as the entry page with a JavaScript MIME type; do not replace it with an SPA fallback page. Its URL inherits the version parameter from `file_download.js`; deploy both files together. Browser preferences for asking where to save and permissions for multiple downloads remain in effect. Blocked or cancelled downloads fail the transfer; allow downloads before retrying.

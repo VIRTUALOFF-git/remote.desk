@@ -11,7 +11,7 @@
 #include <optional>
 #include <vector>
 
-namespace crossdesk {
+namespace virtualoff {
 struct MacPrivacyCaptureState {
   uint64_t revision = 0;
   uint64_t applied_revision = 0;

@@ -12,7 +12,7 @@
 #include "../vb_cable_endpoint.h"
 #include "rd_log.h"
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
 using Microsoft::WRL::ComPtr;
 using Microsoft::WRL::Make;
@@ -113,7 +113,7 @@ HRESULT RefreshEndpoints(IMMDeviceEnumerator* devices, Endpoints& endpoints) {
     ComPtr<IMMDevice> device;
     hr = outputs->Item(i, &device);
     if (FAILED(hr)) return hr;
-    // CrossDesk injects the remote microphone through VB-CABLE's render side.
+    // Virtualoff injects the remote microphone through VB-CABLE's render side.
     if (IsVbCableEndpoint(device.Get())) continue;
     LPWSTR raw_id = nullptr;
     hr = device->GetId(&raw_id);
@@ -196,4 +196,4 @@ void LocalOutputMute::Stop() {
   }
   stop_.Close();
 }
-}  // namespace crossdesk
+}  // namespace virtualoff

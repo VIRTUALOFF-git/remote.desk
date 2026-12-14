@@ -66,7 +66,7 @@ int main() {
          "regular device logout decrements online device count");
   const auto db_path =
       std::filesystem::temp_directory_path() /
-      ("crossdesk_presence_manager_test_" +
+      ("virtualoff_presence_manager_test_" +
        std::to_string(std::chrono::steady_clock::now()
                           .time_since_epoch()
                           .count()) +

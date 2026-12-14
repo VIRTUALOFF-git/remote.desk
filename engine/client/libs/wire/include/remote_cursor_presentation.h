@@ -14,7 +14,7 @@
 #include <cstdint>
 #include <optional>
 
-namespace crossdesk {
+namespace virtualoff {
 
 // Source pixels per logical unit for a decoded cursor. Ignore transparent
 // padding when sizing the visible shape, but bound the whole backing image.
@@ -123,6 +123,6 @@ class CursorPresentation {
   RemoteCursorShape last_visible_shape_ = RemoteCursorShape::default_cursor;
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

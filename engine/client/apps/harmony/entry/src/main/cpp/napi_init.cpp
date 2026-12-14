@@ -15,7 +15,7 @@ napi_value NormalizeProxy(napi_env env, napi_callback_info info) {
   std::string input(size + 1, '\0');
   if (napi_get_value_string_utf8(env, args[0], input.data(), input.size(), &size) != napi_ok) return result;
   input.resize(size);
-  const auto url = crossdesk::harmony::MobileNormalizeProxy(input, full);
+  const auto url = virtualoff::harmony::MobileNormalizeProxy(input, full);
   if (url) napi_create_string_utf8(env, url->data(), url->size(), &result);
   return result;
 }
@@ -33,14 +33,14 @@ napi_value DirectEndpoint(napi_env env, napi_callback_info info) {
       size < sizeof(input) &&
       napi_get_value_string_utf8(env, args[0], input, sizeof(input), &size) ==
           napi_ok)
-    endpoint = crossdesk::harmony::MobileDirectEndpoint(
+    endpoint = virtualoff::harmony::MobileDirectEndpoint(
         std::string(input, size), domain_only);
   napi_create_string_utf8(env, endpoint.data(), endpoint.size(), &result);
   return result;
 }
 napi_value TrustKey(napi_env env, napi_callback_info) {
   try {
-    const auto seed = crossdesk::harmony::MobileGenerateTrustKey();
+    const auto seed = virtualoff::harmony::MobileGenerateTrustKey();
     napi_value result;
     napi_create_string_utf8(env, seed.data(), seed.size(), &result);
     return result;
@@ -64,7 +64,7 @@ napi_value TrustInfo(napi_env env, napi_callback_info info) {
     values[i].resize(size);
   }
   try {
-    const auto info = crossdesk::harmony::MobileTrustInfo(values[0], values[1]);
+    const auto info = virtualoff::harmony::MobileTrustInfo(values[0], values[1]);
     napi_value result;
     napi_create_string_utf8(env, info.data(), info.size(), &result);
     return result;
@@ -81,7 +81,7 @@ napi_value ReadCommand(napi_env env, napi_callback_info info, StringQuery query)
   size_t size = 0;
   // Local layout edits carry the entire profile library, even on a resize.
   if (napi_get_value_string_utf8(env, argument, nullptr, 0, &size) != napi_ok ||
-      (query != crossdesk::harmony::MobileGameLayout && size > 1024 * 1024)) {
+      (query != virtualoff::harmony::MobileGameLayout && size > 1024 * 1024)) {
     napi_throw_type_error(env, nullptr, "Invalid command"); return nullptr;
   }
   std::string value(size + 1, '\0');
@@ -90,20 +90,20 @@ napi_value ReadCommand(napi_env env, napi_callback_info info, StringQuery query)
     const auto scene = query(value);
     napi_value result; napi_create_string_utf8(env, scene.data(), scene.size(), &result); return result;
   }
-  crossdesk::harmony::MobileCommand(value);
+  virtualoff::harmony::MobileCommand(value);
   napi_value result; napi_get_undefined(env, &result); return result;
 }
 napi_value Command(napi_env env, napi_callback_info info) { return ReadCommand(env, info, nullptr); }
-napi_value GameLayout(napi_env env, napi_callback_info info) { return ReadCommand(env, info, crossdesk::harmony::MobileGameLayout); }
-napi_value DiagnosticReport(napi_env env, napi_callback_info info) { return ReadCommand(env, info, crossdesk::harmony::MobileDiagnosticReport); }
+napi_value GameLayout(napi_env env, napi_callback_info info) { return ReadCommand(env, info, virtualoff::harmony::MobileGameLayout); }
+napi_value DiagnosticReport(napi_env env, napi_callback_info info) { return ReadCommand(env, info, virtualoff::harmony::MobileDiagnosticReport); }
 napi_value Poll(napi_env env, napi_callback_info) {
-  const std::string data = crossdesk::harmony::MobilePoll();
+  const std::string data = virtualoff::harmony::MobilePoll();
   napi_value result;
   napi_create_string_utf8(env, data.data(), data.size(), &result); return result;
 }
 napi_value CursorPixels(napi_env env, napi_callback_info) {
   napi_value result;
-  const auto pixels = crossdesk::harmony::MobileCursorPixels();
+  const auto pixels = virtualoff::harmony::MobileCursorPixels();
   void* destination = nullptr;
   if (pixels && napi_create_arraybuffer(env, pixels->size(), &destination, &result) == napi_ok) {
     std::memcpy(destination, pixels->data(), pixels->size());
@@ -125,10 +125,10 @@ napi_value Init(napi_env env, napi_value exports) {
     {"mobilePoll", nullptr, Poll, nullptr, nullptr, nullptr, napi_default, nullptr}};
   napi_define_properties(env, exports, sizeof(properties) / sizeof(properties[0]), properties);
   napi_add_env_cleanup_hook(env, [](void*) {
-    crossdesk::harmony::MobileShutdown();
+    virtualoff::harmony::MobileShutdown();
   }, nullptr);
   return exports;
 }
-napi_module module = {1, 0, nullptr, Init, "crossdesk", nullptr, {0}};
+napi_module module = {1, 0, nullptr, Init, "virtualoff", nullptr, {0}};
 }
-extern "C" __attribute__((constructor)) void RegisterCrossDesk() { napi_module_register(&module); }
+extern "C" __attribute__((constructor)) void RegisterVirtualoff() { napi_module_register(&module); }

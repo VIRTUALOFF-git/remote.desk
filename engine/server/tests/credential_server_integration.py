@@ -32,8 +32,8 @@ class Server:
         self.proc = None
         subprocess.run([
             'openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes',
-            '-keyout', str(directory / 'api.crossdesk.cn.key'),
-            '-out', str(directory / 'api.crossdesk.cn_bundle.crt'),
+            '-keyout', str(directory / 'remote.virtualoff.ru.key'),
+            '-out', str(directory / 'remote.virtualoff.ru_bundle.crt'),
             '-days', '1', '-subj', '/CN=localhost',
         ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.ssl = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
@@ -48,12 +48,12 @@ class Server:
         self.log = self.directory / f'stdout-{self.generation}.log'
         self.stream = self.log.open('w')
         env = os.environ.copy()
-        env.update(CROSSDESK_ICE_SERVERS='[]', ADMIN_USERNAME='', ADMIN_PASSWORD='')
-        env.update(CROSSDESK_MAX_CONNECTIONS='8192', CROSSDESK_AUTH_WORKERS='2',
-                   CROSSDESK_AUTH_QUEUE_CAPACITY='4096',
-                   CROSSDESK_AUTH_SOURCE_CAPACITY='256',
-                   CROSSDESK_AUTH_SOURCE_PER_MINUTE='60',
-                   CROSSDESK_AUTH_TIMEOUT_SECONDS='600')
+        env.update(VIRTUALOFF_ICE_SERVERS='[]', ADMIN_USERNAME='', ADMIN_PASSWORD='')
+        env.update(VIRTUALOFF_MAX_CONNECTIONS='8192', VIRTUALOFF_AUTH_WORKERS='2',
+                   VIRTUALOFF_AUTH_QUEUE_CAPACITY='4096',
+                   VIRTUALOFF_AUTH_SOURCE_CAPACITY='256',
+                   VIRTUALOFF_AUTH_SOURCE_PER_MINUTE='60',
+                   VIRTUALOFF_AUTH_TIMEOUT_SECONDS='600')
         env.update({key: str(value) for key, value in self.settings.items()})
         self.proc = subprocess.Popen(
             [self.binary, str(self.port), str(self.directory)], env=env,
@@ -96,11 +96,11 @@ async def login(ws, identity='', timeout=90):
 
 
 async def source_wait(binary, output):
-    server = Server(binary, output / 'source-wait', CROSSDESK_AUTH_WORKERS=1,
-                    CROSSDESK_AUTH_QUEUE_CAPACITY=1,
-                    CROSSDESK_AUTH_SOURCE_CAPACITY=1,
-                    CROSSDESK_AUTH_SOURCE_PER_MINUTE=1,
-                    CROSSDESK_AUTH_TIMEOUT_SECONDS=75)
+    server = Server(binary, output / 'source-wait', VIRTUALOFF_AUTH_WORKERS=1,
+                    VIRTUALOFF_AUTH_QUEUE_CAPACITY=1,
+                    VIRTUALOFF_AUTH_SOURCE_CAPACITY=1,
+                    VIRTUALOFF_AUTH_SOURCE_PER_MINUTE=1,
+                    VIRTUALOFF_AUTH_TIMEOUT_SECONDS=75)
     sockets = []
     try:
         await server.start()
@@ -147,8 +147,8 @@ async def source_wait(binary, output):
 
 
 async def expiry(binary, output):
-    server = Server(binary, output / 'expiry', CROSSDESK_AUTH_SOURCE_PER_MINUTE=1,
-                    CROSSDESK_AUTH_TIMEOUT_SECONDS=15)
+    server = Server(binary, output / 'expiry', VIRTUALOFF_AUTH_SOURCE_PER_MINUTE=1,
+                    VIRTUALOFF_AUTH_TIMEOUT_SECONDS=15)
     sockets = []
     try:
         await server.start()
@@ -171,11 +171,11 @@ async def expiry(binary, output):
 
 
 async def burst(binary, output, count):
-    server = Server(binary, output / 'burst', CROSSDESK_MAX_CONNECTIONS=8192,
-                    CROSSDESK_AUTH_WORKERS=2, CROSSDESK_AUTH_QUEUE_CAPACITY=4096,
-                    CROSSDESK_AUTH_SOURCE_CAPACITY=4096,
-                    CROSSDESK_AUTH_SOURCE_PER_MINUTE=6000,
-                    CROSSDESK_AUTH_TIMEOUT_SECONDS=120)
+    server = Server(binary, output / 'burst', VIRTUALOFF_MAX_CONNECTIONS=8192,
+                    VIRTUALOFF_AUTH_WORKERS=2, VIRTUALOFF_AUTH_QUEUE_CAPACITY=4096,
+                    VIRTUALOFF_AUTH_SOURCE_CAPACITY=4096,
+                    VIRTUALOFF_AUTH_SOURCE_PER_MINUTE=6000,
+                    VIRTUALOFF_AUTH_TIMEOUT_SECONDS=120)
     sockets = []
     try:
         await server.start()
@@ -233,7 +233,7 @@ async def burst(binary, output, count):
 
 async def deferred_backlog(binary, output):
     server = Server(binary, output / 'deferred-backlog',
-                    CROSSDESK_AUTH_SOURCE_PER_MINUTE=1)
+                    VIRTUALOFF_AUTH_SOURCE_PER_MINUTE=1)
     sockets = []
     try:
         await server.start()
@@ -284,7 +284,7 @@ async def main():
         args.fixture = str(fixtures[0])
     soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
     resource.setrlimit(resource.RLIMIT_NOFILE, (min(32768, hard) if hard != resource.RLIM_INFINITY else 32768, hard))
-    output = Path(tempfile.mkdtemp(prefix='crossdesk-auth-integration-'))
+    output = Path(tempfile.mkdtemp(prefix='virtualoff-auth-integration-'))
     print('Integration logs: ' + str(output), flush=True)
     binary = str(Path(args.fixture).resolve())
     cases = []

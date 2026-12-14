@@ -33,7 +33,7 @@
 #include "session_helper_shared.h"
 #endif
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
 
 #ifdef _WIN32
@@ -505,11 +505,11 @@ unsigned SessionDeviceManager::ReleaseMouseButtonMask(unsigned mask) {
     const unsigned bit = 1u << button;
     if (!(service_mouse_buttons_ & mask & bit)) continue;
     const int up = ServiceMouseFlag(kMouseButtonUps[button]);
-    auto response = SendCrossDeskSecureDesktopMouseInput(0, 0, 0, up, true);
+    auto response = SendVirtualoffSecureDesktopMouseInput(0, 0, 0, up, true);
     auto json = nlohmann::json::parse(response, nullptr, false);
     if (json.is_object() && json.value("error", "") == "unknown_command") {
       // Older services only accept a release at an absolute position.
-      response = SendCrossDeskSecureDesktopMouseInput(service_mouse_x_, service_mouse_y_, 0, up, false);
+      response = SendVirtualoffSecureDesktopMouseInput(service_mouse_x_, service_mouse_y_, 0, up, false);
       json = nlohmann::json::parse(response, nullptr, false);
     }
     if (json.is_object() && json.value("ok", false)) {
@@ -586,7 +586,7 @@ std::string SessionDeviceManager::SendServiceMouseCommand(int x, int y, const Mo
     flag = mouse.flag == wheel_vertical ? kServicePreciseWheelVertical : kServicePreciseWheelHorizontal;
     wheel = mouse.wheel_delta;
   }
-  const auto response = SendCrossDeskSecureDesktopMouseInput(x, y, wheel, flag, mouse.relative);
+  const auto response = SendVirtualoffSecureDesktopMouseInput(x, y, wheel, flag, mouse.relative);
   if (!bit) return response;
   const auto json = nlohmann::json::parse(response, nullptr, false);
   if (!json.is_object()) return response;
@@ -1334,4 +1334,4 @@ void SessionDeviceManager::DestroyFactories() {
   device_controller_factory_ = nullptr;
 }
 
-} // namespace crossdesk
+} // namespace virtualoff

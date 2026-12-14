@@ -1,9 +1,9 @@
 {
-  "name": "crossdesk-pi",
+  "name": "virtualoff-pi",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Human-only CrossDesk terminal view for Pi",
+  "description": "Human-only VIRTUALOFF Remote terminal view for Pi",
   "keywords": ["pi-package"],
   "pi": { "extensions": ["./index.ts"] },
   "peerDependencies": {

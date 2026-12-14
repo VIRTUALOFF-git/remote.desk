@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 
-namespace crossdesk {
+namespace virtualoff {
 
 struct MacPrivacyOutput {
   CGDirectDisplayID id;
@@ -47,6 +47,6 @@ class MacPrivacyDisplayOff {
 
 int RunMacPrivacyDisplayGuard();
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

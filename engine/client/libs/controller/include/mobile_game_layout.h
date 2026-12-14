@@ -9,7 +9,7 @@
 
 #include <string>
 
-namespace crossdesk::mobile_controller {
+namespace virtualoff::mobile_controller {
 
 // Takes a JSON request with the saved library and viewport width/height (w/h)
 // in logical points. Optionally applies a profile or control edit first.
@@ -21,6 +21,6 @@ namespace crossdesk::mobile_controller {
 // Only "saved" belongs in device preferences.
 std::string UpdateGameLayout(const std::string& request);
 
-}  // namespace crossdesk::mobile_controller
+}  // namespace virtualoff::mobile_controller
 
 #endif

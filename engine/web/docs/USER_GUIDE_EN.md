@@ -8,8 +8,8 @@
 
 ## Quick start
 
-1. Install and start the [CrossDesk desktop client](https://github.com/kunkundi/crossdesk/releases) on the remote computer. Confirm it is connected to the server and has the required screen capture and remote input permissions.
-2. Open the [Web Client](https://web.crossdesk.cn/) and enter the host's current **device ID** in “远程设备 ID” and **6-character password** in “密码”. Spaces in the ID are removed automatically.
+1. Install and start the [VIRTUALOFF Remote desktop client](https://github.com/VIRTUALOFF-git/remote.desk) on the remote computer. Confirm it is connected to the server and has the required screen capture and remote input permissions.
+2. Open the [Web Client](https://remote.virtualoff.ru/) and enter the host's current **device ID** in “远程设备 ID” and **6-character password** in “密码”. Spaces in the ID are removed automatically.
 3. Wait for signaling connection and login, then click **连接** (Connect) or press Enter. The button requires signaling to be ready, a nonempty ID, and a password exactly 6 characters long.
 4. Start controlling the computer when the remote video appears. To finish, expand the floating controls and click **断开连接** (Disconnect), then confirm.
 
@@ -26,7 +26,7 @@ For self-hosting, both clients must use the same signaling service. Forking or d
 - Click inside the remote video to use your mouse and physical keyboard. Supported browsers request pointer lock; press **Esc** to release the pointer and return to page controls. Behavior depends on the browser's [Pointer Lock support](https://developer.mozilla.org/en-US/docs/Web/API/Pointer_Lock_API).
 - Use left / middle / right mouse buttons and the scroll wheel. Keyboard input is sent as key events; some shortcuts reserved by the OS or browser may not reach the host.
 - Turn on **翻转滚轮方向 (Reverse scroll direction)** in the floating menu to reverse vertical scrolling with a mouse, trackpad or virtual wheel. Horizontal scrolling stays the same. Your browser remembers the setting for each server and remote device.
-- Click the floating CrossDesk icon to open or close the menu; drag it to reposition it. Click outside the menu or its close button to close it. Esc returns from a subpage to the main menu, or closes the main menu.
+- Click the floating VIRTUALOFF Remote icon to open or close the menu; drag it to reposition it. Click outside the menu or its close button to close it. Esc returns from a subpage to the main menu, or closes the main menu.
 - In relative mouse mode, push the pointer toward an edge of the zoomed view to pan. At a corner, the view pans along both axes. At 1×, keep pushing past the top or bottom of the picture to pan vertically.
 
 ### Phone and tablet browsers
@@ -109,10 +109,10 @@ Each value is limited to 128 KiB of UTF-8 plain text, including Unicode and newl
 
 ### Diagnose direct connectivity
 
-Starting when an `RTCPeerConnection` is created, `window.CrossDeskIceDiagnostics` records ICE states, candidate types, IPv4 / IPv6 / mDNS families, connectivity check results, and STUN / TURN error codes in memory, even before video arrives. The last peer's diagnostics survive disconnection and reset on the next connection attempt. Inspect them in the browser developer console:
+Starting when an `RTCPeerConnection` is created, `window.VirtualoffIceDiagnostics` records ICE states, candidate types, IPv4 / IPv6 / mDNS families, connectivity check results, and STUN / TURN error codes in memory, even before video arrives. The last peer's diagnostics survive disconnection and reset on the next connection attempt. Inspect them in the browser developer console:
 
 ```js
-JSON.stringify(window.CrossDeskIceDiagnostics, null, 2)
+JSON.stringify(window.VirtualoffIceDiagnostics, null, 2)
 ```
 
 `first_route` is the first observed route; `route` is the current route; `route_at_30s` is the first route sampled at least 30 seconds after peer creation, or `null` if the connection ends earlier. `candidate_pairs` helps distinguish missing candidates, failed checks, and relay selection. Diagnostics exclude device IDs, candidate IP addresses, full SDP, and credentials, and are not uploaded automatically. Candidate and event lists are bounded. Compare repeated connections on the same devices and networks to measure direct-connect rates.

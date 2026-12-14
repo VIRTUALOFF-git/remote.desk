@@ -18,7 +18,7 @@
 #include <nlohmann/json.hpp>
 #include "minirtc.h"
 
-namespace crossdesk {
+namespace virtualoff {
 inline constexpr int kRtcEndpointVersion = 2;
 class GuiRuntime;
 
@@ -78,6 +78,6 @@ class IdSessionRouter {
   std::string ready_device_;
   bool resetting_ = false;
 };
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

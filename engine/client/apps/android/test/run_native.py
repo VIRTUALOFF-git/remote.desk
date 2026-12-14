@@ -10,7 +10,7 @@ ROOT = ANDROID.parents[1]
 headers = list((ANDROID / '.native/packages/n/nlohmann_json').glob('*/**/include/nlohmann/json.hpp'))
 if not headers:
     raise SystemExit('Build the Android app first to populate its pinned native dependencies.')
-with tempfile.TemporaryDirectory(prefix='crossdesk-android-protocol-') as temporary:
+with tempfile.TemporaryDirectory(prefix='virtualoff-android-protocol-') as temporary:
     binary = Path(temporary) / 'controller-protocol-test'
     subprocess.run([os.environ.get('CXX', 'c++'), '-std=c++17',
                     '-I' + str(headers[0].parents[1]),

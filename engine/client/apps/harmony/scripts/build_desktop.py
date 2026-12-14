@@ -55,11 +55,11 @@ def write_about_resources(output, version):
 
     revision = git(ROOT, 'rev-parse', 'HEAD')
     mini = git(ROOT / 'deps/submodules/minirtc', 'rev-parse', 'HEAD')
-    repository = 'https://github.com/kunkundi/crossdesk'
+    repository = 'https://github.com/VIRTUALOFF-git/remote.desk'
     source = repository + (f'/tree/{revision}' if revision else '')
     gpl = {'title': 'GNU GPL v3', 'text': (ROOT / 'LICENSE').read_text()}
     components = [
-        {'id': 'crossdesk', 'name': 'CrossDesk', 'version': version,
+        {'id': 'virtualoff', 'name': 'Virtualoff', 'version': version,
          'license': 'GPL-3.0-only', 'sourceURL': source, 'documents': [gpl]},
         {'id': 'minirtc', 'name': 'MiniRTC', 'version': mini[:12],
          'license': 'LGPL-3.0-only',
@@ -71,7 +71,7 @@ def write_about_resources(output, version):
          'documents': [{'title': 'Slint license', 'text': (SOURCE / 'LICENSE.md').read_text()}, gpl]},
         {'id': 'cpp-httplib', 'name': 'cpp-httplib', 'version': 'v0.26.0', 'license': 'MIT',
          'sourceURL': 'https://github.com/yhirose/cpp-httplib/tree/v0.26.0', 'documents': []}]
-    shared = json.loads((ROOT / 'apps/ios/CrossDeskMobile/Resources/ThirdPartyLicenses.json').read_text())['components']
+    shared = json.loads((ROOT / 'apps/ios/VirtualoffMobile/Resources/ThirdPartyLicenses.json').read_text())['components']
     shared += json.loads((ROOT / 'apps/android/licenses/additional-notices.json').read_text())
     seen = {item['id'] for item in components}
     for item in shared:
@@ -82,7 +82,7 @@ def write_about_resources(output, version):
                                      'v' + item['version'].removeprefix('v')]):
             components.append(item)
             seen.add(name)
-    components.sort(key=lambda item: (item['id'] != 'crossdesk', item['name'].lower()))
+    components.sort(key=lambda item: (item['id'] != 'virtualoff', item['name'].lower()))
     data = json.dumps({'components': components, 'revision': revision[:12],
                        'sourceURL': source,
                        'buildURL': f'{repository}/blob/{revision or "main"}/apps/harmony/README.md'},
@@ -103,7 +103,7 @@ def main():
     parser.add_argument('--install', action='store_true', help='Install/start the desktop app')
     parser.add_argument('--hap-only', action='store_true', help='Reuse MiniRTC dependencies; rebuild the desktop HAP')
     parser.add_argument('--release', action='store_true', help='Build a release HAP')
-    parser.add_argument('--version', default=os.environ.get('CROSSDESK_VERSION', '0.0.0'))
+    parser.add_argument('--version', default=os.environ.get('VIRTUALOFF_VERSION', '0.0.0'))
     parser.add_argument('--device', default='127.0.0.1:5555')
     parser.add_argument('--slint-compiler', default=os.environ.get('SLINT_COMPILER'))
     parser.add_argument('--desktop-permissions', action='store_true',
@@ -167,7 +167,7 @@ def main():
                 raise SystemExit('Invalid runtime patch path')
             with tar.extractfile(f'{SOURCE.name}/{relative}') as original:
                 (SOURCE / relative).write_bytes(original.read())
-    # The unpacked archive sits below the CrossDesk checkout. Keep git from
+    # The unpacked archive sits below the Virtualoff checkout. Keep git from
     # discovering its parent repository and silently skipping archive-relative paths.
     patch_env = dict(env, GIT_CEILING_DIRECTORIES=str(SOURCE.parent.resolve()))
     for patch in patches:
@@ -190,10 +190,10 @@ def main():
     # and their imported components. No copied or rewritten Slint layout.
     generated = CACHE / 'generated'
     generated.mkdir(exist_ok=True)
-    cpp_files = [generated / f'crossdesk_ui_{index}.cpp' for index in range(4)]
-    command = [compiler, ROOT / 'apps/desktop/src/gui/ui/crossdesk_ui.slint', '-f', 'cpp',
-               '-o', generated / 'crossdesk_ui.h', '--style', 'fluent',
-               '--embed-resources=embed-files', '--cpp-namespace', 'crossdesk::ui']
+    cpp_files = [generated / f'virtualoff_ui_{index}.cpp' for index in range(4)]
+    command = [compiler, ROOT / 'apps/desktop/src/gui/ui/virtualoff_ui.slint', '-f', 'cpp',
+               '-o', generated / 'virtualoff_ui.h', '--style', 'fluent',
+               '--embed-resources=embed-files', '--cpp-namespace', 'virtualoff::ui']
     for path in cpp_files:
         command += ['--cpp-file', path]
     digest = hashlib.sha256('\0'.join(map(str, command)).encode())
@@ -205,7 +205,7 @@ def main():
             digest.update(path.read_bytes())
     stamp = generated / 'input.sha256'
     signature = digest.hexdigest()
-    if not stamp.exists() or stamp.read_text() != signature or not all(path.exists() for path in [generated / 'crossdesk_ui.h', *cpp_files]):
+    if not stamp.exists() or stamp.read_text() != signature or not all(path.exists() for path in [generated / 'virtualoff_ui.h', *cpp_files]):
         run(command, env=env)
         write(stamp, signature)
     deps = CACHE / 'desktop-deps'
@@ -239,7 +239,7 @@ def main():
             product['signingConfig'] = signing['name']
     write_json(PROJECT / 'build-profile.json5', profile)
     (PROJECT / 'build-profile.json5').chmod(0o600)
-    write_json(PROJECT / 'oh-package.json5', {'modelVersion': '6.0.0', 'name': 'crossdesk-slint-desktop',
+    write_json(PROJECT / 'oh-package.json5', {'modelVersion': '6.0.0', 'name': 'virtualoff-slint-desktop',
         'version': '0.1.0', 'dependencies': {}})
     write_json(PROJECT / 'entry/src/main/resources/base/element/string.json',
                {'string': [{'name': 'keyboard_permission_reason', 'value': '控制远程桌面时将系统快捷键发送到远端'},
@@ -291,7 +291,7 @@ def main():
     def quote(path):
         return '"' + str(path).replace('\\', '/') + '"'
     cmake = f'''cmake_minimum_required(VERSION 3.16)
-project(crossdesk_slint_desktop LANGUAGES CXX)
+project(virtualoff_slint_desktop LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 add_library(slint_cpp SHARED IMPORTED)
 set_target_properties(slint_cpp PROPERTIES IMPORTED_LOCATION {quote(runtime)} IMPORTED_SONAME "libslint_cpp.so")
@@ -306,7 +306,7 @@ target_include_directories(slint_desktop PRIVATE
   {quote(ROOT / 'apps/desktop/src/gui/assets/fonts')})
 target_link_libraries(slint_desktop PRIVATE slint_cpp ace_napi.z hilog_ndk.z EGL GLESv3 native_window)
 '''
-    cmake += f'set(CROSSDESK_ROOT {quote(ROOT)})\nset(SLINT_DESKTOP_DEPS {quote(deps)})\nset(CROSSDESK_VERSION "{args.version}")\ninclude({quote(PORT / "CMakeLists.txt")})\n'
+    cmake += f'set(VIRTUALOFF_ROOT {quote(ROOT)})\nset(SLINT_DESKTOP_DEPS {quote(deps)})\nset(VIRTUALOFF_VERSION "{args.version}")\ninclude({quote(PORT / "CMakeLists.txt")})\n'
     write(PROJECT / 'entry/src/main/cpp/CMakeLists.txt', cmake)
     run([studio / 'tools/ohpm/bin/ohpm', 'install'], cwd=PROJECT, env=env)
     run([studio / 'tools/hvigor/bin/hvigorw', '--mode', 'module', '-p', 'product=default',

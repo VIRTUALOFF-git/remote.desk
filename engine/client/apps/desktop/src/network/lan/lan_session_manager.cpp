@@ -10,7 +10,7 @@
 #include "platform/windows/service/shared_identity.h"
 #endif
 
-namespace crossdesk::lan {
+namespace virtualoff::lan {
 namespace {
 using Clock = std::chrono::steady_clock;
 using Json = nlohmann::json;
@@ -1007,4 +1007,4 @@ void SessionManager::Tick() {
     network_drained_ = true;
   }
 }
-}  // namespace crossdesk::lan
+}  // namespace virtualoff::lan

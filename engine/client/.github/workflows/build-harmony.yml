@@ -13,7 +13,7 @@ on:
       - "apps/harmony/**"
       - "apps/desktop/**"
       - "apps/android/licenses/**"
-      - "apps/ios/CrossDeskMobile/Resources/ThirdPartyLicenses.json"
+      - "apps/ios/VirtualoffMobile/Resources/ThirdPartyLicenses.json"
       - "deps/submodules/minirtc"
       - "deps/thirdparty/slint/**"
       - "libs/**"
@@ -108,7 +108,7 @@ jobs:
       - name: Expose the CLI tools through the existing DevEco build interface
         run: |
           cli="${RUNNER_TEMP}/harmony-cli/command-line-tools"
-          studio="${RUNNER_TEMP}/crossdesk-deveco"
+          studio="${RUNNER_TEMP}/virtualoff-deveco"
           # Only the directory layout is adapted; use the bundled tools as-is.
           mkdir -p "$studio/tools" "$studio/jbr/Contents"
           ln -s "$cli/sdk" "$studio/sdk"
@@ -182,7 +182,7 @@ jobs:
       - name: Upload the unsigned HAP
         uses: actions/upload-artifact@v7
         with:
-          name: crossdesk-harmony-${{ matrix.client }}-arm64-unsigned
+          name: virtualoff-harmony-${{ matrix.client }}-arm64-unsigned
           path: apps/harmony/.native/${{ matrix.project }}/entry/build/default/outputs/default/entry-default-unsigned.hap
           if-no-files-found: error
 
@@ -190,7 +190,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: crossdesk-harmony-${{ matrix.client }}-build-log
+          name: virtualoff-harmony-${{ matrix.client }}-build-log
           path: ${{ runner.temp }}/harmony-${{ matrix.client }}-build.log
           if-no-files-found: ignore
           retention-days: 7

@@ -5,7 +5,7 @@
 #include <cmath>
 #include <hilog/log.h>
 
-namespace crossdesk::harmony {
+namespace virtualoff::harmony {
 namespace {
 void ReportResult(const char* kind, int result, int& previous) {
   if (result == previous) return;

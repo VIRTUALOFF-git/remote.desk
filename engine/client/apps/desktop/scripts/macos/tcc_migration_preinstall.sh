@@ -5,7 +5,7 @@ export LC_ALL=C
 # Migration is best effort. Installing the application must remain possible
 # even when its old privacy records or the migration directory are unavailable.
 if [[ $# -lt 3 ]]; then
-    echo "CrossDesk permission migration skipped because installer arguments are missing." >&2
+    echo "VIRTUALOFF Remote permission migration skipped because installer arguments are missing." >&2
     exit 0
 fi
 
@@ -17,7 +17,7 @@ fi
 BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' \
     "$APP_BUNDLE/Contents/Info.plist" 2>/dev/null || true)"
 case "$BUNDLE_ID" in
-    cn.crossdesk.app|cn.crossdesk.CrossDesk|com.crossdesk.app|com.crossdesk.CrossDesk|com.kunkundi.crossdesk|com.kunkundi.CrossDesk)
+    ru.virtualoff.app|ru.virtualoff.Virtualoff|com.virtualoff.app|com.virtualoff.Virtualoff|com.kunkundi.virtualoff|com.kunkundi.Virtualoff)
         ;;
     *) exit 0 ;;
 esac
@@ -28,19 +28,19 @@ if SIGNATURE="$(/usr/bin/codesign --display --verbose=4 "$APP_BUNDLE" 2>&1)"; th
         exit 0
     fi
 elif [[ "$SIGNATURE" != *": code object is not signed at all" ]]; then
-    echo "Could not identify the old CrossDesk signature. Preserving migration state." >&2
+    echo "Could not identify the old VIRTUALOFF Remote signature. Preserving migration state." >&2
     exit 0
 fi
 
-STATE_DIR="${3%/}/Library/Application Support/CrossDesk"
+STATE_DIR="${3%/}/Library/Application Support/Virtualoff"
 if [[ "$EUID" -ne 0 || -L "$STATE_DIR" ]]; then
-    echo "Could not safely record the CrossDesk permission migration." >&2
+    echo "Could not safely record the VIRTUALOFF Remote permission migration." >&2
     exit 0
 fi
 if ! /bin/mkdir -p "$STATE_DIR" ||
    [[ "$(/usr/bin/stat -f '%u' "$STATE_DIR")" != 0 ]] ||
    ! /bin/chmod 755 "$STATE_DIR"; then
-    echo "CrossDesk migration directory is unavailable. Use permission repair after installation." >&2
+    echo "VIRTUALOFF Remote migration directory is unavailable. Use permission repair after installation." >&2
     exit 0
 fi
 
@@ -55,9 +55,9 @@ if /usr/bin/plutil -create xml1 "$TEMP_FILE" &&
    /usr/bin/plutil -convert json "$TEMP_FILE" &&
    /bin/chmod 644 "$TEMP_FILE" &&
    /bin/mv -f "$TEMP_FILE" "$STATE_DIR/permission-migration.json"; then
-    echo "Recorded CrossDesk permission migration. Quit the old app and launch the new version to continue."
+    echo "Recorded VIRTUALOFF Remote permission migration. Quit the old app and launch the new version to continue."
 else
-    echo "Could not record CrossDesk permission migration. Use permission repair after installation." >&2
+    echo "Could not record VIRTUALOFF Remote permission migration. Use permission repair after installation." >&2
 fi
 
 exit 0

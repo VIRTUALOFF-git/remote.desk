@@ -1,12 +1,12 @@
-# CrossDesk Server
+# VIRTUALOFF Remote Server
 
-为 [CrossDesk](https://github.com/kunkundi/crossdesk) 提供设备注册、在线状态、远程会话信令与临时 TURN 凭据，内置 Web 管理后台。信令使用 WSS，设备资料、在线状态与活动会话使用 SQLite 持久化。
+为 [VIRTUALOFF Remote](https://github.com/VIRTUALOFF-git/remote.desk) 提供设备注册、在线状态、远程会话信令与临时 TURN 凭据，内置 Web 管理后台。信令使用 WSS，设备资料、在线状态与活动会话使用 SQLite 持久化。
 
-[English](README_EN.md) · [下载发布包](https://github.com/kunkundi/crossdesk-server/releases) · [Docker 镜像](https://hub.docker.com/r/crossdesk/crossdesk-server/tags) · [客户端](https://github.com/kunkundi/crossdesk) · [Web 客户端](https://github.com/kunkundi/crossdesk-web-client)
+[English](README_EN.md) · [下载发布包](https://github.com/VIRTUALOFF-git/remote.desk) · [Docker 镜像](https://github.com/VIRTUALOFF-git/remote.desk) · [客户端](https://github.com/VIRTUALOFF-git/remote.desk) · [Web 客户端](https://github.com/VIRTUALOFF-git/remote.desk)
 
-[![Build](https://github.com/kunkundi/crossdesk-server/actions/workflows/build.yml/badge.svg)](https://github.com/kunkundi/crossdesk-server/actions/workflows/build.yml)
-[![Release](https://img.shields.io/github/v/release/kunkundi/crossdesk-server)](https://github.com/kunkundi/crossdesk-server/releases)
-[![Docker Pulls](https://img.shields.io/docker/pulls/crossdesk/crossdesk-server)](https://hub.docker.com/r/crossdesk/crossdesk-server)
+[![Build](https://github.com/VIRTUALOFF-git/remote.desk)](https://github.com/VIRTUALOFF-git/remote.desk)
+[![Release](https://github.com/VIRTUALOFF-git/remote.desk)](https://github.com/VIRTUALOFF-git/remote.desk)
+[![Docker Pulls](https://github.com/VIRTUALOFF-git/remote.desk)](https://github.com/VIRTUALOFF-git/remote.desk)
 [![License: LGPL v3](https://img.shields.io/badge/license-LGPL--3.0-blue)](LICENSE)
 
 [选择部署方式](#deployment) · [Docker Compose 快速部署](#运行服务) · [连接客户端](#clients) · [管理后台与升级](#admin) · [状态接口](#stats) · [维护与排查](#operations) · [源码构建](#build)
@@ -15,7 +15,7 @@
 
 | 组件 | 职责 |
 | --- | --- |
-| CrossDesk Server | WSS 信令、设备身份与密码验证、在线状态、会话协调、临时 TURN 凭据 |
+| VIRTUALOFF Remote Server | WSS 信令、设备身份与密码验证、在线状态、会话协调、临时 TURN 凭据 |
 | Coturn | 在客户端无法直连时中继媒体与数据，可作为系统服务或独立容器运行 |
 | SQLite | 保存设备记录、在线状态及活动会话信息 |
 | Web 管理后台 | 在线与日活指标、客户端与会话管理，设备数据查询 / 导出 / 清理 |
@@ -27,13 +27,13 @@
 
 ## 选择部署方式
 
-程序、后台页面和配置文件应取自同一版本。自 `v1.1.48` 起，使用下表中的官方安装包部署时会同时启用升级程序。已有 `v1.1.47` 部署可单独启用后台升级。[下载 v1.1.48](https://github.com/kunkundi/crossdesk-server/releases/tag/v1.1.48) · [已有部署启用升级](#admin)
+程序、后台页面和配置文件应取自同一版本。自 `v1.1.48` 起，使用下表中的官方安装包部署时会同时启用升级程序。已有 `v1.1.47` 部署可单独启用后台升级。[下载 v1.1.48](https://github.com/VIRTUALOFF-git/remote.desk) · [已有部署启用升级](#admin)
 
 | 环境 | 默认信令端口 | v1.1.48 官方安装包 | v1.1.47 |
 | --- | --- | --- | --- |
-| Docker Compose · Linux amd64 / arm64 | 9099/TCP | 解压 `crossdesk-compose.zip`。[启动步骤](#运行服务) | 下载 `compose.yaml` 和 `env.example`。[v1.1.47 指南](https://github.com/kunkundi/crossdesk-server/blob/v1.1.47/docs/DEPLOYMENT.md) |
-| Linux 原生 · amd64 / arm64 | 9090/TCP | 解压对应架构的 ZIP，准备服务账户和证书后运行 `sudo python3 install-linux.py systemd`。[Linux 指南](docs/NATIVE.md) | 安装对应架构的程序与后台页面，配置 systemd。[v1.1.47 指南](https://github.com/kunkundi/crossdesk-server/blob/v1.1.47/docs/NATIVE.md) |
-| Windows 原生 · x64 | 9090/TCP | 解压完整 ZIP，准备证书后运行 `.\Start-CrossDesk.exe 9090`。[Windows 指南](docs/WINDOWS.md) | 解压 Windows ZIP，准备证书后运行 `.\crossdesk_server.exe 9090`。[v1.1.47 指南](https://github.com/kunkundi/crossdesk-server/blob/v1.1.47/docs/WINDOWS.md) |
+| Docker Compose · Linux amd64 / arm64 | 9099/TCP | 解压 `virtualoff-compose.zip`。[启动步骤](#运行服务) | 下载 `compose.yaml` 和 `env.example`。[v1.1.47 指南](https://github.com/VIRTUALOFF-git/remote.desk) |
+| Linux 原生 · amd64 / arm64 | 9090/TCP | 解压对应架构的 ZIP，准备服务账户和证书后运行 `sudo python3 install-linux.py systemd`。[Linux 指南](docs/NATIVE.md) | 安装对应架构的程序与后台页面，配置 systemd。[v1.1.47 指南](https://github.com/VIRTUALOFF-git/remote.desk) |
+| Windows 原生 · x64 | 9090/TCP | 解压完整 ZIP，准备证书后运行 `.\Start-Virtualoff.exe 9090`。[Windows 指南](docs/WINDOWS.md) | 解压 Windows ZIP，准备证书后运行 `.\virtualoff_server.exe 9090`。[v1.1.47 指南](https://github.com/VIRTUALOFF-git/remote.desk) |
 
 <a id="运行服务"></a>
 
@@ -51,7 +51,7 @@ openssl rand -hex 32
 
 | 配置项 | 填写内容 |
 | --- | --- |
-| `CROSSDESK_IMAGE` | 保留发布配置中的固定版本标签。从源码部署时，将仓库示例中的 `latest` 改为目标版本。[源码配置示例](.env.example) |
+| `VIRTUALOFF_IMAGE` | 保留发布配置中的固定版本标签。从源码部署时，将仓库示例中的 `latest` 改为目标版本。[源码配置示例](.env.example) |
 | `EXTERNAL_IP`、`INTERNAL_IP` | 分别填写客户端可达的公网 IP 和 Coturn 可以绑定的本机 IP。 |
 | `COTURN_AUTH_SECRET`、`COTURN_STATELESS_NONCE_SECRET` | 将上面生成的两个不同密钥分别填入。 |
 | `ADMIN_USERNAME`、`ADMIN_PASSWORD` | 需要管理后台时同时设置，首次启动后即可登录。 |
@@ -87,9 +87,9 @@ sudo docker compose up -d --no-build
 
 ## 证书与客户端
 
-Compose 自动生成的证书适用于 `EXTERNAL_IP`。将本次部署的 `${CROSSDESK_DATA_DIR}/certs/api.crossdesk.cn_root.crt` 导入各客户端信任库。使用域名时需提供匹配的证书链和私钥。修改 `.env` 中的 IP 后，Compose 会继续使用已有证书。
+Compose 自动生成的证书适用于 `EXTERNAL_IP`。将本次部署的 `${VIRTUALOFF_DATA_DIR}/certs/remote.virtualoff.ru_root.crt` 导入各客户端信任库。使用域名时需提供匹配的证书链和私钥。修改 `.env` 中的 IP 后，Compose 会继续使用已有证书。
 
-桌面端打开 **设置 → 常规 → 自建服务配置**，填写主机和信令端口，确认返回后勾选启用并**保存**；两端必须使用同一服务器，TURN 地址由服务端下发。Web 的 WSS 地址与浏览器证书信任见 [Web 部署指南](https://github.com/kunkundi/crossdesk-web-client/blob/HEAD/docs/DEPLOYMENT.md#configuration)。
+桌面端打开 **设置 → 常规 → 自建服务配置**，填写主机和信令端口，确认返回后勾选启用并**保存**；两端必须使用同一服务器，TURN 地址由服务端下发。Web 的 WSS 地址与浏览器证书信任见 [Web 部署指南](https://github.com/VIRTUALOFF-git/remote.desk)。
 
 [证书文件、各系统信任命令与客户端配置](docs/DEPLOYMENT.md#clients)
 
@@ -97,9 +97,9 @@ Compose 自动生成的证书适用于 `EXTERNAL_IP`。将本次部署的 `${CRO
 
 ## 后台管理
 
-配置管理员账号后，打开 `https://你的服务器:信令端口/admin`。默认端口为 Compose 的 `9099` 或原生部署的 `9090`。已运行的 Compose 实例修改账号后，执行 `sudo docker compose up -d --no-deps --no-build crossdesk-server` 使其生效。也可为后台配置独立监听端口。[独立管理端口](docs/ADMIN.md#separate-port)
+配置管理员账号后，打开 `https://你的服务器:信令端口/admin`。默认端口为 Compose 的 `9099` 或原生部署的 `9090`。已运行的 Compose 实例修改账号后，执行 `sudo docker compose up -d --no-deps --no-build virtualoff-server` 使其生效。也可为后台配置独立监听端口。[独立管理端口](docs/ADMIN.md#separate-port)
 
-升级程序就绪后，在 **关于 → 版本升级** 检查更新，输入管理员密码并确认安装。程序会备份数据库，切换版本时会短暂中断信令连接。使用 `v1.1.47` 部署且尚未启用此功能时，按指南使用该版本补发的 `crossdesk-update-release.py`。[v1.1.47 发布页](https://github.com/kunkundi/crossdesk-server/releases/tag/v1.1.47) · [升级配置与恢复](docs/UPDATES.md)
+升级程序就绪后，在 **关于 → 版本升级** 检查更新，输入管理员密码并确认安装。程序会备份数据库，切换版本时会短暂中断信令连接。使用 `v1.1.47` 部署且尚未启用此功能时，按指南使用该版本补发的 `virtualoff-update-release.py`。[v1.1.47 发布页](https://github.com/VIRTUALOFF-git/remote.desk) · [升级配置与恢复](docs/UPDATES.md)
 
 | 页面 | 用途 |
 | --- | --- |
@@ -120,7 +120,7 @@ Compose 自动生成的证书适用于 `EXTERNAL_IP`。将本次部署的 `${CRO
 以下示例使用 Compose 的默认端口和数据目录。请按实际部署替换 IP、端口和根证书路径。
 
 ```sh
-curl --fail --cacert /var/lib/crossdesk/certs/api.crossdesk.cn_root.crt \
+curl --fail --cacert /var/lib/virtualoff/certs/remote.virtualoff.ru_root.crt \
   https://203.0.113.10:9099/stats
 ```
 
@@ -130,7 +130,7 @@ curl --fail --cacert /var/lib/crossdesk/certs/api.crossdesk.cn_root.crt \
 
 ## 日常维护
 
-- Linux 默认数据与日志目录分别为 `/var/lib/crossdesk` 和 `/var/log/crossdesk`。Windows 的数据库与日志分别在安装目录的 `db` 和 `logs` 下。Compose 应用日志写入挂载目录。
+- Linux 默认数据与日志目录分别为 `/var/lib/virtualoff` 和 `/var/log/virtualoff`。Windows 的数据库与日志分别在安装目录的 `db` 和 `logs` 下。Compose 应用日志写入挂载目录。
 - 升级前备份 `.env`、`compose.yaml`、证书与数据库。密码验证成功后会升级旧摘要，旧服务端无法验证升级后的记录，回滚需使用升级前备份。
 - 按部署规模核对留存与容量。默认日志保留 185 天、离线设备 180 天后清理、信令连接上限 8,192；这些是配置默认值，不是吞吐保证。
 
@@ -144,4 +144,4 @@ curl --fail --cacert /var/lib/crossdesk/certs/api.crossdesk.cn_root.crt \
 
 ## 反馈与许可
 
-[提交问题](https://github.com/kunkundi/crossdesk-server/issues)时请附上服务端 tag、两端客户端版本、部署方式及脱敏日志。CrossDesk Server 使用 [LGPL-3.0](LICENSE) 许可。
+[提交问题](https://github.com/VIRTUALOFF-git/remote.desk)时请附上服务端 tag、两端客户端版本、部署方式及脱敏日志。VIRTUALOFF Remote Server 使用 [LGPL-3.0](LICENSE) 许可。

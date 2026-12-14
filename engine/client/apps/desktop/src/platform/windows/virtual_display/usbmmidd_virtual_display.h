@@ -4,8 +4,8 @@
  * Copyright (c) 2026 by DI JUNKUN, All Rights Reserved.
  */
 
-#ifndef CROSSDESK_USBMMIDD_VIRTUAL_DISPLAY_H_
-#define CROSSDESK_USBMMIDD_VIRTUAL_DISPLAY_H_
+#ifndef VIRTUALOFF_USBMMIDD_VIRTUAL_DISPLAY_H_
+#define VIRTUALOFF_USBMMIDD_VIRTUAL_DISPLAY_H_
 
 #include <Windows.h>
 
@@ -18,7 +18,7 @@
 
 #include "usbmmidd_policy.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 // Plug/unplug talks to the driver through Amyuni's installer and needs
 // administrator rights inside the interactive session. An elevated GUI or
@@ -98,6 +98,6 @@ bool ProvisionUsbmmiddDisplay(VirtualDisplayMode mode, int* plugged,
 // monitor plugged by the user or another program is left alone.
 bool ReleaseUsbmmiddDisplays(int count, std::string* error, UsbmmiddPlug* owner = nullptr);
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
-#endif  // CROSSDESK_USBMMIDD_VIRTUAL_DISPLAY_H_
+#endif  // VIRTUALOFF_USBMMIDD_VIRTUAL_DISPLAY_H_

@@ -249,7 +249,7 @@ export class MobilePlatform {
   async version(): Promise<string | undefined> {
     const request = http.createHttp(); this.requests.push(request);
     try {
-      const response = await request.request('https://version.crossdesk.cn/version.json', {
+      const response = await request.request('https://remote.virtualoff.ru/version.json', {
         method: http.RequestMethod.GET, connectTimeout: 15000, readTimeout: 15000,
         expectDataType: http.HttpDataType.STRING, usingCache: false, maxLimit: 256 * 1024
       });

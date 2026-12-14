@@ -16,7 +16,7 @@
 
 struct SDL_AudioStream;
 
-namespace crossdesk {
+namespace virtualoff {
 
 class SpeakerCapturerLinux;
 
@@ -50,6 +50,6 @@ class MicrophoneCapture {
   std::string error_;
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

@@ -1,4 +1,4 @@
-# CrossDesk Mobile (native iOS)
+# VIRTUALOFF Remote Mobile (native iOS)
 
 [App Store](https://apps.apple.com/app/id6828859211) · [User guide](../../docs/USER_GUIDE_EN.md#ios) · [Build and signing](#build) · [Licenses](#third-party-licenses)
 
@@ -97,15 +97,15 @@ Clone the repository with its submodules. Run these commands from the parent
 directory where you want to place the checkout:
 
 ```sh
-git clone --recurse-submodules https://github.com/kunkundi/crossdesk.git
-cd crossdesk
+git clone --recurse-submodules https://github.com/VIRTUALOFF-git/remote.desk
+cd virtualoff
 ```
 
 For an existing checkout, run `git submodule update --init --recursive` from
 the repository root. All remaining commands below use that root directory.
 For a released app, select the tag shown in **Settings → About and open-source
 licenses** when cloning: `git clone --branch <source-tag> --recurse-submodules
-https://github.com/kunkundi/crossdesk.git`. Combined releases share the desktop
+https://github.com/VIRTUALOFF-git/remote.desk`. Combined releases share the desktop
 tag's numeric version. Use the source tag or commit recorded in the app to
 identify its exact source.
 
@@ -122,16 +122,16 @@ retains the minimum Xmake version check, Xmake's source-download verification,
 and native archive input checks. Application dependencies are built from source,
 with Xmake precompiled package downloads disabled.
 
-1. Open `apps/ios/CrossDeskMobile.xcodeproj` and select the `CrossDeskMobile`
+1. Open `apps/ios/VirtualoffMobile.xcodeproj` and select the `VirtualoffMobile`
    target and scheme.
 2. Under **Signing & Capabilities**, select your own development team and set
    a bundle identifier available to that team. The checked-in signing team
-   and `com.chunkdash.crossdesk` identifier belong to ChunkDash.
+   and `com.chunkdash.virtualoff` identifier belong to ChunkDash.
 3. Connect and select a physical iPhone or iPad, configure device trust and
    Developer Mode as prompted by Xcode, then build and run. See Apple's
    [device setup guide](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices).
 
-The first build phase builds MiniRTC and the CrossDesk wire library, downloads
+The first build phase builds MiniRTC and the VIRTUALOFF Remote wire library, downloads
 and builds their dependencies, then merges the iPhoneOS archives into a local library under
 `Vendor/`. OpenSSL is kept separate and packaged as a static framework with SDK
 privacy resources in the Xcode products directory. Device and simulator builds
@@ -142,8 +142,8 @@ You can also build the target without code signing. The resulting app, like
 the unsigned CI artifact, requires signing before device installation:
 
 ```sh
-xcodebuild -project apps/ios/CrossDeskMobile.xcodeproj \
-  -scheme CrossDeskMobile \
+xcodebuild -project apps/ios/VirtualoffMobile.xcodeproj \
+  -scheme VirtualoffMobile \
   -configuration Debug \
   -destination 'generic/platform=iOS' \
   CODE_SIGNING_ALLOWED=NO build
@@ -153,8 +153,8 @@ On an Apple Silicon Mac, select an iOS simulator in Xcode and run the same
 scheme. To build from the command line:
 
 ```sh
-xcodebuild -project apps/ios/CrossDeskMobile.xcodeproj \
-  -scheme CrossDeskMobile -configuration Debug \
+xcodebuild -project apps/ios/VirtualoffMobile.xcodeproj \
+  -scheme VirtualoffMobile -configuration Debug \
   -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
   CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- build
 ```
@@ -181,7 +181,7 @@ the desktop-compatible `DisplayN`, `control_audio`, `mouse`, `keyboard`,
 
 ## Xcode Cloud
 
-Select `apps/ios/CrossDeskMobile.xcodeproj`, the shared `CrossDeskMobile`
+Select `apps/ios/VirtualoffMobile.xcodeproj`, the shared `VirtualoffMobile`
 scheme, and an **Archive - iOS** action with **App Store Connect** distribution
 preparation (called **TestFlight and App Store** in some Xcode versions).
 Commit and push the intended signing settings and shared scheme to the branch
@@ -230,10 +230,10 @@ The workflow builds with the minimum supported Xmake version (3.1.1) and retains
 the pinned Xcode/SDK, dependency cache, native input validation, unsigned arm64
 Release build, and app-bundle verification. Unit tests run locally as needed.
 
-- `crossdesk-ios-arm64-unsigned-v<version>-<date>.ipa` contains the verified app
-  in `Payload/CrossDeskMobile.app`. Sign it with your own development identity
+- `virtualoff-ios-arm64-unsigned-v<version>-<date>.ipa` contains the verified app
+  in `Payload/VirtualoffMobile.app`. Sign it with your own development identity
   and a provisioning profile for your device before installing it.
-- `crossdesk-ios-arm64-unsigned-v<version>-<date>.zip` contains the same app,
+- `virtualoff-ios-arm64-unsigned-v<version>-<date>.zip` contains the same app,
   source metadata, third-party source catalog, rights notice and debug symbols.
 
 For combined `v*` releases, both files use the same version,
@@ -268,7 +268,7 @@ records the iOS tag and exact application/MiniRTC commits.
 Mobile releases keep the desktop `latest` tag and GitHub's latest release
 selection unchanged. After uploading the ZIP, the workflow merges its server
 URL, version and release date into `downloads.ios-arm64` in the shared
-`https://version.crossdesk.cn/version.json`.
+`https://remote.virtualoff.ru/version.json`.
 This entry describes the unsigned download artifact; the iOS app checks the
 App Store listing for its own updates instead.
 Top-level desktop version information and other platforms' entries are retained.
@@ -313,7 +313,7 @@ to use the iPad or iPhone input method for text composition.
 When controlling Windows or Linux, turn on **Swap Ctrl and Cmd** in the
 floating menu to send Command as Ctrl and Control as Win or Super. For example,
 Command+C sends Ctrl+C. The switch is off by default and affects only external
-keyboards. CrossDesk saves it in the active device profile or in the global
+keyboards. VIRTUALOFF Remote saves it in the active device profile or in the global
 preferences if the device has no profile.
 
 The mouse or trackpad targets the point under the iPad pointer in either touch
@@ -412,7 +412,7 @@ next automatic attempt for 15 minutes. There is no timer or automatic retry.
 request. Backgrounding or withdrawing consent cancels requests and ignores
 stale replies; failures retain an already discovered update.
 
-`CrossDeskAppStoreID` in `CrossDeskMobile/Info.plist` identifies the App Store
+`VirtualoffAppStoreID` in `VirtualoffMobile/Info.plist` identifies the App Store
 listing (`6828859211`). Forks must set their own App ID and bundle identifier;
 responses are accepted only when both identities match. Lookup uses the current
 StoreKit storefront, converting its three-letter country code to two letters.
@@ -429,7 +429,7 @@ requirement without an installable-update badge.
 Installable new releases show the existing red badge on the home Settings
 button and “新版本” with a red dot in Settings → About. About shows the version
 and **前往 App Store 更新**, linking directly to the application's App Store
-page. The remote desktop's separate upgrade check still uses the CrossDesk
+page. The remote desktop's separate upgrade check still uses the VIRTUALOFF Remote
 version manifest.
 
 ## Announcements
@@ -470,8 +470,8 @@ and rejects a build if they are present, including in cached archives.
 ## Third-party licenses
 
 **设置 → 关于** shows the app version and links to the application's
-license, open-source components, and source/build information. `crossdesk_wire`
-is part of CrossDesk's own source and is covered by its application license,
+license, open-source components, and source/build information. `virtualoff_wire`
+is part of VIRTUALOFF Remote's own source and is covered by its application license,
 not a separate third-party entry. OpenFEC is acknowledged at the top of the
 open-source components page, with its INRIA copyright, CeCILL-C terms and limited
 warranty/liability notice. Its embedded BSD and CC-BY-SA notices are preserved
@@ -479,8 +479,8 @@ in the source-notices document as well.
 
 `licenses/sources.json` pins the reviewed source archives (SHA-256), notice-review
 Git revisions, selected legal files and source-notice extraction rules.
-`CrossDeskMobile/Resources/ThirdPartyLicenses.json` is the generated resource
-bundled by Xcode. The catalog covers CrossDesk and 25 dependency entries for the default iOS build,
+`VirtualoffMobile/Resources/ThirdPartyLicenses.json` is the generated resource
+bundled by Xcode. The catalog covers VIRTUALOFF Remote and 25 dependency entries for the default iOS build,
 including header-only dependencies, GLib's proxy-libintl, spdlog's bundled fmt,
 WebRTC-derived code, inih, and the applicable patent notices. Host build tools,
 OpenH264, desktop-only libraries, and the disabled UPnP dependency stack are excluded.
@@ -494,7 +494,7 @@ python3 apps/ios/scripts/generate_third_party_licenses.py --generate
 The collector uses original checksum-verified archives, including GLib's
 `COPYING` file even when Xmake excludes it from an extracted build directory.
 It reuses matching Xmake downloads or caches downloads outside the repository
-in `~/.cache/crossdesk/licenses/`. License text is preserved, with explicit
+in `~/.cache/virtualoff/licenses/`. License text is preserved, with explicit
 character decoding for the legacy OpenFEC files. Copyright comment blocks are
 collected from the reviewed runtime source directories; the catalog is an
 attribution superset, not a claim that every source file survives linker
@@ -685,8 +685,8 @@ shows the platform name. Existing history without platform metadata shows
 `未知` until host information is received from a subsequent connection.
 
 For black-screen diagnosis, keep Xcode's debug console open and look for
-`CrossDesk` and `VideoToolbox` messages. With VideoToolbox H.264 decoding selected, look for
-`VideoToolbox decoded frame` from MiniRTC and `CrossDesk delivered latest frame`
+`VIRTUALOFF Remote` and `VideoToolbox` messages. With VideoToolbox H.264 decoding selected, look for
+`VideoToolbox decoded frame` from MiniRTC and `VIRTUALOFF Remote delivered latest frame`
 from the iOS bridge. Other codec paths do not produce the VideoToolbox message.
 If decoded frames do not reach the bridge, check that the selected stream is
 named `Display1`, `Display2`, and so on. If no frames decode, check the selected
@@ -745,7 +745,7 @@ clipboard, file, local thumbnail and Keychain behavior.
 Validate a built bundle using:
 
 ```sh
-python3 apps/ios/scripts/verify_app_bundle.py /path/to/CrossDeskMobile.app
+python3 apps/ios/scripts/verify_app_bundle.py /path/to/VirtualoffMobile.app
 ```
 
 For a release, first commit all application and submodule changes, regenerate
@@ -756,19 +756,19 @@ can fetch an unpublished commit. With an App Store-capable development team
 configured in Xcode:
 
 ```sh
-xcodebuild -project apps/ios/CrossDeskMobile.xcodeproj \
-  -scheme CrossDeskMobile -configuration Release \
+xcodebuild -project apps/ios/VirtualoffMobile.xcodeproj \
+  -scheme VirtualoffMobile -configuration Release \
   -destination 'generic/platform=iOS' \
-  -archivePath /tmp/CrossDeskMobile.xcarchive \
-  CROSSDESK_RELEASE_BUILD=YES archive
+  -archivePath /tmp/VirtualoffMobile.xcarchive \
+  VIRTUALOFF_RELEASE_BUILD=YES archive
 
 python3 apps/ios/scripts/verify_app_bundle.py \
-  /tmp/CrossDeskMobile.xcarchive/Products/Applications/CrossDeskMobile.app \
+  /tmp/VirtualoffMobile.xcarchive/Products/Applications/VirtualoffMobile.app \
   --require-release
 
-xcodebuild -exportArchive -archivePath /tmp/CrossDeskMobile.xcarchive \
+xcodebuild -exportArchive -archivePath /tmp/VirtualoffMobile.xcarchive \
   -exportOptionsPlist apps/ios/ExportOptions-AppStore.plist \
-  -exportPath /tmp/CrossDeskMobile-AppStore
+  -exportPath /tmp/VirtualoffMobile-AppStore
 ```
 
 Set a new `CURRENT_PROJECT_VERSION` for each upload. The export configuration

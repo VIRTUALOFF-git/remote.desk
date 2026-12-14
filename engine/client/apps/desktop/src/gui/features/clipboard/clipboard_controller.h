@@ -24,11 +24,11 @@
 #include "clipboard_file_transfer.h"
 #include "clipboard_text_channels.h"
 
-namespace crossdesk::gui_detail {
+namespace virtualoff::gui_detail {
 struct RemoteSession;
 }
 
-namespace crossdesk {
+namespace virtualoff {
 
 class GuiRuntime;
 class PeerEventHandler;
@@ -223,6 +223,6 @@ private:
   std::weak_ptr<FileSession> file_progress_session_;
 };
 
-} // namespace crossdesk
+} // namespace virtualoff
 
 #endif // _CLIPBOARD_CONTROLLER_H_

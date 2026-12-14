@@ -18,7 +18,7 @@
 #include <X11/Xlib.h>
 #endif
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
 
 constexpr LinuxCursorAlias kCursorAliases[] = {
@@ -401,4 +401,4 @@ RemoteCursorShape LinuxCursorThemeMatcher::Match(
 #endif
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff

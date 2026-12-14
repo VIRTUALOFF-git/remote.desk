@@ -9,9 +9,9 @@
 
 #include <cstdint>
 
-namespace crossdesk {
+namespace virtualoff {
 // Shared by the keyboard/mouse injectors and the privacy input tap.
-inline constexpr int64_t kCrossDeskInjectedEvent = 0x43524f5353444553;
+inline constexpr int64_t kVirtualoffInjectedEvent = 0x43524f5353444553;
 }
 
 #endif

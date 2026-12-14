@@ -22,7 +22,7 @@ parser.add_argument('--desktop', action='store_true', help='Also test the Slint 
 parser.add_argument('--mobile', action='store_true', help='Test mobile controller models, lifecycle and shared Android protocol')
 args = parser.parse_args()
 
-with tempfile.TemporaryDirectory(prefix='crossdesk-harmony-test-') as temporary:
+with tempfile.TemporaryDirectory(prefix='virtualoff-harmony-test-') as temporary:
     work = Path(temporary)
     for directory in ['multimodalinput', 'info', 'multimedia', 'ohaudio', 'hilog', 'native_window', 'native_buffer', 'native_image']:
         (work / directory).symlink_to(HEADERS / directory, target_is_directory=True)

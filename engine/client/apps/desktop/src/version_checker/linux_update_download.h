@@ -14,7 +14,7 @@
 
 #include "app_version.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 // Uses package-name beside the executable, so source builds cannot inherit an
 // unrelated system installation's variant. Missing/invalid downloads open the
@@ -24,6 +24,6 @@ std::string LinuxUpdateDownloadUrl(const nlohmann::json& manifest,
                                    const std::string& architecture,
                                    const std::filesystem::path& executable_dir);
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

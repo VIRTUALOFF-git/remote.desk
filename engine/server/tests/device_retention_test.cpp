@@ -20,7 +20,7 @@ class Fixture {
   explicit Fixture(bool legacy = false) {
     static int sequence = 0;
     path_ = std::filesystem::temp_directory_path() /
-        ("crossdesk_retention_" + std::to_string(
+        ("virtualoff_retention_" + std::to_string(
              std::chrono::steady_clock::now().time_since_epoch().count()) +
          "_" + std::to_string(++sequence) + ".db");
     if (sqlite3_open(path_.string().c_str(), &connection_) != SQLITE_OK)

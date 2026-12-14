@@ -83,7 +83,7 @@ function createClient() {
     }
   }
 
-  const window = { CrossDeskControl: { setDataChannel() {} } };
+  const window = { VirtualoffControl: { setDataChannel() {} } };
   const context = vm.createContext({
     window,
     document: { getElementById: (id) => elements[id] || null, addEventListener() {} },

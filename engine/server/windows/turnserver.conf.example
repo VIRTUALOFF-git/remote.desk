@@ -5,7 +5,7 @@ external-ip=PUBLIC_IP/LOCAL_IP
 listening-port=3478
 min-port=50000
 max-port=60000
-realm=crossdesk
+realm=virtualoff
 fingerprint
 use-auth-secret
 static-auth-secret=SHARED_SECRET

@@ -15,7 +15,7 @@
 #include "filesystem_utf8.h"
 #include "rd_log.h"
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
 
 // Finder asks for file URLs when validating menus, too. A small, private marker
@@ -64,7 +64,7 @@ bool WriteEntry(int directory, const std::vector<ClipboardFilePromise::Entry>& e
   const auto& entry = entries[index];
   const auto& name = entry.name;
   const auto path = PathFromUtf8(name);
-  const std::string staging = ".crossdesk-receiving-" + token + "-" + std::to_string(index);
+  const std::string staging = ".virtualoff-receiving-" + token + "-" + std::to_string(index);
   bool copied = false;
   if (entry.directory) {
     if (mkdirat(directory, staging.c_str(), 0700) != 0) return false;
@@ -174,8 +174,8 @@ bool Clipboard::SetFileOffer(std::shared_ptr<ClipboardFilePromise> offer, FileOf
     auto state = std::make_shared<PasteState>();
     state->offer = std::move(offer);
     state->token = NSUUID.UUID.UUIDString.UTF8String;
-    state->marker = ".crossdesk-paste-" + state->token;
-    std::string pattern = std::string(NSTemporaryDirectory().UTF8String) + "crossdesk-paste-XXXXXX";
+    state->marker = ".virtualoff-paste-" + state->token;
+    std::string pattern = std::string(NSTemporaryDirectory().UTF8String) + "virtualoff-paste-XXXXXX";
     if (!mkdtemp(pattern.data())) return false;
     state->directory = pattern;
     const auto source = pattern + "/" + state->marker;
@@ -244,4 +244,4 @@ void Clipboard::ClearFileOffer() {
   }
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff

@@ -13,7 +13,7 @@
 #include <atomic>
 #include <thread>
 
-namespace crossdesk {
+namespace virtualoff {
 class LocalOutputMute {
  public:
   ~LocalOutputMute() { Stop(); }
@@ -26,6 +26,6 @@ class LocalOutputMute {
   std::thread worker_;
   std::atomic<bool> running_{false};
 };
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

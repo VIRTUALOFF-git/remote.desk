@@ -22,7 +22,7 @@
 #include "runtime/session_lifecycle.h"
 #include "runtime/device_login.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 class GuiRuntime;
 class Thumbnail;
@@ -130,6 +130,6 @@ private:
   gui_detail::SessionCallbackGate callbacks_;
 };
 
-} // namespace crossdesk
+} // namespace virtualoff
 
 #endif

@@ -15,7 +15,7 @@
 #include "device_controller.h"
 #include "features/input/input_outcome.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 // The platform has one virtual touchscreen. A gesture belongs to the controller
 // that started it and keeps the same physical display until all fingers lift.
@@ -101,6 +101,6 @@ class NativeTouchSession {
   std::vector<TouchContact> contacts_;
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

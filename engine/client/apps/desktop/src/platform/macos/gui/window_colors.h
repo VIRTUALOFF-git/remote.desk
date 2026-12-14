@@ -9,7 +9,7 @@
 
 #import <AppKit/AppKit.h>
 
-namespace crossdesk {
+namespace virtualoff {
 
 inline bool IsDarkTitlebar(NSAppearance* appearance) {
   auto match = [appearance bestMatchFromAppearancesWithNames:@[
@@ -31,6 +31,6 @@ inline NSColor* TitlebarColor(NSAppearance* appearance, bool selected = false) {
   return TitlebarRGB(selected ? 0x393b40 : 0x232427);
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

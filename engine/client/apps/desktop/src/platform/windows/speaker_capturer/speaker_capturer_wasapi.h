@@ -9,7 +9,7 @@
 
 #include "speaker_capturer.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 class SpeakerCapturerWasapi : public SpeakerCapturer {
  public:
@@ -31,5 +31,5 @@ class SpeakerCapturerWasapi : public SpeakerCapturer {
   class Impl;
   Impl* impl_ = nullptr;
 };
-}  // namespace crossdesk
+}  // namespace virtualoff
 #endif

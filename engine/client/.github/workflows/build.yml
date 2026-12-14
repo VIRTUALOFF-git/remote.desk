@@ -39,8 +39,8 @@ permissions:
 env:
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   XMAKE_MIN_VERSION: "3.1.1"
-  CROSSDESK_UPDATE_PUBLIC_KEY: ${{ vars.CROSSDESK_UPDATE_PUBLIC_KEY }}
-  CROSSDESK_DESKTOP_VERSION: ${{ inputs.desktop_version }}
+  VIRTUALOFF_UPDATE_PUBLIC_KEY: ${{ vars.VIRTUALOFF_UPDATE_PUBLIC_KEY }}
+  VIRTUALOFF_DESKTOP_VERSION: ${{ inputs.desktop_version }}
 
 jobs:
   prepare-version:
@@ -61,12 +61,12 @@ jobs:
         run: |
           VERSION_REF="${GITHUB_REF##*/}"
           if [[ "${GITHUB_REF}" == refs/heads/* ]]; then
-            VERSION_REF="${CROSSDESK_DESKTOP_VERSION:-$(python3 scripts/version.py show desktop --field version)}"
+            VERSION_REF="${VIRTUALOFF_DESKTOP_VERSION:-$(python3 scripts/version.py show desktop --field version)}"
             if [[ ! "${VERSION_REF}" =~ ^v?[0-9]+(\.[0-9]+){1,3}$ ]]; then
               echo "::error::desktop_version must be a numeric version such as 1.7.2"
               exit 1
             fi
-          elif [[ -n "${CROSSDESK_DESKTOP_VERSION}" ]]; then
+          elif [[ -n "${VIRTUALOFF_DESKTOP_VERSION}" ]]; then
             echo "::error::desktop_version is only supported for branch builds; tags determine release versions"
             exit 1
           fi
@@ -114,12 +114,12 @@ jobs:
           - arch: amd64
             runner: ubuntu-24.04
             # Keep using the published dependency image; upgrade Xmake if needed.
-            image: crossdesk/ubuntu20.04:buildenv-cuda12.6.3-gcc10-cmake3.31.6-pipewire0.3.48-xmake3.0.9-rust1.92.0
+            image: virtualoff/ubuntu20.04:buildenv-cuda12.6.3-gcc10-cmake3.31.6-pipewire0.3.48-xmake3.0.9-rust1.92.0
             package_script: ./apps/desktop/scripts/linux/pkg_amd64.sh
 
           - arch: arm64
             runner: ubuntu-24.04-arm
-            image: crossdesk/ubuntu20.04:buildenv-cuda12.6.3-gcc10-cmake3.31.6-pipewire0.3.48-xmake3.0.9-rust1.92.0
+            image: virtualoff/ubuntu20.04:buildenv-cuda12.6.3-gcc10-cmake3.31.6-pipewire0.3.48-xmake3.0.9-rust1.92.0
             package_script: ./apps/desktop/scripts/linux/pkg_arm64.sh
 
     container:
@@ -157,24 +157,24 @@ jobs:
               libwayland-dev libxkbcommon-dev libatspi2.0-dev
             rm -rf /var/lib/apt/lists/*
           fi
-          if [[ ! -f /opt/crossdesk-pipewire-sdk/include/pipewire-0.3/pipewire/pipewire.h ||
-                ! -f /opt/crossdesk-pipewire-sdk/include/spa-0.2/spa/param/video/format-utils.h ]]; then
-            install-crossdesk-pipewire-sdk
+          if [[ ! -f /opt/virtualoff-pipewire-sdk/include/pipewire-0.3/pipewire/pipewire.h ||
+                ! -f /opt/virtualoff-pipewire-sdk/include/spa-0.2/spa/param/video/format-utils.h ]]; then
+            install-virtualoff-pipewire-sdk
           fi
           pkg-config --exists "${desktop_modules[@]}"
-          test -f /opt/crossdesk-pipewire-sdk/include/pipewire-0.3/pipewire/pipewire.h
-          test -f /opt/crossdesk-pipewire-sdk/include/spa-0.2/spa/param/video/format-utils.h
+          test -f /opt/virtualoff-pipewire-sdk/include/pipewire-0.3/pipewire/pipewire.h
+          test -f /opt/virtualoff-pipewire-sdk/include/spa-0.2/spa/param/video/format-utils.h
 
-      - name: Build CrossDesk
+      - name: Build Virtualoff
         env:
           CUDA_PATH: /usr/local/cuda
           XMAKE_GLOBALDIR: /data
         run: |
           # Verbose mode serializes dependency installs in Xmake 3.1.1, avoiding
           # meson/meson~host self-test directory races and preserving full errors.
-          xmake f -v --CROSSDESK_VERSION=${LEGAL_VERSION} --USE_CUDA=true --USE_WAYLAND=true \
+          xmake f -v --VIRTUALOFF_VERSION=${LEGAL_VERSION} --USE_CUDA=true --USE_WAYLAND=true \
             --cc=gcc-10 --cxx=g++-10 --root -y
-          xmake b -vy --root crossdesk
+          xmake b -vy --root virtualoff
 
       - name: Install Linux headless runtime dependencies
         run: |
@@ -189,25 +189,25 @@ jobs:
       - name: Verify Ubuntu 20.04 package dependency resolution
         run: |
           apt-get update
-          for PACKAGE in crossdesk crossdesk-virtual-desktop-xfce; do
+          for PACKAGE in virtualoff virtualoff-virtual-desktop-xfce; do
             apt-get install --simulate "${GITHUB_WORKSPACE}/${PACKAGE}-linux-${{ matrix.arch }}-${LEGAL_VERSION}.deb"
           done
 
       - name: Verify packaged Ubuntu 20.04 glibc baseline
         run: |
-          for PACKAGE in crossdesk crossdesk-virtual-desktop-xfce; do
+          for PACKAGE in virtualoff virtualoff-virtual-desktop-xfce; do
             PACKAGE_FILE="${GITHUB_WORKSPACE}/${PACKAGE}-linux-${{ matrix.arch }}-${LEGAL_VERSION}.deb"
             VERIFY_DIR="${RUNNER_TEMP}/${PACKAGE}-glibc-${{ matrix.arch }}"
             install -d "${VERIFY_DIR}"
             dpkg-deb --extract "${PACKAGE_FILE}" "${VERIFY_DIR}"
-            verify-crossdesk-glibc-baseline "${VERIFY_DIR}" 2.31
+            verify-virtualoff-glibc-baseline "${VERIFY_DIR}" 2.31
           done
 
       - name: Stage Linux release artifacts
         shell: bash
         run: |
           mkdir -p linux-artifacts
-          for PACKAGE in crossdesk crossdesk-virtual-desktop-xfce; do
+          for PACKAGE in virtualoff virtualoff-virtual-desktop-xfce; do
             FILE="${PACKAGE}-linux-${{ matrix.arch }}-${LEGAL_VERSION}.deb"
             if [[ ! -s "${FILE}" ]]; then
               echo "::error::Missing or empty Linux package: ${FILE}"
@@ -219,7 +219,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v6
         with:
-          name: crossdesk-linux-${{ matrix.arch }}-${{ env.LEGAL_VERSION }}
+          name: virtualoff-linux-${{ matrix.arch }}-${{ env.LEGAL_VERSION }}
           # A single relative directory avoids container translation of multiline
           # absolute paths and keeps both package filenames at the artifact root.
           path: linux-artifacts/
@@ -243,13 +243,13 @@ jobs:
             binary_arch: x86_64
             runner: macos-26-intel
             cache-key: intel-macos26-xcode26.6-min14
-            out-dir: ./build/macosx/x86_64/release/crossdesk
+            out-dir: ./build/macosx/x86_64/release/virtualoff
             package_script: ./apps/desktop/scripts/macos/pkg_x64.sh
           - arch: arm64
             binary_arch: arm64
             runner: macos-26
             cache-key: arm-macos26-xcode26.6-min14
-            out-dir: ./build/macosx/arm64/release/crossdesk
+            out-dir: ./build/macosx/arm64/release/virtualoff
             package_script: ./apps/desktop/scripts/macos/pkg_arm64.sh
 
     steps:
@@ -307,10 +307,10 @@ jobs:
       - name: Update xmake repositories
         run: xmake repo -u
 
-      - name: Build CrossDesk
+      - name: Build Virtualoff
         run: |
-          xmake f --target_minver=${MACOSX_DEPLOYMENT_TARGET} --CROSSDESK_VERSION=${VERSION_NUM} --USE_CUDA=false -vyD
-          xmake b -vy crossdesk
+          xmake f --target_minver=${MACOSX_DEPLOYMENT_TARGET} --VIRTUALOFF_VERSION=${VERSION_NUM} --USE_CUDA=false -vyD
+          xmake b -vy virtualoff
 
       - name: Import Developer ID certificates and notarization credentials
         id: macos_signing
@@ -325,7 +325,7 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: bash .github/scripts/setup_macos_signing.sh
 
-      - name: Package CrossDesk app
+      - name: Package Virtualoff app
         id: macos_package
         timeout-minutes: 10
         run: |
@@ -335,14 +335,14 @@ jobs:
       - name: Verify packaged app
         shell: bash
         run: |
-          PACKAGE_FILE="${GITHUB_WORKSPACE}/crossdesk-macos-${{ matrix.arch }}-${VERSION_NUM}.pkg"
-          VERIFY_DIR="$(mktemp -d "${RUNNER_TEMP}/crossdesk-macos-pkg.XXXXXX")"
+          PACKAGE_FILE="${GITHUB_WORKSPACE}/virtualoff-macos-${{ matrix.arch }}-${VERSION_NUM}.pkg"
+          VERIFY_DIR="$(mktemp -d "${RUNNER_TEMP}/virtualoff-macos-pkg.XXXXXX")"
           trap 'rm -rf "${VERIFY_DIR}"' EXIT
 
           pkgutil --expand-full "${PACKAGE_FILE}" "${VERIFY_DIR}/expanded"
-          APP_PATH="$(find "${VERIFY_DIR}/expanded" -type d -name 'CrossDesk.app' -print -quit)"
+          APP_PATH="$(find "${VERIFY_DIR}/expanded" -type d -name 'Virtualoff.app' -print -quit)"
           if [[ -z "${APP_PATH}" ]]; then
-            echo "CrossDesk.app is missing from ${PACKAGE_FILE}" >&2
+            echo "Virtualoff.app is missing from ${PACKAGE_FILE}" >&2
             exit 1
           fi
 
@@ -354,19 +354,19 @@ jobs:
         timeout-minutes: 65
         shell: bash
         env:
-          CROSSDESK_MACOS_NOTARY_PROFILE: ${{ steps.macos_signing.outputs.notary_profile }}
-          CROSSDESK_MACOS_NOTARY_TIMEOUT: 60m
-          CROSSDESK_MACOS_NOTARY_S3_ACCELERATION: "false"
+          VIRTUALOFF_MACOS_NOTARY_PROFILE: ${{ steps.macos_signing.outputs.notary_profile }}
+          VIRTUALOFF_MACOS_NOTARY_TIMEOUT: 60m
+          VIRTUALOFF_MACOS_NOTARY_S3_ACCELERATION: "false"
         run: |
           bash ./apps/desktop/scripts/macos/notarize_pkg.sh \
-            "crossdesk-macos-${{ matrix.arch }}-${VERSION_NUM}.pkg"
+            "virtualoff-macos-${{ matrix.arch }}-${VERSION_NUM}.pkg"
 
       - name: Upload macOS notarization diagnostics
         if: always() && env.MACOS_SIGNING_REQUIRED == 'true'
         uses: actions/upload-artifact@v6
         with:
           name: macos-notarization-${{ matrix.arch }}-${{ env.VERSION_NUM }}
-          path: crossdesk-macos-${{ matrix.arch }}-${{ env.VERSION_NUM }}.pkg.notary*.json
+          path: virtualoff-macos-${{ matrix.arch }}-${{ env.VERSION_NUM }}.pkg.notary*.json
           if-no-files-found: ignore
           retention-days: 14
 
@@ -375,28 +375,28 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: macos-pending-notarization-${{ matrix.arch }}-${{ env.VERSION_NUM }}
-          path: crossdesk-macos-${{ matrix.arch }}-${{ env.VERSION_NUM }}.pkg
+          path: virtualoff-macos-${{ matrix.arch }}-${{ env.VERSION_NUM }}.pkg
           if-no-files-found: error
           retention-days: 14
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v6
         with:
-          name: crossdesk-macos-${{ matrix.arch }}-${{ env.VERSION_NUM }}
-          path: crossdesk-macos-${{ matrix.arch }}-${{ env.VERSION_NUM }}.pkg
+          name: virtualoff-macos-${{ matrix.arch }}-${{ env.VERSION_NUM }}
+          path: virtualoff-macos-${{ matrix.arch }}-${{ env.VERSION_NUM }}.pkg
           if-no-files-found: error
 
       - name: Move files to release dir
         run: |
           mkdir -p release
-          cp crossdesk-macos-${{ matrix.arch }}-${{ env.VERSION_NUM }}.pkg release/
+          cp virtualoff-macos-${{ matrix.arch }}-${{ env.VERSION_NUM }}.pkg release/
 
       - name: Remove macOS signing credentials
         if: always() && env.MACOS_SIGNING_REQUIRED == 'true'
         shell: bash
         run: |
-          security delete-keychain "${RUNNER_TEMP}/crossdesk-macos-signing/signing.keychain-db" 2>/dev/null || true
-          rm -rf "${RUNNER_TEMP:?}/crossdesk-macos-signing"
+          security delete-keychain "${RUNNER_TEMP}/virtualoff-macos-signing/signing.keychain-db" 2>/dev/null || true
+          rm -rf "${RUNNER_TEMP:?}/virtualoff-macos-signing"
 
   # iOS (also available as a standalone workflow)
   build-ios:
@@ -503,9 +503,9 @@ jobs:
           if ($env:WINDOWS_ARCH -eq 'x64') {
             $amfArgs += "--AMD_AMF_SDK_DIR=$env:AMD_AMF_SDK_DIR"
           }
-          xmake f -v -p windows -a $env:WINDOWS_ARCH -m release --CROSSDESK_VERSION=$env:VERSION_NUM --CROSSDESK_PORTABLE=false --USE_CUDA=$env:USE_CUDA @amfArgs -y
+          xmake f -v -p windows -a $env:WINDOWS_ARCH -m release --VIRTUALOFF_VERSION=$env:VERSION_NUM --VIRTUALOFF_PORTABLE=false --USE_CUDA=$env:USE_CUDA @amfArgs -y
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          xmake b -vy crossdesk
+          xmake b -vy virtualoff
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./apps/desktop/scripts/windows/pkg.ps1 -Version $env:VERSION_NUM -Arch $env:WINDOWS_ARCH
 
@@ -514,7 +514,7 @@ jobs:
         id: upload-unsigned-windows-installer
         uses: actions/upload-artifact@v7
         with:
-          path: ${{ github.workspace }}/apps/desktop/scripts/windows/crossdesk-win-${{ matrix.arch }}-${{ env.VERSION_NUM }}.exe
+          path: ${{ github.workspace }}/apps/desktop/scripts/windows/virtualoff-win-${{ matrix.arch }}-${{ env.VERSION_NUM }}.exe
           archive: false
           if-no-files-found: error
           retention-days: 1
@@ -525,7 +525,7 @@ jobs:
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: crossdesk
+          project-slug: virtualoff
           signing-policy-slug: test-signing
           github-artifact-id: ${{ steps.upload-unsigned-windows-installer.outputs.artifact-id }}
           wait-for-completion: true
@@ -539,7 +539,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.sign_windows_test
         shell: pwsh
         run: |
-          $installerName = "crossdesk-win-${{ matrix.arch }}-${{ env.VERSION_NUM }}.exe"
+          $installerName = "virtualoff-win-${{ matrix.arch }}-${{ env.VERSION_NUM }}.exe"
           $signedInstaller = Join-Path "${{ github.workspace }}\signpath\signed-installer" $installerName
           $destination = Join-Path "${{ github.workspace }}\apps\desktop\scripts\windows" $installerName
 
@@ -563,24 +563,24 @@ jobs:
           if ($env:WINDOWS_ARCH -eq 'x64') {
             $amfArgs += "--AMD_AMF_SDK_DIR=$env:AMD_AMF_SDK_DIR"
           }
-          xmake f -v -p windows -a $env:WINDOWS_ARCH -m release --CROSSDESK_VERSION=$env:VERSION_NUM --CROSSDESK_PORTABLE=true --USE_CUDA=$env:USE_CUDA @amfArgs -y
+          xmake f -v -p windows -a $env:WINDOWS_ARCH -m release --VIRTUALOFF_VERSION=$env:VERSION_NUM --VIRTUALOFF_PORTABLE=true --USE_CUDA=$env:USE_CUDA @amfArgs -y
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          xmake b -vy crossdesk
+          xmake b -vy virtualoff
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./apps/desktop/scripts/windows/pkg.ps1 -Version $env:VERSION_NUM -Arch $env:WINDOWS_ARCH -Portable
 
       - name: Upload artifact
         uses: actions/upload-artifact@v6
         with:
-          name: crossdesk-win-${{ matrix.arch }}-${{ env.VERSION_NUM }}
-          path: ${{ github.workspace }}/apps/desktop/scripts/windows/crossdesk-win-${{ matrix.arch }}-${{ env.VERSION_NUM }}.exe
+          name: virtualoff-win-${{ matrix.arch }}-${{ env.VERSION_NUM }}
+          path: ${{ github.workspace }}/apps/desktop/scripts/windows/virtualoff-win-${{ matrix.arch }}-${{ env.VERSION_NUM }}.exe
           if-no-files-found: error
 
       - name: Upload portable artifact
         uses: actions/upload-artifact@v6
         with:
-          name: crossdesk-win-${{ matrix.arch }}-portable-${{ env.VERSION_NUM }}
-          path: ${{ github.workspace }}/apps/desktop/scripts/windows/crossdesk-win-${{ matrix.arch }}-portable-${{ env.VERSION_NUM }}.zip
+          name: virtualoff-win-${{ matrix.arch }}-portable-${{ env.VERSION_NUM }}
+          path: ${{ github.workspace }}/apps/desktop/scripts/windows/virtualoff-win-${{ matrix.arch }}-portable-${{ env.VERSION_NUM }}.zip
           if-no-files-found: error
 
   sign-android:
@@ -639,14 +639,14 @@ jobs:
           Sign the unsigned iOS IPA with your own development identity before installing it on a device.
           The iOS ZIP includes debug symbols, the exact source revision and the third-party source catalog with archive checksums.
           [Android source and rebuild instructions](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_SHA}/apps/android/README.md).
-          The Android arm64 Release APK is signed with the CrossDesk publishing key and can be installed directly.
+          The Android arm64 Release APK is signed with the Virtualoff publishing key and can be installed directly.
           It includes the exact application and MiniRTC revisions, license documents and native build recipes.
 
           ## Linux packages
 
-          Choose one package for your architecture; both contain the complete CrossDesk application:
-          - Standard (recommended): crossdesk-linux-ARCH-VERSION.deb, for existing desktops.
-          - Virtual desktop: crossdesk-virtual-desktop-xfce-linux-ARCH-VERSION.deb, which additionally installs Xfce, Xvfb and D-Bus session tools through APT.
+          Choose one package for your architecture; both contain the complete Virtualoff application:
+          - Standard (recommended): virtualoff-linux-ARCH-VERSION.deb, for existing desktops.
+          - Virtual desktop: virtualoff-virtual-desktop-xfce-linux-ARCH-VERSION.deb, which additionally installs Xfce, Xvfb and D-Bus session tools through APT.
           The packages replace each other and preserve user settings. Installation does not switch your default desktop or start a virtual session.
           [Linux setup and switching packages](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_SHA}/docs/HEADLESS_EN.md).
 
@@ -658,22 +658,22 @@ jobs:
       - name: Rename artifacts
         env:
           VERSION: ${{ needs.prepare-version.outputs.version }}
-          IOS_PACKAGE: crossdesk-ios-arm64-unsigned-${{ needs.build-ios.outputs.version }}
+          IOS_PACKAGE: virtualoff-ios-arm64-unsigned-${{ needs.build-ios.outputs.version }}
         run: |
           mkdir -p release
-          cp artifacts/crossdesk-macos-x64-${{ needs.prepare-version.outputs.version }}/* release/crossdesk-macos-x64-${{ needs.prepare-version.outputs.version }}.pkg
-          cp artifacts/crossdesk-macos-arm64-${{ needs.prepare-version.outputs.version }}/* release/crossdesk-macos-arm64-${{ needs.prepare-version.outputs.version }}.pkg
+          cp artifacts/virtualoff-macos-x64-${{ needs.prepare-version.outputs.version }}/* release/virtualoff-macos-x64-${{ needs.prepare-version.outputs.version }}.pkg
+          cp artifacts/virtualoff-macos-arm64-${{ needs.prepare-version.outputs.version }}/* release/virtualoff-macos-arm64-${{ needs.prepare-version.outputs.version }}.pkg
           for ARCH in amd64 arm64; do
-            for PACKAGE in crossdesk crossdesk-virtual-desktop-xfce; do
+            for PACKAGE in virtualoff virtualoff-virtual-desktop-xfce; do
               FILE="${PACKAGE}-linux-${ARCH}-${{ needs.prepare-version.outputs.version }}.deb"
-              cp "artifacts/crossdesk-linux-${ARCH}-${{ needs.prepare-version.outputs.version }}/${FILE}" "release/${FILE}"
+              cp "artifacts/virtualoff-linux-${ARCH}-${{ needs.prepare-version.outputs.version }}/${FILE}" "release/${FILE}"
             done
           done
           cp "artifacts/${IOS_PACKAGE}/${IOS_PACKAGE}".{zip,ipa} release/
-          cp artifacts/crossdesk-android-arm64-${{ needs.build-android.outputs.version }}/*.apk release/crossdesk-android-arm64-${{ needs.build-android.outputs.version }}.apk
+          cp artifacts/virtualoff-android-arm64-${{ needs.build-android.outputs.version }}/*.apk release/virtualoff-android-arm64-${{ needs.build-android.outputs.version }}.apk
           for ARCH in x64 x86; do
-            INSTALLER="crossdesk-win-${ARCH}-${VERSION}"
-            PORTABLE="crossdesk-win-${ARCH}-portable-${VERSION}"
+            INSTALLER="virtualoff-win-${ARCH}-${VERSION}"
+            PORTABLE="virtualoff-win-${ARCH}-portable-${VERSION}"
             cp "artifacts/${INSTALLER}/${INSTALLER}.exe" "release/"
             cp "artifacts/${PORTABLE}/${PORTABLE}.zip" "release/"
           done
@@ -695,12 +695,12 @@ jobs:
         run: |
           curl --fail --silent --show-error --retry 3 --max-time 30 \
             -H 'Cache-Control: no-cache' \
-            https://version.crossdesk.cn/version.json -o current-version.json
+            https://remote.virtualoff.ru/version.json -o current-version.json
 
       - name: Verify public downloads and generate version.json for all platforms
         env:
           RELEASE_TAG: ${{ needs.prepare-version.outputs.version }}
-          CROSSDESK_UPDATE_PRIVATE_KEY: ${{ secrets.CROSSDESK_UPDATE_PRIVATE_KEY }}
+          VIRTUALOFF_UPDATE_PRIVATE_KEY: ${{ secrets.VIRTUALOFF_UPDATE_PRIVATE_KEY }}
         run: |
           python3 .github/scripts/update_version_manifest.py \
             --current current-version.json --output version.json --artifacts release --verify-downloads \

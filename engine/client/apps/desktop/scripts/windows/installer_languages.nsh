@@ -80,8 +80,8 @@ LangString RegisterService ${LANG_ENGLISH} "Registering the VIRTUALOFF Remote se
 LangString ServiceRegistered ${LANG_RUSSIAN} "Служба VIRTUALOFF Remote зарегистрирована."
 LangString ServiceRegistered ${LANG_ENGLISH} "The VIRTUALOFF Remote service has been registered."
 
-LangString ServiceLaunchFailed ${LANG_RUSSIAN} "Не удалось запустить crossdesk_service.exe для регистрации службы. Проверьте файлы установки и журнал блокировок Windows."
-LangString ServiceLaunchFailed ${LANG_ENGLISH} "Could not start crossdesk_service.exe to register the service. Check the installation files and whether Windows blocked the program."
+LangString ServiceLaunchFailed ${LANG_RUSSIAN} "Не удалось запустить virtualoff_service.exe для регистрации службы. Проверьте файлы установки и журнал блокировок Windows."
+LangString ServiceLaunchFailed ${LANG_ENGLISH} "Could not start virtualoff_service.exe to register the service. Check the installation files and whether Windows blocked the program."
 
 LangString RegistrationFailed ${LANG_RUSSIAN} "Не удалось зарегистрировать службу VIRTUALOFF Remote (код выхода $0). См. сведения об установке или следующий файл журнала."
 LangString RegistrationFailed ${LANG_ENGLISH} "Could not register the VIRTUALOFF Remote service (exit code $0). See the installation details or the following log file."
@@ -105,8 +105,8 @@ LangString RepairHint ${LANG_RUSSIAN} "Откройте «$(RepairShortcut)» в
 LangString RepairHint ${LANG_ENGLISH} "Open “$(RepairShortcut)” from the Start menu and approve the administrator prompt. You can also double-click the following file."
 
 !macro RemoveRepairShortcuts
-    Delete "$SMPROGRAMS\Repair CrossDesk Service.lnk"
     Delete "$SMPROGRAMS\Repair VIRTUALOFF Remote Service.lnk"
-    Delete "$SMPROGRAMS\Восстановление службы CrossDesk.lnk"
+    Delete "$SMPROGRAMS\Repair VIRTUALOFF Remote Service.lnk"
+    Delete "$SMPROGRAMS\Восстановление службы Virtualoff.lnk"
     Delete "$SMPROGRAMS\Восстановление службы VIRTUALOFF Remote.lnk"
 !macroend

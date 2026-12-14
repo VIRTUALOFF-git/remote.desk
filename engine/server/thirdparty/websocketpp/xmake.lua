@@ -1,5 +1,5 @@
 -- Keep this dependency graph separate from cached builds using stock Asio.
-package("crossdesk-websocketpp")
+package("virtualoff-websocketpp")
     set_kind("library", {headeronly = true})
     set_homepage("http://www.zaphoyd.com/websocketpp")
     set_description("C++ websocket client/server library")
@@ -14,7 +14,7 @@ package("crossdesk-websocketpp")
 
     on_load(function (package)
         package:add("defines", "ASIO_STANDALONE", "_WEBSOCKETPP_CPP11_STL_")
-        package:add("deps", "crossdesk-asio 1.32.0", {system = false})
+        package:add("deps", "virtualoff-asio 1.32.0", {system = false})
         --package:add("deps", "boost", {configs = {system = true, regex = true, thread = true, type_traits = true}})
     end)
 

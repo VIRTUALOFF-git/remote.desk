@@ -14,7 +14,7 @@
 #include <minirtc.h>
 #include "signal_server_settings.h"
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
 std::string Lower(std::string value) {
   for (auto& c : value) if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
@@ -186,4 +186,4 @@ SettingResult ApplyConsoleSetting(ConfigCenter& config, const std::string& key,
   }
   return {true, effect, message};
 }
-}  // namespace crossdesk
+}  // namespace virtualoff

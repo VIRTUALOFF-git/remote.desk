@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-namespace crossdesk {
+namespace virtualoff {
 
 struct CursorImage;
 
@@ -63,6 +63,6 @@ class CursorImageCache {
 
 std::shared_ptr<const CapturedCursorImage> DecodeCursorImage(const CursorImage& image);
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

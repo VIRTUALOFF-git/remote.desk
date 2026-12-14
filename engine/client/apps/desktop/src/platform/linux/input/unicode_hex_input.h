@@ -1,6 +1,6 @@
 // GTK/IBus Unicode input, not a compositor-wide text API. Never uses clipboard.
-#ifndef CROSSDESK_LINUX_UNICODE_HEX_INPUT_H_
-#define CROSSDESK_LINUX_UNICODE_HEX_INPUT_H_
+#ifndef VIRTUALOFF_LINUX_UNICODE_HEX_INPUT_H_
+#define VIRTUALOFF_LINUX_UNICODE_HEX_INPUT_H_
 
 #include <remote_action.h>
 
@@ -10,11 +10,11 @@
 #include <string_view>
 #include <vector>
 
-namespace crossdesk {
+namespace virtualoff {
 
 inline bool LinuxUnicodeHexInputEnabled() {
   static const bool enabled = [] {
-    const char* value = std::getenv("CROSSDESK_WAYLAND_GTK_TEXT_INPUT");
+    const char* value = std::getenv("VIRTUALOFF_WAYLAND_GTK_TEXT_INPUT");
     return value && std::string_view(value) == "1";
   }();
   return enabled;
@@ -156,5 +156,5 @@ bool SendLinuxUnicodeHexInput(std::string_view text, Send send) {
   return SendLinuxUnicodeHexInput(text, send, [](int) {});
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 #endif

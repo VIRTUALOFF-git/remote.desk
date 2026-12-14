@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deploy a CrossDesk release and its host updater on a systemd host."""
+"""Deploy a VIRTUALOFF Remote release and its host updater on a systemd host."""
 import argparse
 import grp
 import http.client
@@ -17,9 +17,9 @@ import time
 from types import SimpleNamespace
 
 BUNDLE = Path(__file__).resolve().parent
-STATE = Path("/var/lib/crossdesk-updater")
+STATE = Path("/var/lib/virtualoff-updater")
 UNITS = Path("/etc/systemd/system")
-WORKER = Path("/usr/local/libexec/crossdesk-update.py")
+WORKER = Path("/usr/local/libexec/virtualoff-update.py")
 
 
 def run(*args):
@@ -56,29 +56,29 @@ def unit_arg(value):
 
 def compose_settings(directory):
     config = json.loads(output("docker", "compose", "--env-file", ".env", "config", "--format", "json"))
-    service = config["services"]["crossdesk-server"]
-    if not re.fullmatch(r"crossdesk/crossdesk-server:v\d+\.\d+\.\d+(?:@sha256:[0-9a-f]{64})?", service["image"]):
-        raise ValueError("Pin CROSSDESK_IMAGE in .env to the installed official release")
+    service = config["services"]["virtualoff-server"]
+    if not re.fullmatch(r"virtualoff/virtualoff-server:v\d+\.\d+\.\d+(?:@sha256:[0-9a-f]{64})?", service["image"]):
+        raise ValueError("Pin VIRTUALOFF_IMAGE in .env to the installed official release")
     # The worker edits this exact line to pin the platform digest on upgrade.
-    if (directory / ".env").read_text().splitlines().count("CROSSDESK_IMAGE=" + service["image"]) != 1:
-        raise ValueError("Expected one matching CROSSDESK_IMAGE line in .env")
+    if (directory / ".env").read_text().splitlines().count("VIRTUALOFF_IMAGE=" + service["image"]) != 1:
+        raise ValueError("Expected one matching VIRTUALOFF_IMAGE line in .env")
     mounts = {m["target"]: m for m in service["volumes"]}
-    control = "/run/crossdesk-update"
+    control = "/run/virtualoff-update"
     for suffix, readonly in [("", True), ("/requests", False)]:
         m = mounts.get(control + suffix, {})
-        if (service["environment"].get("CROSSDESK_UPDATE_DIR") != control or m.get("type") != "bind"
+        if (service["environment"].get("VIRTUALOFF_UPDATE_DIR") != control or m.get("type") != "bind"
                 or m.get("source") != str(STATE / "control") + suffix or bool(m.get("read_only")) != readonly):
             raise ValueError("Use the release compose.yaml or add compose.update.yaml to the existing COMPOSE_FILE")
-    data = mounts["/var/lib/crossdesk"]
+    data = mounts["/var/lib/virtualoff"]
     if data["type"] != "bind":
         raise ValueError("Expected a persistent host data directory")
-    container = output("docker", "compose", "--env-file", ".env", "ps", "--all", "--quiet", "crossdesk-server")
+    container = output("docker", "compose", "--env-file", ".env", "ps", "--all", "--quiet", "virtualoff-server")
     if container:
         live = json.loads(output("docker", "inspect", "--format", "[{{json .Config.Image}},{{json .Mounts}}]", container))
-        live_data = next((m for m in live[1] if m["Destination"] == "/var/lib/crossdesk"), {})
+        live_data = next((m for m in live[1] if m["Destination"] == "/var/lib/virtualoff"), {})
         if live[0] != service["image"] or live_data.get("Source") != data["source"]:
             raise ValueError("The existing container image or data mount differs from the Compose configuration")
-    return int(service["environment"]["CROSSDESK_SERVER_PORT"]), Path(data["source"]) / "certs", bool(container)
+    return int(service["environment"]["VIRTUALOFF_SERVER_PORT"]), Path(data["source"]) / "certs", bool(container)
 
 
 def matching_worker(unit, mode, directory, port):
@@ -98,17 +98,17 @@ def matching_worker(unit, mode, directory, port):
 
 
 def native_service(port):
-    name = "crossdesk-server.service"
+    name = "virtualoff-server.service"
     existing = output("systemctl", "show", name, "--property=LoadState", "--value") != "not-found"
     if not existing:
         with socket.socket() as probe:
             if probe.connect_ex(("127.0.0.1", port)) == 0:
                 raise ValueError(f"Stop the unmanaged listener on port {port} before installing the signaling service")
-        if not (BUNDLE / "crossdesk_server").is_file() or not (BUNDLE / "admin/index.html").is_file():
+        if not (BUNDLE / "virtualoff_server").is_file() or not (BUNDLE / "admin/index.html").is_file():
             raise ValueError("Extract the full native Linux release package before installation")
-        binary = Path("/usr/local/bin/crossdesk_server")
-        content = (BUNDLE / "crossdesk_server").read_bytes()
-        web = Path("/usr/share/crossdesk/admin")
+        binary = Path("/usr/local/bin/virtualoff_server")
+        content = (BUNDLE / "virtualoff_server").read_bytes()
+        web = Path("/usr/share/virtualoff/admin")
         if binary.exists() and binary.read_bytes() != content:
             raise ValueError("An existing unmanaged binary differs from this release; migrate it before installation")
         if web.exists() and any(not (web / p.name).is_file() or (web / p.name).read_bytes() != p.read_bytes()
@@ -125,14 +125,14 @@ def native_service(port):
                 staged.rename(web)
         install(binary, content, 0o755)
         install(UNITS / name, f"""[Unit]
-Description=CrossDesk signaling server
+Description=Virtualoff signaling server
 After=network.target
 
 [Service]
-User=crossdesk
-Group=crossdesk
-EnvironmentFile=/etc/crossdesk/server.env
-ExecStart=/usr/local/bin/crossdesk_server {port}
+User=virtualoff
+Group=virtualoff
+EnvironmentFile=/etc/virtualoff/server.env
+ExecStart=/usr/local/bin/virtualoff_server {port}
 Restart=on-failure
 RestartSec=3
 LimitNOFILE=32768
@@ -141,12 +141,12 @@ UMask=0027
 [Install]
 WantedBy=multi-user.target
 """.encode(), 0o644)
-    install(UNITS / (name + ".d/50-crossdesk-update.conf"),
-            b"[Service]\nEnvironment=CROSSDESK_UPDATE_DIR=/var/lib/crossdesk-updater/control\n", 0o644)
+    install(UNITS / (name + ".d/50-virtualoff-update.conf"),
+            b"[Service]\nEnvironment=VIRTUALOFF_UPDATE_DIR=/var/lib/virtualoff-updater/control\n", 0o644)
 
 
 def verify(args, directory, certs, port):
-    deployment = runpy.run_path(str(BUNDLE / "crossdesk-update.py"))["Deployment"](SimpleNamespace(
+    deployment = runpy.run_path(str(BUNDLE / "virtualoff-update.py"))["Deployment"](SimpleNamespace(
         mode=args.mode, deployment=directory, port=port, task=None, tls_name=None, ca_file=None, cert_dir=certs))
     heartbeat = STATE / "control/heartbeat"
     deadline = time.monotonic() + 120
@@ -156,11 +156,11 @@ def verify(args, directory, certs, port):
             if heartbeat.exists() and time.time() - heartbeat.stat().st_mtime < 30:
                 version = deployment.running()
                 if args.mode == "systemd":
-                    pid = output("systemctl", "show", "crossdesk-server.service", "--property=MainPID", "--value")
+                    pid = output("systemctl", "show", "virtualoff-server.service", "--property=MainPID", "--value")
                     environment = Path("/proc", pid, "environ").read_bytes().split(b"\0")
-                    if b"CROSSDESK_UPDATE_DIR=/var/lib/crossdesk-updater/control" not in environment:
-                        raise ValueError("The signaling service environment overrides CROSSDESK_UPDATE_DIR")
-                print(f"CrossDesk {version} is running on port {port}; host updater is ready.")
+                    if b"VIRTUALOFF_UPDATE_DIR=/var/lib/virtualoff-updater/control" not in environment:
+                        raise ValueError("The signaling service environment overrides VIRTUALOFF_UPDATE_DIR")
+                print(f"VIRTUALOFF Remote {version} is running on port {port}; host updater is ready.")
                 return
         except (OSError, ValueError, KeyError, http.client.HTTPException) as exc:
             error = str(exc)
@@ -172,19 +172,19 @@ def deploy(args):
     directory = args.deployment.resolve()
     os.chdir(directory)
     native = args.mode == "systemd"
-    gid = grp.getgrnam("crossdesk").gr_gid if native else 0
+    gid = grp.getgrnam("virtualoff").gr_gid if native else 0
     if native:
-        port, certs = args.port or 9090, Path("/var/lib/crossdesk/certs")
-        unit_name = "crossdesk-server.service"
+        port, certs = args.port or 9090, Path("/var/lib/virtualoff/certs")
+        unit_name = "virtualoff-server.service"
         if output("systemctl", "show", unit_name, "--property=LoadState", "--value") != "not-found":
             command = output("systemctl", "show", unit_name, "--property=ExecStart", "--value")
-            match = re.search(r"argv\[\]=/usr/local/bin/crossdesk_server(?: ([0-9]+))? ;", command)
+            match = re.search(r"argv\[\]=/usr/local/bin/virtualoff_server(?: ([0-9]+))? ;", command)
             if not match:
                 raise ValueError("Existing service uses a custom start command; configure its updater explicitly")
             port = int(match.group(1) or 9090)
             if args.port is not None and args.port != port:
                 raise ValueError(f"Existing signaling service is configured for port {port}")
-        if not (certs / "api.crossdesk.cn_bundle.crt").is_file():
+        if not (certs / "remote.virtualoff.ru_bundle.crt").is_file():
             raise ValueError("Configure the native signaling certificate before deployment")
     else:
         port, certs, existing_container = compose_settings(directory)
@@ -194,8 +194,8 @@ def deploy(args):
     worker_args = ["/usr/bin/python3", WORKER, args.mode, "--state-dir", STATE, "--port", port, "--cert-dir", certs]
     if not native:
         worker_args += ["--deployment", directory]
-    instance = "# CrossDesk deployment: " + unit_arg("systemd" if native else directory)
-    unit = UNITS / "crossdesk-updater.service"
+    instance = "# VIRTUALOFF Remote deployment: " + unit_arg("systemd" if native else directory)
+    unit = UNITS / "virtualoff-updater.service"
     reuse = False
     if output("systemctl", "show", unit.name, "--property=LoadState", "--value") != "not-found":
         if not unit.is_file() or instance not in unit.read_text().splitlines():
@@ -204,7 +204,7 @@ def deploy(args):
                 raise ValueError("An existing updater could not be matched to this instance; check its deployment and service first")
     if (STATE / "transaction.json").exists():
         raise ValueError("Finish the pending update or recovery before deployment")
-    worker_data = (BUNDLE / "crossdesk-update.py").read_bytes()
+    worker_data = (BUNDLE / "virtualoff-update.py").read_bytes()
     for path, mode in [(STATE, 0o711), (STATE / "control", 0o755), (STATE / "control/requests", 0o770 if native else 0o700)]:
         run("install", "-d", "-o", "root", "-g", str(gid if path.name == "requests" else 0), "-m", format(mode, "o"), path)
     if native:
@@ -213,7 +213,7 @@ def deploy(args):
     after = "network-online.target" + ("" if native else " docker.service")
     changed_unit = not reuse and install(unit, f"""{instance}
 [Unit]
-Description=CrossDesk admin update worker
+Description=Virtualoff admin update worker
 After={after}
 
 [Service]
@@ -227,17 +227,17 @@ WantedBy=multi-user.target
 """.encode(), 0o644)
     run("systemctl", "daemon-reload")
     if native:
-        service = "crossdesk-server.service"
+        service = "virtualoff-server.service"
         pid = output("systemctl", "show", service, "--property=MainPID", "--value")
         if pid != "0":
             env = Path("/proc", pid, "environ").read_bytes().split(b"\0")
-            if b"CROSSDESK_UPDATE_DIR=/var/lib/crossdesk-updater/control" not in env:
+            if b"VIRTUALOFF_UPDATE_DIR=/var/lib/virtualoff-updater/control" not in env:
                 run("systemctl", "restart", service)
         run("systemctl", "enable", "--now", service)
     else:
         compose = ["docker", "compose", "--env-file", ".env"]
-        run(*compose, "pull", "--policy", "missing", *(["crossdesk-server"] if existing_container else []))
-        run(*compose, "up", "-d", "--no-build", *(["--no-deps", "crossdesk-server"] if existing_container else []))
+        run(*compose, "pull", "--policy", "missing", *(["virtualoff-server"] if existing_container else []))
+        run(*compose, "up", "-d", "--no-build", *(["--no-deps", "virtualoff-server"] if existing_container else []))
     active = subprocess.run(["systemctl", "is-active", "--quiet", unit.name]).returncode == 0
     run("systemctl", "enable", "--now", unit.name)
     if active and (changed or changed_unit):

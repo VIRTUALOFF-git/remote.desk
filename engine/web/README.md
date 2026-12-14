@@ -1,13 +1,13 @@
-# CrossDesk Web Client
+# VIRTUALOFF Remote Web Client
 
-在浏览器中通过设备 ID 和密码连接 [CrossDesk](https://github.com/kunkundi/crossdesk) 桌面客户端，接收远程画面与音频，并使用键盘、鼠标或触控设备操作电脑。
+在浏览器中通过设备 ID 和密码连接 [VIRTUALOFF Remote](https://github.com/VIRTUALOFF-git/remote.desk) 桌面客户端，接收远程画面与音频，并使用键盘、鼠标或触控设备操作电脑。
 
-[打开 Web 客户端](https://web.crossdesk.cn/) · [English](README_EN.md) · [下载桌面端](https://github.com/kunkundi/crossdesk/releases) · [自建服务端](https://github.com/kunkundi/crossdesk-server)
+[打开 Web 客户端](https://remote.virtualoff.ru/) · [English](README_EN.md) · [下载桌面端](https://github.com/VIRTUALOFF-git/remote.desk) · [自建服务端](https://github.com/VIRTUALOFF-git/remote.desk)
 
 [![License: LGPL v3](https://img.shields.io/badge/license-LGPL--3.0-blue)](LICENSE)
-[![GitHub last commit](https://img.shields.io/github/last-commit/kunkundi/crossdesk-web-client)](https://github.com/kunkundi/crossdesk-web-client/commits/main)
-[![GitHub Pages](https://img.shields.io/github/deployments/kunkundi/crossdesk-web-client/github-pages)](https://github.com/kunkundi/crossdesk-web-client/deployments/github-pages)
-[![GitHub issues](https://img.shields.io/github/issues/kunkundi/crossdesk-web-client)](https://github.com/kunkundi/crossdesk-web-client/issues)
+[![GitHub last commit](https://github.com/VIRTUALOFF-git/remote.desk)](https://github.com/VIRTUALOFF-git/remote.desk)
+[![GitHub Pages](https://github.com/VIRTUALOFF-git/remote.desk)](https://github.com/VIRTUALOFF-git/remote.desk)
+[![GitHub issues](https://github.com/VIRTUALOFF-git/remote.desk)](https://github.com/VIRTUALOFF-git/remote.desk)
 
 [快速连接](#quick-start) · [操作指引](#controls) · [本地运行](#local) · [部署](#deployment) · [自建服务器配置](#configuration) · [常见问题](#troubleshooting) · [开发与验证](#development)
 
@@ -15,7 +15,7 @@
 
 | 功能 | 说明 |
 | --- | --- |
-| 浏览器远程控制 | Web 端作为控制端，被控电脑运行 CrossDesk 桌面客户端 |
+| 浏览器远程控制 | Web 端作为控制端，被控电脑运行 VIRTUALOFF Remote 桌面客户端 |
 | 画面与音频 | WebRTC 视频、远端音频播放，以及接收到多个视频轨道时的画面切换 |
 | 被控端分辨率 | 按显示器选择被控端提供的分辨率，确认成功后在浏览器记忆，重连时自动应用 |
 | 桌面操作 | 鼠标移动、按键、滚轮与物理键盘输入 |
@@ -31,8 +31,8 @@
 
 ## 快速连接
 
-1. 在被控电脑安装并启动 [CrossDesk 桌面端](https://github.com/kunkundi/crossdesk/releases)，确认已连接服务器，并授予屏幕捕获和远程输入所需的系统权限。
-2. 打开 [Web 客户端](https://web.crossdesk.cn/)，输入被控端当前显示的**远程设备 ID** 和 **6 位密码**。ID 中的空格会自动去除。
+1. 在被控电脑安装并启动 [VIRTUALOFF Remote 桌面端](https://github.com/VIRTUALOFF-git/remote.desk)，确认已连接服务器，并授予屏幕捕获和远程输入所需的系统权限。
+2. 打开 [Web 客户端](https://remote.virtualoff.ru/)，输入被控端当前显示的**远程设备 ID** 和 **6 位密码**。ID 中的空格会自动去除。
 3. 等待页面完成信令连接与登录，点击“连接”或按 Enter。按钮启用需要同时满足：信令就绪、ID 非空、密码长度为 6。
 4. 出现远程画面后开始操作；结束时展开浮动控制栏，点击“断开连接”并确认。
 
@@ -44,7 +44,7 @@
 
 ## 会话操作
 
-点击 CrossDesk 悬浮图标展开菜单，拖动图标调整位置。
+点击 VIRTUALOFF Remote 悬浮图标展开菜单，拖动图标调整位置。
 
 | 入口 | 用途 |
 | --- | --- |
@@ -65,8 +65,8 @@
 安装 Git 和 Python 3 后执行：
 
 ```sh
-git clone https://github.com/kunkundi/crossdesk-web-client.git
-cd crossdesk-web-client
+git clone https://github.com/VIRTUALOFF-git/remote.desk
+cd virtualoff-web-client
 python3 -m http.server 8080 --bind 127.0.0.1
 ```
 
@@ -86,7 +86,7 @@ GitHub Pages 选择发布分支及 `/(root)`。使用 GitHub 默认域名时删�
 
 ## 接入自建服务
 
-先部署 [CrossDesk Server](https://github.com/kunkundi/crossdesk-server) 与 Coturn，在应用脚本之前设置 `window.CROSSDESK_CONFIG`，让被控桌面端使用同一信令服务，并确保浏览器信任 WSS 证书。
+先部署 [VIRTUALOFF Remote Server](https://github.com/VIRTUALOFF-git/remote.desk) 与 Coturn，在应用脚本之前设置 `window.VIRTUALOFF_CONFIG`，让被控桌面端使用同一信令服务，并确保浏览器信任 WSS 证书。
 
 当前服务端下发完整会话 ICE 列表及临时 TURN 凭据，额外 STUN / TURN 节点应配置在服务端；本地 `iceServers` 用于兼容旧服务端。TURN 共享密钥仅保留在服务器。
 
@@ -108,4 +108,4 @@ GitHub Pages 选择发布分支及 `/(root)`。使用 GitHub 默认域名时删�
 
 ## 反馈与许可
 
-[提交问题](https://github.com/kunkundi/crossdesk-web-client/issues)时，请说明浏览器与系统版本、桌面端与服务端版本、公共 / 自建部署方式、具体提示和脱敏后的控制台日志。项目使用 [LGPL-3.0](LICENSE) 许可。
+[提交问题](https://github.com/VIRTUALOFF-git/remote.desk)时，请说明浏览器与系统版本、桌面端与服务端版本、公共 / 自建部署方式、具体提示和脱敏后的控制台日志。项目使用 [LGPL-3.0](LICENSE) 许可。

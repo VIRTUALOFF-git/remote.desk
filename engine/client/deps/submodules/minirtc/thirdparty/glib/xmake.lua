@@ -142,7 +142,7 @@ package("glib")
                 {plain = true})
             io.replace("gio/gunixmounts.c",
                 "#error No _g_get_unix_mounts() implementation for system",
-                [[/* CrossDesk iOS sandbox: system mounts are not exposed. */
+                [[/* Virtualoff iOS sandbox: system mounts are not exposed. */
 static const char *get_mtab_monitor_file (void) { return NULL; }
 static GList *_g_get_unix_mounts (void) { return NULL; }
 static GUnixMountEntry **
@@ -154,7 +154,7 @@ _g_unix_mounts_get_from_file (const char *path, uint64_t *time_out, size_t *coun
 }]], {plain = true})
             io.replace("gio/gunixmounts.c",
                 "#error No g_get_mount_table() implementation for system",
-                [[/* CrossDesk iOS sandbox: no user-manageable mount table. */
+                [[/* Virtualoff iOS sandbox: no user-manageable mount table. */
 static GList *_g_get_unix_mount_points (void) { return NULL; }
 static GUnixMountPoint **
 _g_unix_mount_points_get_from_file (const char *path, uint64_t *time_out, size_t *count_out)

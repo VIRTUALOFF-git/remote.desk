@@ -31,22 +31,22 @@ std::unique_ptr<SignalServer::Tcp::acceptor> SignalServer::OpenListener(
 void SignalServer::PrepareAdminListener() {
   if (!admin_listener_) return;
   auto& listener = *admin_listener_;
-  const std::string_view raw(std::getenv("CROSSDESK_ADMIN_PORT"));
+  const std::string_view raw(std::getenv("VIRTUALOFF_ADMIN_PORT"));
   uint16_t port = 0;
   const auto parsed =
       std::from_chars(raw.data(), raw.data() + raw.size(), port);
   if (parsed.ec != std::errc{} || parsed.ptr != raw.data() + raw.size() ||
       !port || port == port_)
     throw std::invalid_argument(
-        "CROSSDESK_ADMIN_PORT must be 1-65535 and differ from the signaling "
+        "VIRTUALOFF_ADMIN_PORT must be 1-65535 and differ from the signaling "
         "port");
-  const char* bind = std::getenv("CROSSDESK_ADMIN_BIND");
+  const char* bind = std::getenv("VIRTUALOFF_ADMIN_BIND");
   if (!bind || !*bind) bind = "127.0.0.1";
   net::error_code ec;
   const auto address = net::ip::make_address(bind, ec);
   if (ec)
     throw std::invalid_argument(
-        "CROSSDESK_ADMIN_BIND must be a numeric IP address");
+        "VIRTUALOFF_ADMIN_BIND must be a numeric IP address");
 
   auto& endpoint = listener.endpoint;
   endpoint.set_error_channels(websocketpp::log::elevel::none);
@@ -63,8 +63,8 @@ void SignalServer::PrepareAdminListener() {
   } catch (const std::system_error& error) {
     throw std::system_error(
         error.code(),
-        "Cannot listen on CROSSDESK_ADMIN_BIND=" + std::string(bind) +
-            " CROSSDESK_ADMIN_PORT=" + std::to_string(port));
+        "Cannot listen on VIRTUALOFF_ADMIN_BIND=" + std::string(bind) +
+            " VIRTUALOFF_ADMIN_PORT=" + std::to_string(port));
   }
 }
 

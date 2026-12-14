@@ -11,7 +11,7 @@
 #include "clipboard.h"
 #include "filesystem_utf8.h"
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
 
 // Keep the cache alive until Explorer releases its last file stream.
@@ -288,7 +288,7 @@ class ClipboardApartment {
         WNDCLASSW cls{};
         cls.lpfnWndProc = WindowProc;
         cls.hInstance = GetModuleHandleW(nullptr);
-        cls.lpszClassName = L"CrossDeskFileClipboard";
+        cls.lpszClassName = L"VirtualoffFileClipboard";
         RegisterClassW(&cls);
         window = CreateWindowExW(0, cls.lpszClassName, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr,
                                  cls.hInstance, this);
@@ -399,4 +399,4 @@ void Clipboard::ClearFileOffer() {
   if (apartment) apartment->Clear();
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff

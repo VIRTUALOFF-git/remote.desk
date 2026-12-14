@@ -2,7 +2,7 @@
 
 #import <AVFoundation/AVFoundation.h>
 
-namespace crossdesk {
+namespace virtualoff {
 
 MicrophoneCapture::Permission MicrophoneCapture::CheckPermission(bool request) {
   switch ([AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeAudio]) {
@@ -21,9 +21,9 @@ MicrophoneCapture::Permission MicrophoneCapture::CheckPermission(bool request) {
       }
       return Permission::pending;
     default:
-      error_ = "Allow CrossDesk to use the microphone in System Settings > Privacy & Security > Microphone.";
+      error_ = "Allow VIRTUALOFF Remote to use the microphone in System Settings > Privacy & Security > Microphone.";
       return Permission::denied;
   }
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff

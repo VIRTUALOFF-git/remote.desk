@@ -16,7 +16,7 @@
 #include <string>
 #include <vector>
 
-namespace crossdesk {
+namespace virtualoff {
 
 // Metadata can be queried freely. Only Request/Wait may fetch file contents.
 // Native clipboard providers retain this object, never the GUI or a connection.
@@ -55,6 +55,6 @@ class ClipboardFilePromise {
   bool requested_ = false, cancelled_ = false, failed_ = false;
 };
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

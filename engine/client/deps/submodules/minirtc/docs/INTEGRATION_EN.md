@@ -37,7 +37,7 @@ On Windows, use `--USE_CUDA=true` with `CUDA_PATH` or `--CUDA_DIR`. A CUDA build
 
 ### iOS
 
-The current CrossDesk iOS integration targets **iOS 16.0+ on physical arm64 devices**. Run from the MiniRTC root in a macOS terminal:
+The current VIRTUALOFF Remote iOS integration targets **iOS 16.0+ on physical arm64 devices**. Run from the MiniRTC root in a macOS terminal:
 
 ```sh
 xmake f -c -p iphoneos -a arm64 -m release \
@@ -45,7 +45,7 @@ xmake f -c -p iphoneos -a arm64 -m release \
 xmake b minirtc
 ```
 
-This builds an iOS static library, not an App or XCFramework, and does not establish simulator support. Reconfigure the target platform before returning to desktop builds. See CrossDesk's [iOS build script](https://github.com/kunkundi/crossdesk/blob/HEAD/apps/ios/scripts/build_minirtc_ios.sh) for dependency merging, linking, and SDK environment handling in an Xcode project.
+This builds an iOS static library, not an App or XCFramework, and does not establish simulator support. Reconfigure the target platform before returning to desktop builds. See VIRTUALOFF Remote's [iOS build script](https://github.com/VIRTUALOFF-git/remote.desk) for dependency merging, linking, and SDK environment handling in an Xcode project.
 
 ### Android
 
@@ -63,7 +63,7 @@ To send AV1, set `params.av1_encoding = true`, add a video stream and submit NV1
 
 ### HarmonyOS
 
-The repository includes a `harmony` Xmake target path, dependency recipes, and a native H.264 / AV1 decoder with software fallback. Encoding currently uses OpenH264 / SVT-AV1. See CrossDesk's [HarmonyOS build guide](https://github.com/kunkundi/crossdesk/blob/HEAD/apps/harmony/README.md) for SDK selection and app integration. Physical-device support depends on the SDK, permissions, and decoder capabilities; these are development integrations.
+The repository includes a `harmony` Xmake target path, dependency recipes, and a native H.264 / AV1 decoder with software fallback. Encoding currently uses OpenH264 / SVT-AV1. See VIRTUALOFF Remote's [HarmonyOS build guide](https://github.com/VIRTUALOFF-git/remote.desk) for SDK selection and app integration. Physical-device support depends on the SDK, permissions, and decoder capabilities; these are development integrations.
 
 ### Options and artifacts
 
@@ -259,7 +259,7 @@ To migrate from `screen_bitrate.h`, include `<minirtc.h>` and link the updated M
 
 ### Session ICE configuration
 
-Current clients advertise `ice_config_version: 1`. The server supplies a complete, expiring `ice` list per connection; it replaces local STUN / TURN endpoints. Configure extra or backup endpoints with the server's `CROSSDESK_ICE_SERVERS`. An explicitly empty list allows host candidates only; a forced-relay mode still requires a matching TURN endpoint.
+Current clients advertise `ice_config_version: 1`. The server supplies a complete, expiring `ice` list per connection; it replaces local STUN / TURN endpoints. Configure extra or backup endpoints with the server's `VIRTUALOFF_ICE_SERVERS`. An explicitly empty list allows host candidates only; a forced-relay mode still requires a matching TURN endpoint.
 
 After negotiating this capability, MiniRTC rejects missing, invalid, or expired per-connection configuration. With older servers, it accepts fresh legacy `turn` credentials; without either usable format, connection setup fails. Static fields in `MiniRtcParams` do not override a server-issued list. See [connection setup](../src/pc/peer_connection.cpp) and the [ICE schema](../src/ice/ice_server_config.h).
 
@@ -273,7 +273,7 @@ After negotiating this capability, MiniRTC rejects missing, invalid, or expired 
 | `MiniRtcTurnForceTcp` | TURN TCP relay only |
 | `MiniRtcTurnForceUdpTcp` | Relay-only using server-issued UDP / TCP; prefer viable UDP candidates |
 
-- With the current CrossDesk Server, login and negotiation messages carry temporary TURN credentials. MiniRTC validates `host`, `port`, `username`, `password`, and `expires_at` on receipt, then updates configuration for subsequent connections. Do not embed `COTURN_AUTH_SECRET` in the application.
+- With the current VIRTUALOFF Remote Server, login and negotiation messages carry temporary TURN credentials. MiniRTC validates `host`, `port`, `username`, `password`, and `expires_at` on receipt, then updates configuration for subsequent connections. Do not embed `COTURN_AUTH_SECRET` in the application.
 - The example leaves static TURN endpoints and credentials empty and uses server-issued values. Relay connections require correctly configured Coturn, a reachable advertised address, and valid credentials. `MiniRtcTurnAutoUdpTcp` does not deploy a relay service.
 - Desktop libnice builds enable UPnP and can attempt gateway mapping outside forced-relay modes. The iOS, Android, and HarmonyOS recipes disable UPnP; support also depends on the gateway.
 - The matching libnice patches let supported native peers keep trying to upgrade a relayed connection to P2P. Forced-relay modes do not perform this upgrade; it is not an unconditional switch available for every peer.
@@ -281,7 +281,7 @@ After negotiating this capability, MiniRTC rejects missing, invalid, or expired 
 
 ### TLS and INI configuration
 
-Signaling uses WSS with system certificate trust support. For a self-signed server, trust its root certificate on the application device and check certificate validity and hostname / IP matching. Certificate failures are reported as `MiniRtcSignalTlsCertError`. See [CrossDesk Server](https://github.com/kunkundi/crossdesk-server) for deployment and ports.
+Signaling uses WSS with system certificate trust support. For a self-signed server, trust its root certificate on the application device and check certificate validity and hostname / IP matching. Certificate failures are reported as `MiniRtcSignalTlsCertError`. See [VIRTUALOFF Remote Server](https://github.com/VIRTUALOFF-git/remote.desk) for deployment and ports.
 
 With `use_cfg_file=true`, server and media settings are read from the INI file at `cfg_path`; corresponding direct `MiniRtcParams` fields are not used as per-field fallback values. `cfg_path` is a fixed character array, so copy the path into it. Callbacks, `user_id`, and `user_data` still come from `MiniRtcParams`.
 
@@ -303,7 +303,7 @@ With `use_cfg_file=true`, server and media settings are read from the INI file a
 
 Build with `xmake build turn_policy_test`, then run `xmake run turn_policy_test` to check TURN policy and follow the [ICE test instructions](../tests/ice/README.md) for the Coturn integration tests. The [legacy PeerConnection sample](../tests/peerconnection/host.cpp) uses removed APIs.
 
-Validate on the target platform with two-peer login, direct / forced TURN sessions, media and data transfer, and teardown/reconnection. Compiling against the public header does not replace network and media tests. See CrossDesk's [desktop integration](https://github.com/kunkundi/crossdesk/blob/HEAD/apps/desktop/src/gui/runtime/gui_runtime.cpp) and [iOS bridge](https://github.com/kunkundi/crossdesk/blob/HEAD/apps/ios/CrossDeskMobile/Bridge/CrossDeskRTCBridge.h) for application code.
+Validate on the target platform with two-peer login, direct / forced TURN sessions, media and data transfer, and teardown/reconnection. Compiling against the public header does not replace network and media tests. See VIRTUALOFF Remote's [desktop integration](https://github.com/VIRTUALOFF-git/remote.desk) and [iOS bridge](https://github.com/VIRTUALOFF-git/remote.desk) for application code.
 
 ### Selected relay protocol
 

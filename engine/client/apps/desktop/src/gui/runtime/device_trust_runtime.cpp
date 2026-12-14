@@ -10,7 +10,7 @@
 #include "platform.h"
 #include "rd_log.h"
 
-namespace crossdesk {
+namespace virtualoff {
 void GuiRuntime::InitializeTrustedDevices(const std::filesystem::path& directory) {
   try {
     trusted_devices_ = std::make_unique<TrustedDevices>(
@@ -327,4 +327,4 @@ bool GuiRuntime::RemoveTrustedDevice(const std::string& public_key) {
   TickControllerTrust();
   return PublishSharedIdentity();
 }
-}  // namespace crossdesk
+}  // namespace virtualoff

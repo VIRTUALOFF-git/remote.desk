@@ -2,10 +2,10 @@
 
 #include "speaker_capturer_wasapi.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 SpeakerCapturer* SpeakerCapturerFactory::Create() {
   return new SpeakerCapturerWasapi();
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff

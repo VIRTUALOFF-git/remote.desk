@@ -7,7 +7,7 @@
 #include "platform/linux/linux_unlock.h"
 #endif
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
 using json = nlohmann::json;
 using unlock::Clock;
@@ -263,4 +263,4 @@ void GuiRuntime::SubmitSessionUnlock(const std::shared_ptr<RemoteSession>& sessi
     state.notice = state.offer.IsLinux() ? "无法提交 Linux 密码。" : "无法提交 Windows 密码。";
   }
 }
-}  // namespace crossdesk
+}  // namespace virtualoff

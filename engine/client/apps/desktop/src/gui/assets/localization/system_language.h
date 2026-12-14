@@ -18,7 +18,7 @@
 #include <CoreFoundation/CoreFoundation.h>
 #endif
 
-namespace crossdesk {
+namespace virtualoff {
 namespace localization {
 
 inline constexpr int kSystemLanguage = 12;
@@ -124,6 +124,6 @@ inline int SystemLanguage() {
 }
 
 }  // namespace localization
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

@@ -12,7 +12,7 @@
 #include <string>
 #include <string_view>
 
-namespace crossdesk {
+namespace virtualoff {
 struct TemporaryPassword {
   using Clock = std::chrono::steady_clock;
   using WallClock = std::chrono::system_clock;
@@ -57,6 +57,6 @@ struct TemporaryPassword {
     return static_cast<int>(std::max(Seconds::zero(), remaining).count());
   }
 };
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

@@ -20,7 +20,7 @@
 #include "device_controller.h"
 #include "display_info.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 class PlatformMouseController final : public MouseController {
  public:
@@ -66,5 +66,5 @@ class PlatformMouseController final : public MouseController {
   void* pen_device_ = nullptr;
   std::atomic<unsigned> pressed_buttons_{0};
 };
-}  // namespace crossdesk
+}  // namespace virtualoff
 #endif

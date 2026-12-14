@@ -9,32 +9,32 @@
 
 #include "screen_capturer.h"
 
-namespace crossdesk {
+namespace virtualoff {
 class ScreenCapturer;
 }
 
-#if defined(_WIN32) && defined(CROSSDESK_WGC_PLUGIN_BUILD)
-#define CROSSDESK_WGC_PLUGIN_API __declspec(dllexport)
+#if defined(_WIN32) && defined(VIRTUALOFF_WGC_PLUGIN_BUILD)
+#define VIRTUALOFF_WGC_PLUGIN_API __declspec(dllexport)
 #else
-#define CROSSDESK_WGC_PLUGIN_API
+#define VIRTUALOFF_WGC_PLUGIN_API
 #endif
 
 extern "C" {
-using CrossDeskWgcReadFrameRate = int (*)(const void* context);
-CROSSDESK_WGC_PLUGIN_API crossdesk::ScreenCapturer*
-CrossDeskCreateWgcCapturer();
-CROSSDESK_WGC_PLUGIN_API void CrossDeskDestroyWgcCapturer(
-    crossdesk::ScreenCapturer* capturer);
+using VirtualoffWgcReadFrameRate = int (*)(const void* context);
+VIRTUALOFF_WGC_PLUGIN_API virtualoff::ScreenCapturer*
+VirtualoffCreateWgcCapturer();
+VIRTUALOFF_WGC_PLUGIN_API void VirtualoffDestroyWgcCapturer(
+    virtualoff::ScreenCapturer* capturer);
 // Optional extensions; they do not change ScreenCapturer's virtual ABI.
-CROSSDESK_WGC_PLUGIN_API crossdesk::ScreenCapturer*
-CrossDeskCreateWgcCapturerWithFrameRate(CrossDeskWgcReadFrameRate read_rate,
+VIRTUALOFF_WGC_PLUGIN_API virtualoff::ScreenCapturer*
+VirtualoffCreateWgcCapturerWithFrameRate(VirtualoffWgcReadFrameRate read_rate,
                                         const void* context);
-CROSSDESK_WGC_PLUGIN_API int CrossDeskSetWgcCursorCapture(
-    crossdesk::ScreenCapturer* capturer, bool enabled);
-CROSSDESK_WGC_PLUGIN_API bool CrossDeskWgcFrameCapturesCursor();
-CROSSDESK_WGC_PLUGIN_API bool CrossDeskWgcFrameIsRepeat();
-CROSSDESK_WGC_PLUGIN_API void CrossDeskSetWgcPointerRefresh(
-    crossdesk::ScreenCapturer* capturer, bool enabled);
+VIRTUALOFF_WGC_PLUGIN_API int VirtualoffSetWgcCursorCapture(
+    virtualoff::ScreenCapturer* capturer, bool enabled);
+VIRTUALOFF_WGC_PLUGIN_API bool VirtualoffWgcFrameCapturesCursor();
+VIRTUALOFF_WGC_PLUGIN_API bool VirtualoffWgcFrameIsRepeat();
+VIRTUALOFF_WGC_PLUGIN_API void VirtualoffSetWgcPointerRefresh(
+    virtualoff::ScreenCapturer* capturer, bool enabled);
 }
 
 #endif

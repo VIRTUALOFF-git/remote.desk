@@ -15,7 +15,7 @@
 #include "../unicode_hex_input.h"
 #include "platform.h"
 
-namespace crossdesk {
+namespace virtualoff {
 namespace {
 
 bool DecodeText(const std::string& text, std::vector<KeySym>& symbols) {
@@ -118,7 +118,7 @@ void PlatformKeyboardCapturer::ReleaseTextKeycodes() {
 
 bool PlatformKeyboardCapturer::SupportsTextInput() const {
   if (!IsWaylandSession()) return display_ && x11_xtest_available_;
-#if defined(CROSSDESK_HAS_WAYLAND_CAPTURER) && CROSSDESK_HAS_WAYLAND_CAPTURER
+#if defined(VIRTUALOFF_HAS_WAYLAND_CAPTURER) && VIRTUALOFF_HAS_WAYLAND_CAPTURER
   std::call_once(text_backend_probe_, [this] {
     wayland_text_available_ = HasWaylandTextBackend(!LinuxUnicodeHexInputEnabled());
   });
@@ -159,7 +159,7 @@ int PlatformKeyboardCapturer::SendTextCommand(const std::string& text,
   if (!DecodeText(text, symbols)) return -1;
   if (!wayland) return SendX11Text(symbols);
   if (!UseWaylandPortal()) {
-#if defined(CROSSDESK_HAS_WAYLAND_CAPTURER) && CROSSDESK_HAS_WAYLAND_CAPTURER
+#if defined(VIRTUALOFF_HAS_WAYLAND_CAPTURER) && VIRTUALOFF_HAS_WAYLAND_CAPTURER
     // wlroots compositors can expose the virtual keyboard protocol without
     // implementing RemoteDesktop. A denied portal request stays denied.
     if (wayland_portal_unavailable_) return SendVirtualKeyboardText(symbols);
@@ -224,4 +224,4 @@ int PlatformKeyboardCapturer::SendX11Text(const std::vector<KeySym>& symbols) {
   return 0;
 }
 
-}  // namespace crossdesk
+}  // namespace virtualoff

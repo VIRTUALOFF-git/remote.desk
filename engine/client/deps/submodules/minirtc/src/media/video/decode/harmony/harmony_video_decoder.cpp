@@ -72,7 +72,7 @@ struct SurfaceOutput {
   }
 };
 
-constexpr const char* kLogTag = "CrossDeskDecoder";
+constexpr const char* kLogTag = "VirtualoffDecoder";
 bool HardwareFailure(const char* stage, int error) {
   OH_LOG_Print(LOG_APP, LOG_WARN, 0, kLogTag, "Hardware decoder failure: stage=%{public}s code=%{public}d", stage, error);
   return false;

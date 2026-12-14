@@ -1,4 +1,4 @@
-# 更新 CrossDesk
+# 更新 VIRTUALOFF Remote
 
 [返回首页](../README_ZH.md) · [设置与更新](USER_GUIDE.md#settings) · [构建与发布](#升级器构建与发布)
 
@@ -9,7 +9,7 @@
 1. 保存远端正在编辑的内容，等待文件传输完成。安装过程会中断连接。
 2. 点击 **安装更新** 并确认，等待下载及校验完成。
 3. 按操作系统提示提供安装授权。
-4. 安装完成后等待 CrossDesk 重新打开，在“关于”中确认版本，再重新连接远端。
+4. 安装完成后等待 VIRTUALOFF Remote 重新打开，在“关于”中确认版本，再重新连接远端。
 
 macOS / Linux 在准备阶段取消授权会保留原程序和连接。下载或校验失败时不会关闭主程序，可检查网络后重试。
 
@@ -21,7 +21,7 @@ macOS / Linux 在准备阶段取消授权会保留原程序和连接。下载或
 - 安装位置不受应用内更新支持。
 - 当前发布包没有可用的签名更新信息，或校验未通过。
 
-从 [官网](https://www.crossdesk.cn/) 或 [GitHub Releases](https://github.com/kunkundi/crossdesk/releases) 下载与你的系统和架构匹配的完整安装包，关闭 CrossDesk 后安装。保留原有安装类型；Linux 普通版和虚拟桌面版按实际用途选择。
+从 [官网](https://remote.virtualoff.ru/) 或 [GitHub Releases](https://github.com/VIRTUALOFF-git/remote.desk) 下载与你的系统和架构匹配的完整安装包，关闭 VIRTUALOFF Remote 后安装。保留原有安装类型；Linux 普通版和虚拟桌面版按实际用途选择。
 
 ## 各平台注意事项
 
@@ -29,7 +29,7 @@ macOS / Linux 在准备阶段取消授权会保留原程序和连接。下载或
 | --- | --- |
 | Windows 安装版 | 使用完整安装包更新主程序、服务及辅助程序；需要管理员授权 |
 | Windows 便携版 | 下载并解压完整便携包；若注册过服务，还需更新服务指向的目录，见 [服务管理](USER_GUIDE.md#windows-service-development-update) |
-| macOS | 应用内安装支持 `/Applications/CrossDesk.app`；其他位置使用 PKG 手动安装 |
+| macOS | 应用内安装支持 `/Applications/Virtualoff.app`；其他位置使用 PKG 手动安装 |
 | Linux | DEB 安装版需要系统授权组件和可用的包管理器；更新会按已安装类型选择普通包或虚拟桌面包 |
 | iOS / iPadOS | 从 App Store 更新；自行签名的应用按原签名方式重新安装 |
 | Android / HarmonyOS | 按应用或发布页面提供的入口下载，沿用兼容的签名方式安装 |
@@ -42,9 +42,9 @@ Linux 自行配置了 systemd 或其他进程守护时，先停止相应服务�
 | --- | --- |
 | 无法下载或校验失败 | 检查网络、系统时间及下载来源，重试或手动下载官方完整包 |
 | 请求授权但未继续 | 确认系统授权窗口；Linux 检查桌面授权代理是否可用 |
-| 提示程序仍在运行 | 退出其他用户会话中的 CrossDesk，并停止自行配置的守护服务后重试 |
-| 安装后未自动打开 | 手动启动 CrossDesk；仍失败时用完整安装包修复安装 |
-| Windows 提示“服务升级未完成”或安装器返回 42 | 从 Windows 开始菜单打开 **CrossDesk 服务修复** |
+| 提示程序仍在运行 | 退出其他用户会话中的 VIRTUALOFF Remote，并停止自行配置的守护服务后重试 |
+| 安装后未自动打开 | 手动启动 VIRTUALOFF Remote；仍失败时用完整安装包修复安装 |
+| Windows 提示“服务升级未完成”或安装器返回 42 | 从 Windows 开始菜单打开 **VIRTUALOFF Remote 服务修复** |
 | 更新后锁屏输入不可用 | 确认 Windows 主程序、服务和会话辅助程序来自同一版本 |
 | 仅构建日期不同却不提示更新 | 更新按数字版本及补丁号比较，仅日期变化不会触发升级 |
 
@@ -54,9 +54,9 @@ Linux 自行配置了 systemd 或其他进程守护时，先停止相应服务�
 
 开启“开机自启”的 Windows 安装版会在更新后核对服务注册路径、运行路径，并将服务和无人值守宿主各自报告的构建标识与安装包比对。宿主启动最多等待约两分钟。校验可以在 Windows 登录界面完成，也适用于仅 IP 直连的设备。首次从旧版应用内升级时，旧升级器可能只显示通用安装错误。
 
-1. 在 Windows 被控机上，从开始菜单搜索并打开 **CrossDesk 服务修复**。也可以按失败提示中的路径，在安装目录双击 `Repair-CrossDesk-Service.cmd`。
+1. 在 Windows 被控机上，从开始菜单搜索并打开 **VIRTUALOFF Remote 服务修复**。也可以按失败提示中的路径，在安装目录双击 `Repair-Virtualoff-Service.cmd`。
 2. 在 Windows 的管理员授权窗口选择“是”。脚本会重启服务，当前远控连接可能短暂中断。随后脚本会校验服务的注册路径和运行版本。已开启“开机自启”时，还会校验无人值守宿主的运行版本。普通手动启动的安装无需为修复开启自启。
-3. 看到“服务修复和版本校验已完成”后，登录 Windows，确认 CrossDesk 客户端已出现在系统托盘。重新连接，打开文件按钮，确认能看到两侧目录并发送一个小文件。
+3. 看到“服务修复和版本校验已完成”后，登录 Windows，确认 VIRTUALOFF Remote 客户端已出现在系统托盘。重新连接，打开文件按钮，确认能看到两侧目录并发送一个小文件。
 
 如果提示自启未开启，且这台设备需要登录前远控，请在客户端设置中开启“开机自启”，再运行修复脚本。如果安装目录缺少脚本、构建不匹配或校验持续超时，请把包含修复脚本且架构相同的完整安装包覆盖安装到原目录。仍有异常时，通过 **主菜单 → 反馈与建议 → 导出诊断日志** 导出 ZIP，并附上脚本窗口中的错误和故障时间。
 
@@ -95,15 +95,15 @@ Windows、macOS 和 Linux 的升级核心位于 `apps/desktop/src/updater`，平
 用 OpenSSL 在可信环境生成密钥：
 
 ```sh
-openssl genpkey -algorithm ED25519 -out crossdesk-update-private.pem
-openssl pkey -in crossdesk-update-private.pem -pubout -outform DER -out crossdesk-update-public.der
-python3 -c "from pathlib import Path; p=Path('crossdesk-update-public.der').read_bytes(); assert len(p)==44 and p[:12].hex()=='302a300506032b6570032100'; print(p[12:].hex())"
+openssl genpkey -algorithm ED25519 -out virtualoff-update-private.pem
+openssl pkey -in virtualoff-update-private.pem -pubout -outform DER -out virtualoff-update-public.der
+python3 -c "from pathlib import Path; p=Path('virtualoff-update-public.der').read_bytes(); assert len(p)==44 and p[:12].hex()=='302a300506032b6570032100'; print(p[12:].hex())"
 ```
 
 在 GitHub 仓库配置：
 
-- Actions variable `CROSSDESK_UPDATE_PUBLIC_KEY`：上述 64 位小写十六进制公钥。
-- Actions secret `CROSSDESK_UPDATE_PRIVATE_KEY`：PEM 私钥文件的完整内容。
+- Actions variable `VIRTUALOFF_UPDATE_PUBLIC_KEY`：上述 64 位小写十六进制公钥。
+- Actions secret `VIRTUALOFF_UPDATE_PRIVATE_KEY`：PEM 私钥文件的完整内容。
 
 桌面构建工作流将公钥传给 Xmake。只有发布清单生成步骤读取私钥。
 首次需要手动安装包含升级器、公钥及新安装元数据的版本。
@@ -138,8 +138,8 @@ Linux、macOS、Windows 和发布任务。无日期标签使用前置任务运�
 本地构建可以设置同名环境变量，或使用：
 
 ```sh
-xmake f --CROSSDESK_UPDATE_PUBLIC_KEY=<64位小写十六进制公钥>
-xmake b crossdesk
+xmake f --VIRTUALOFF_UPDATE_PUBLIC_KEY=<64位小写十六进制公钥>
+xmake b virtualoff
 ```
 
 没有公钥的构建可以正常运行和检查版本，但不执行自动安装。
@@ -162,20 +162,20 @@ xmake b crossdesk
 
 签名覆盖 `payload` 字符串的原始 UTF-8 字节；客户端先验签，再解析。
 签名包含版本、平台、包名、下载地址、大小和哈希，避免下载记录被互换。
-仅允许 `https://downloads.crossdesk.cn/` 下与版本和平台匹配的包名，
+仅允许 `https://remote.virtualoff.ru/` 下与版本和平台匹配的包名，
 禁止下载重定向，包大小上限为 2 GiB，禁止同版本安装及降级。
 便携包和移动端包不会获得此自动安装入口。
 
 ## 平台边界
 
 - Windows：安装目录必须匹配 HKLM 卸载记录中的 `InstallLocation`。
-  停止 CrossDesk 服务并等待其退出；确认同一路径的主程序全部结束后，
-  以 `/S /CROSSDESK_UPDATE /D=...` 调用 NSIS。升级模式不按进程名强杀
+  停止 VIRTUALOFF Remote 服务并等待其退出；确认同一路径的主程序全部结束后，
+  以 `/S /VIRTUALOFF_UPDATE /D=...` 调用 NSIS。升级模式不按进程名强杀
   程序，且由升级器负责重启。原先运行的服务会尝试恢复。
-- macOS：支持 `/Applications/CrossDesk.app`，通过系统授权调用
+- macOS：支持 `/Applications/Virtualoff.app`，通过系统授权调用
   `/usr/sbin/installer` 安装 PKG。其他安装位置使用手动下载。
   升级器只能依赖系统动态库，打包时验证这一点。
-- Linux：支持 `/usr/lib/crossdesk/crossdesk-bin`，根据 `package-name`
+- Linux：支持 `/usr/lib/virtualoff/virtualoff-bin`，根据 `package-name`
   选择普通包或虚拟桌面包。使用 `pkexec` 授权和 `apt-get install`
   安装本地 DEB；禁止包管理器自动删除依赖。需要可用的授权代理。
   重启时恢复原来的 `--headless`、`--no-headless`、`--headless-display`、

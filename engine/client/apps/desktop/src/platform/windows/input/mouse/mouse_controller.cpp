@@ -17,7 +17,7 @@
 #include "windows_input_marker.h"
 #include "windows_thread_dpi.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 namespace {
 // X buttons carry their identity in mouseData, which is also used by wheels.
@@ -354,4 +354,4 @@ int PlatformMouseController::SendMouseCommand(RemoteAction remote_action,
 
   return 0;
 }
-}  // namespace crossdesk
+}  // namespace virtualoff

@@ -9,9 +9,9 @@
 
 #include <string>
 
-namespace crossdesk {
+namespace virtualoff {
 
-inline constexpr char kCrossDeskVirtualDisplayName[] = "CrossDesk Virtual Display";
+inline constexpr char kVirtualoffVirtualDisplayName[] = "VIRTUALOFF Remote Virtual Display";
 
 class DisplayInfo {
  public:
@@ -50,5 +50,5 @@ class DisplayInfo {
   int width = 0;
   int height = 0;
 };
-}  // namespace crossdesk
+}  // namespace virtualoff
 #endif

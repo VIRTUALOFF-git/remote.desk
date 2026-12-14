@@ -9,7 +9,7 @@
 
 #include "device_controller.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 class DeviceControllerFactory {
  public:
@@ -21,5 +21,5 @@ class DeviceControllerFactory {
  public:
   DeviceController* Create(Device device);
 };
-}  // namespace crossdesk
+}  // namespace virtualoff
 #endif

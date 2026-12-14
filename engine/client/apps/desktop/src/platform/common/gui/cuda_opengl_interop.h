@@ -9,7 +9,7 @@
 
 #include "minirtc.h"
 
-namespace crossdesk {
+namespace virtualoff {
 
 bool IsCudaDeviceAvailable();
 
@@ -30,6 +30,6 @@ int UploadCudaFrameToOpenGlBuffer(CudaOpenGlVideoBuffer* buffer,
 // frames; the caller may then resize/delete the GL buffer. Accepts null.
 void DestroyCudaOpenGlVideoBuffer(CudaOpenGlVideoBuffer* buffer);
 
-}  // namespace crossdesk
+}  // namespace virtualoff
 
 #endif

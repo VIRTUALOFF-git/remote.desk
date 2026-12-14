@@ -1,4 +1,4 @@
-#include "crossdesk_ui.h"
+#include "virtualoff_ui.h"
 #include "ui/model_update.h"
 
 #include <slint-platform.h>
@@ -45,14 +45,14 @@ int main() {
   auto platform = std::make_unique<TestPlatform>();
   auto* backend = platform.get();
   slint::platform::set_platform(std::move(platform));
-  auto stream = crossdesk::ui::StreamWindow::create();
+  auto stream = virtualoff::ui::StreamWindow::create();
   auto& adapter = *backend->adapter;
   stream->window().dispatch_resize_event(slint::LogicalSize({1280, 720}));
   stream->show();
   stream->set_privacy_visible(true);
-  auto rows = std::make_shared<slint::VectorModel<crossdesk::ui::NetworkStatsRow>>();
+  auto rows = std::make_shared<slint::VectorModel<virtualoff::ui::NetworkStatsRow>>();
   stream->set_stats_rows(rows);
-  std::vector<crossdesk::ui::NetworkStatsRow> stats(4);
+  std::vector<virtualoff::ui::NetworkStatsRow> stats(4);
   unsigned samples = 0;
   bool stats_visible = false;
   stream->on_toggle_stats([&] { stats_visible = !stats_visible; });
@@ -63,7 +63,7 @@ int main() {
     stream->set_stats_visible(stats_visible);
     // Keep values changing while the panel animates, as during a live session.
     stats[0].inbound = slint::SharedString(std::to_string(++samples) + " kbps");
-    crossdesk::ui::UpdateModelRows(*rows, stats);
+    virtualoff::ui::UpdateModelRows(*rows, stats);
   });
   const auto tick = [&] {
     slint::platform::update_timers_and_animations();
@@ -218,7 +218,7 @@ int main() {
     return 1;
   }
 
-  auto& adjusted = stream->global<crossdesk::ui::RemoteCursor>();
+  auto& adjusted = stream->global<virtualoff::ui::RemoteCursor>();
   adjusted.set_adjusted_x(720);
   adjusted.set_adjusted_y(350);
   tick();
@@ -314,7 +314,7 @@ int main() {
     std::cerr << "Aspect-ratio rounding must keep the left cursor edge inside the video surface\n";
     return 1;
   }
-  auto detached = crossdesk::ui::DisplayWindow::create();
+  auto detached = virtualoff::ui::DisplayWindow::create();
   detached->window().dispatch_resize_event(slint::LogicalSize({1280, 720}));
   detached->set_frame(slint::Image(slint::SharedPixelBuffer<slint::Rgba8Pixel>(144, 256)));
   detached->set_control_enabled(true);

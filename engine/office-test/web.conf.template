@@ -5,8 +5,8 @@ server {
     http2 on;
     server_name _;
 
-    ssl_certificate     /certs/api.crossdesk.cn_bundle.crt;
-    ssl_certificate_key /certs/api.crossdesk.cn.key;
+    ssl_certificate     /certs/remote.virtualoff.ru_bundle.crt;
+    ssl_certificate_key /certs/remote.virtualoff.ru.key;
     ssl_protocols       TLSv1.2 TLSv1.3;
 
     root  /usr/share/nginx/html;
@@ -18,7 +18,7 @@ server {
     location = /local-config.js {
         default_type application/javascript;
         add_header Cache-Control "no-store" always;
-        return 200 'window.CROSSDESK_CONFIG={signalingUrl:"wss://${PUBLIC_HOST}:${SIGNALING_PORT}",iceServers:[{urls:["stun:${PUBLIC_HOST}:${TURN_PORT}"]}]};';
+        return 200 'window.VIRTUALOFF_CONFIG={signalingUrl:"wss://${PUBLIC_HOST}:${SIGNALING_PORT}",iceServers:[{urls:["stun:${PUBLIC_HOST}:${TURN_PORT}"]}]};';
     }
 
     location / {
