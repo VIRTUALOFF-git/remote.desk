@@ -1,170 +1,295 @@
 import { useMemo, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useLoad } from "../api/ApiContext";
-import { filterDevices, lastSeenLabel, type Device, type DeviceFilters } from "../domain/devices";
-import { Badge, OnlineDot } from "../ui/Badge";
-import { Button } from "../ui/Button";
+import type { DeviceDetails, Overview, Route } from "../api/types";
+import { ACCESS_LABELS, ACTION_LABELS, deviceAction, filterDevices, lastSeenLabel, onlinePercent, type AccessMode, type Device } from "../domain/devices";
+import { plural } from "../domain/plural";
+import { useOrg } from "../layout/OrgContext";
+import { Badge } from "../ui/Badge";
+import { Button, ChipToggle } from "../ui/Button";
 import { Card } from "../ui/Card";
+import { Select, withAll } from "../ui/Select";
 import { StateView } from "../ui/StateView";
 import { useNow } from "../ui/useNow";
-import { NEEDS_SERVICE } from "./HomePage";
+import { ConnectCard } from "./ConnectCard";
+import { NEEDS_SERVICE, sessionPath } from "./common";
 
-function DeviceCard({ device, now }: { device: Device; now: number }) {
-  const actions = ["Управлять", "Только смотреть", "Файлы", "Командная строка"];
+const ACCESS_TONE = { unattended: "green", consent: "blue", "view-only": "gray" } as const satisfies Record<AccessMode, string>;
+
+const ROUTE_LABEL: Record<Route, string> = { p2p: "Напрямую (P2P)", turn: "Через ретранслятор", none: "Не в сети" };
+
+function AccessBadge({ access }: { access: AccessMode }) {
+  return <Badge tone={ACCESS_TONE[access]}>{ACCESS_LABELS[access]}</Badge>;
+}
+
+function routeText(device: DeviceDetails): string {
+  if (!device.online) return "Не в сети — можно разбудить";
+  return device.latencyMs ? `${ROUTE_LABEL[device.route]}, ${device.latencyMs} мс` : ROUTE_LABEL[device.route];
+}
+
+function DeviceCardBody({ device }: { device: DeviceDetails }) {
+  const navigate = useNavigate();
+  const offline = device.online ? undefined : "Компьютер не в сети";
   return (
-    <Card title={device.name} className="sticky top-6">
-      <div className="text-sm text-ink-muted">
-        {device.org} · {device.user}
+    <>
+      <div className="flex items-start gap-3">
+        <div className="grid h-11 w-11 flex-none place-items-center rounded-xl bg-brand-soft text-brand-dark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <rect x="2" y="4" width="20" height="13" rx="2" />
+            <path d="M8 21h8M12 17v4" />
+          </svg>
+        </div>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-lg font-bold">{device.name}</h2>
+          <div className="text-[13px] text-ink-muted">
+            {device.org} · {device.user}
+          </div>
+        </div>
+        <AccessBadge access={device.access} />
       </div>
-      <dl className="grid grid-cols-[110px_1fr] gap-y-1.5 text-sm">
-        <dt className="text-ink-muted">ID</dt>
-        <dd className="tabular-nums">{device.id}</dd>
+      <div className="grid grid-cols-2 gap-2">
+        <Button variant="primary" disabled={!device.online || device.access === "view-only"} title={offline} onClick={() => navigate(sessionPath(device.id))}>
+          Управлять
+        </Button>
+        <Button disabled={!device.online} title={offline} onClick={() => navigate(sessionPath(device.id, "view"))}>
+          Только смотреть
+        </Button>
+        <Button disabled title={offline ?? NEEDS_SERVICE}>Файлы</Button>
+        <Button disabled title={offline ?? NEEDS_SERVICE}>Командная строка</Button>
+      </div>
+      <dl className="grid grid-cols-[110px_minmax(0,1fr)] gap-x-3 gap-y-2 text-[13px]">
+        <dt className="text-ink-muted">ID устройства</dt>
+        <dd className="font-semibold tabular-nums">{device.id}</dd>
         <dt className="text-ink-muted">Система</dt>
         <dd>{device.os}</dd>
-        <dt className="text-ink-muted">Был в сети</dt>
-        <dd>{lastSeenLabel(device, now)}</dd>
-        <dt className="text-ink-muted">Доступ</dt>
-        <dd>{device.unattended ? "без присмотра" : "с согласия клиента"}</dd>
+        <dt className="text-ink-muted">IP в сети</dt>
+        <dd>{device.ip ?? "—"}</dd>
+        <dt className="text-ink-muted">Канал</dt>
+        <dd>{routeText(device)}</dd>
+        <dt className="text-ink-muted">В CMDB</dt>
+        <dd>{device.cmdb ?? "не связан"}</dd>
+        <dt className="text-ink-muted">Агент</dt>
+        <dd>{device.agent}</dd>
       </dl>
-      <div className="grid grid-cols-2 gap-2">
-        {actions.map((label, index) => (
-          <Button key={label} variant={index === 0 ? "primary" : "secondary"} disabled title={device.online ? NEEDS_SERVICE : "Компьютер не в сети"}>
-            {label}
-          </Button>
+      <div className="border-t border-gray-100 pt-3.5">
+        <div className="mb-2 text-[13px] font-semibold">Открытая заявка по компьютеру</div>
+        {device.ticket ? (
+          <div className="rounded-control border border-line px-2.5 py-2 text-[13px]">
+            <span className="text-ink-muted">#{device.ticket.id}</span> {device.ticket.title}
+          </div>
+        ) : (
+          <p className="text-[13px] text-ink-muted">Открытых заявок нет</p>
+        )}
+      </div>
+      <div className="border-t border-gray-100 pt-3.5">
+        <div className="mb-2 text-[13px] font-semibold">Последние сеансы</div>
+        {device.recent.length === 0 && <p className="text-[13px] text-ink-muted">Сеансов ещё не было</p>}
+        {device.recent.map((s) => (
+          <div key={`${s.when}-${s.engineer}`} className="flex justify-between text-[13px] text-ink-muted">
+            <span>
+              {s.when}, {s.engineer}
+            </span>
+            <span>
+              {s.durationMin} мин{s.recorded ? " · запись" : ""}
+            </span>
+          </div>
         ))}
       </div>
-    </Card>
+      <div className="flex flex-wrap gap-2">
+        <Button className="min-h-9" disabled title={NEEDS_SERVICE}>Разбудить (Wake-on-LAN)</Button>
+        <Button className="min-h-9" disabled title={NEEDS_SERVICE}>Перезагрузить</Button>
+      </div>
+    </>
   );
 }
 
-function Filters({ orgs, filters, onChange }: { orgs: string[]; filters: DeviceFilters; onChange: (patch: DeviceFilters) => void }) {
+function DeviceCard({ id }: { id: string }) {
+  const state = useLoad((api) => api.getDevice(id), [id]);
   return (
-    <div className="flex flex-wrap items-center gap-3 text-sm">
-      <label className="flex items-center gap-2">
-        <span className="text-ink-muted">Клиент</span>
-        <select
-          className="h-10 rounded-control border border-line bg-white px-2"
-          value={filters.org ?? ""}
-          onChange={(event) => onChange({ org: event.target.value || undefined })}
-        >
-          <option value="">Все</option>
-          {orgs.map((org) => (
-            <option key={org} value={org}>{org}</option>
-          ))}
-        </select>
-      </label>
-      <label className="flex items-center gap-2">
-        <input type="checkbox" checked={!!filters.onlineOnly} onChange={(event) => onChange({ onlineOnly: event.target.checked })} />
-        Только в сети
-      </label>
-      <label className="flex items-center gap-2">
-        <input type="checkbox" checked={!!filters.unattendedOnly} onChange={(event) => onChange({ unattendedOnly: event.target.checked })} />
-        Без присмотра
-      </label>
-      <label className="ml-auto">
-        <span className="sr-only">Поиск устройства</span>
-        <input
-          type="search"
-          placeholder="Имя, пользователь или ID"
-          className="h-10 w-64 rounded-control border border-line bg-white px-3"
-          value={filters.query ?? ""}
-          onChange={(event) => onChange({ query: event.target.value })}
-        />
-      </label>
-    </div>
+    <aside aria-label="Карточка устройства" className="flex max-w-[420px] flex-[1_1_340px] flex-col gap-4 self-start rounded-card border border-line bg-white p-5 lg:sticky lg:top-6">
+      <StateView state={state}>{(device) => <DeviceCardBody device={device} />}</StateView>
+    </aside>
   );
 }
 
 function DeviceRow({ device, selected, now, onSelect }: { device: Device; selected: boolean; now: number; onSelect: () => void }) {
+  const navigate = useNavigate();
+  const action = deviceAction(device);
+  const dot = !device.online ? "bg-gray-300" : device.busy ? "bg-amber-500" : "bg-emerald-500";
   return (
-    <tr className={`border-t border-gray-100 ${selected ? "bg-brand-soft/60" : ""}`}>
-      <td className="py-2.5">
-        <button type="button" aria-pressed={selected} className="flex items-center gap-2 text-left" onClick={onSelect}>
-          <OnlineDot online={device.online} />
+    <tr className={`border-t border-gray-100 ${selected ? "bg-brand-soft/60 shadow-[inset_3px_0_0_#00A35E]" : "hover:bg-gray-50"}`}>
+      <td className="py-2.5 pl-4">
+        <button type="button" aria-pressed={selected} className="flex items-center gap-2.5 text-left" onClick={onSelect}>
+          <span className={`h-2.5 w-2.5 flex-none rounded-full ${dot}`} aria-hidden="true" />
           <span>
             <b>{device.name}</b>
-            <span className="block text-xs tabular-nums text-ink-muted">{device.id}</span>
+            <span className="block text-xs tabular-nums text-ink-muted">ID {device.id}</span>
           </span>
         </button>
       </td>
       <td>
-        {device.org} <span className="text-ink-muted">· {device.user}</span>
+        {device.org}
+        <span className="block text-xs text-ink-muted">{device.user}</span>
       </td>
-      <td>{device.os}</td>
-      <td>{device.unattended ? <Badge tone="orange">без присмотра</Badge> : <Badge tone="gray">с согласия</Badge>}</td>
-      <td className="text-ink-muted">{lastSeenLabel(device, now)}</td>
-      <td className="text-right">
+      <td className="text-[13px] text-ink-muted">{device.os}</td>
+      <td>
+        <AccessBadge access={device.access} />
+      </td>
+      <td className="text-[13px] text-ink-muted">{device.busy ? "в сеансе" : lastSeenLabel(device, now)}</td>
+      <td className="pr-4 text-right">
         <Button
-          variant={device.online ? "primary" : "secondary"}
+          variant="primary"
           className="min-h-[34px]"
-          disabled
-          title={device.online ? NEEDS_SERVICE : "Компьютер не в сети"}
-          aria-label={`Подключиться к ${device.name}`}
+          disabled={action === "wake"}
+          title={action === "wake" ? NEEDS_SERVICE : undefined}
+          aria-label={`${ACTION_LABELS[action]}: ${device.name}`}
+          onClick={() => navigate(sessionPath(device.id))}
         >
-          Подключиться
+          {ACTION_LABELS[action]}
         </Button>
       </td>
     </tr>
   );
 }
 
-function DeviceTable({ devices, selectedId, now, onSelect }: { devices: Device[]; selectedId: string | null; now: number; onSelect: (id: string) => void }) {
-  return (
-    <Card>
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-left text-xs text-ink-muted">
-            <th className="pb-2 font-semibold">Компьютер</th>
-            <th className="pb-2 font-semibold">Клиент · пользователь</th>
-            <th className="pb-2 font-semibold">Система</th>
-            <th className="pb-2 font-semibold">Доступ</th>
-            <th className="pb-2 font-semibold">Был в сети</th>
-            <th className="pb-2">
-              <span className="sr-only">Действия</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {devices.map((device) => (
-            <DeviceRow key={device.id} device={device} selected={device.id === selectedId} now={now} onSelect={() => onSelect(device.id)} />
-          ))}
-        </tbody>
-      </table>
-      {devices.length === 0 && <p className="py-6 text-center text-sm text-ink-muted">Ничего не найдено</p>}
-    </Card>
-  );
-}
-
-function DevicesView({ devices, now }: { devices: Device[]; now: number }) {
-  const [filters, setFilters] = useState<DeviceFilters>({});
+function DeviceTable({ devices, now }: { devices: Device[]; now: number }) {
+  const [params] = useSearchParams();
+  const [org, setOrg] = useOrg();
+  const [team, setTeam] = useState("");
+  const [onlineOnly, setOnlineOnly] = useState(false);
+  const [unattendedOnly, setUnattendedOnly] = useState(false);
+  const [query, setQuery] = useState(params.get("q") ?? "");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+
   const orgs = useMemo(() => [...new Set(devices.map((d) => d.org))].sort(), [devices]);
-  const selected = devices.find((d) => d.id === selectedId);
+  const teams = useMemo(() => [...new Set(devices.map((d) => d.team))].sort(), [devices]);
+  const shown = filterDevices(devices, { org, team, onlineOnly, unattendedOnly, query });
+  const selected = selectedId ?? shown[0]?.id ?? null;
+
   return (
     <div className="flex flex-wrap items-start gap-5">
-      <div className="flex min-w-0 flex-[999_1_640px] flex-col gap-4">
-        <Filters orgs={orgs} filters={filters} onChange={(patch) => setFilters((current) => ({ ...current, ...patch }))} />
-        <DeviceTable devices={filterDevices(devices, filters)} selectedId={selectedId} now={now} onSelect={setSelectedId} />
-      </div>
-      <aside className="max-w-[380px] flex-[1_1_300px]">
-        {selected ? (
-          <DeviceCard device={selected} now={now} />
-        ) : (
+      <section aria-label="Список устройств" className="min-w-0 flex-[999_1_640px] overflow-hidden rounded-card border border-line bg-white">
+        <div className="flex flex-wrap items-center gap-2 p-4">
+          <Select label="Клиент" value={org} options={withAll(orgs)} onChange={setOrg} className="w-48" />
+          <Select label="Команда" value={team} options={withAll(teams)} onChange={setTeam} className="w-48" />
+          <ChipToggle pressed={onlineOnly} onToggle={() => setOnlineOnly((v) => !v)}>Только в сети</ChipToggle>
+          <ChipToggle pressed={unattendedOnly} onToggle={() => setUnattendedOnly((v) => !v)}>Без присмотра</ChipToggle>
+          <label className="ml-auto">
+            <span className="sr-only">Поиск устройства</span>
+            <input
+              type="search"
+              placeholder="Имя, пользователь или ID"
+              className="h-9 w-56 rounded-control border border-line bg-white px-3 text-sm"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </label>
+          <span className="w-full text-[13px] text-ink-muted">
+            {shown.length} {plural(shown.length, ["устройство", "устройства", "устройств"])} · нажмите строку
+          </span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[820px] text-sm">
+            <thead className="bg-gray-50">
+              <tr className="text-left text-xs uppercase tracking-wide text-ink-muted">
+                <th className="py-2.5 pl-4 font-semibold">Компьютер</th>
+                <th className="font-semibold">Клиент · пользователь</th>
+                <th className="font-semibold">Система</th>
+                <th className="font-semibold">Доступ</th>
+                <th className="font-semibold">Был в сети</th>
+                <th className="pr-4">
+                  <span className="sr-only">Действия</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((device) => (
+                <DeviceRow key={device.id} device={device} selected={device.id === selected} now={now} onSelect={() => setSelectedId(device.id)} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {shown.length === 0 && <p className="py-6 text-center text-sm text-ink-muted">Ничего не найдено</p>}
+      </section>
+      {selected ? (
+        <DeviceCard id={selected} />
+      ) : (
+        <aside className="max-w-[420px] flex-[1_1_340px]">
           <Card>
             <p className="text-sm text-ink-muted">Выберите компьютер в списке, чтобы увидеть подробности.</p>
           </Card>
-        )}
-      </aside>
+        </aside>
+      )}
+    </div>
+  );
+}
+
+function SummaryTiles({ overview }: { overview: Overview }) {
+  const navigate = useNavigate();
+  const percent = onlinePercent(overview.devicesOnline, overview.devicesTotal);
+  const live = overview.live.length;
+  return (
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
+      <ConnectCard compact />
+      <Card>
+        <div className="text-[13px] text-ink-muted">Агенты в сети</div>
+        <div className="text-[28px] font-bold leading-none">
+          {overview.devicesOnline} <span className="text-base font-medium text-ink-muted">из {overview.devicesTotal}</span>
+        </div>
+        <div className="h-1.5 rounded-full bg-gray-100" role="progressbar" aria-label="Доля агентов в сети" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
+          <div className="h-1.5 rounded-full bg-emerald-500" style={{ width: `${percent}%` }} />
+        </div>
+      </Card>
+      <Card>
+        <div className="text-[13px] text-ink-muted">Идут сейчас</div>
+        <div className="text-[28px] font-bold leading-none">
+          {live} {plural(live, ["сеанс", "сеанса", "сеансов"])}
+        </div>
+        <div className="truncate text-[13px] text-ink-muted">{overview.live.map((s) => s.engineer).join(", ") || "никого"}</div>
+      </Card>
+      <Card>
+        <div className="text-[13px] text-ink-muted">Сегодня</div>
+        <div className="text-[28px] font-bold leading-none">
+          {overview.sessionsToday}{" "}
+          <span className="text-base font-medium text-ink-muted">
+            / {Math.floor(overview.minutesToday / 60)} ч {overview.minutesToday % 60} м
+          </span>
+        </div>
+        <div className="text-[13px] text-ink-muted">время уходит в заявки</div>
+      </Card>
+      <section className="flex flex-col gap-3 rounded-card border border-orange-200 bg-orange-50 p-[18px] text-orange-800">
+        <div className="text-[13px]">Без заявки</div>
+        <div className="text-[28px] font-bold leading-none">
+          {overview.noTicketToday} {plural(overview.noTicketToday, ["сеанс", "сеанса", "сеансов"])}
+        </div>
+        <button type="button" className="self-start text-[13px] font-semibold underline" onClick={() => navigate("/sessions")}>
+          Привязать к заявке
+        </button>
+      </section>
     </div>
   );
 }
 
 export function DevicesPage({ now }: { now?: number }) {
   const tick = useNow(30_000, { active: now === undefined });
-  const state = useLoad((api) => api.listDevices());
+  const state = useLoad(async (api) => {
+    const [devices, overview] = await Promise.all([api.listDevices(), api.getOverview()]);
+    return { devices, overview };
+  });
   return (
     <>
-      <h1 className="text-[26px] font-bold">Устройства</h1>
-      <StateView state={state}>{(devices) => <DevicesView devices={devices} now={now ?? tick} />}</StateView>
+      <div>
+        <h1 className="text-[26px] font-bold">Устройства</h1>
+        <p className="mt-1 text-sm text-ink-muted">Компьютеры клиентов с установленным агентом. Подключение пишется в заявку и в учёт времени.</p>
+      </div>
+      <StateView state={state}>
+        {({ devices, overview }) => (
+          <>
+            <SummaryTiles overview={overview} />
+            <DeviceTable devices={devices} now={now ?? tick} />
+          </>
+        )}
+      </StateView>
     </>
   );
 }

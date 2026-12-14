@@ -1,3 +1,5 @@
+import { pad2 } from "./time";
+
 export interface SessionRecord {
   readonly id: string;
   readonly startedAt: number;
@@ -8,6 +10,12 @@ export interface SessionRecord {
   readonly ticket?: string;
   readonly unattended: boolean;
   readonly recorded: boolean;
+  /** Что происходило: «Передано 12 файлов», «Клиент прервал сеанс»… */
+  readonly note?: string;
+  /** Оценка клиента 1–5, если он её поставил. */
+  readonly rating?: number;
+  /** Задачу решили за один сеанс. */
+  readonly firstTimeFix?: boolean;
 }
 
 /** Отметки, которые журнал подсвечивает красным. */
@@ -37,4 +45,80 @@ export function formatDuration(minutes: number): string {
   const rest = minutes % 60;
   if (!hours) return `${rest} мин`;
   return rest ? `${hours} ч ${rest} мин` : `${hours} ч`;
+}
+
+const startOfDay = (at: number): number => {
+  const date = new Date(at);
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+};
+
+const clock = (date: Date): string => `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+
+/** «Сегодня 10:28», «Вчера 18:05» или «10.12 09:45». */
+export function whenLabel(at: number, now: number = Date.now()): string {
+  const date = new Date(at);
+  const today = startOfDay(now);
+  const yesterday = startOfDay(today - 1);
+  if (at >= today) return `Сегодня ${clock(date)}`;
+  if (at >= yesterday) return `Вчера ${clock(date)}`;
+  return `${pad2(date.getDate())}.${pad2(date.getMonth() + 1)} ${clock(date)}`;
+}
+
+export interface SessionStats {
+  readonly count: number;
+  readonly hours: number;
+  readonly firstTimeFixPercent: number | null;
+  readonly averageRating: number | null;
+  readonly attention: number;
+}
+
+const sameMonth = (a: number, b: number): boolean => {
+  const x = new Date(a);
+  const y = new Date(b);
+  return x.getFullYear() === y.getFullYear() && x.getMonth() === y.getMonth();
+};
+
+/** Плитки журнала: всё считается за текущий месяц. */
+export function sessionStats(sessions: readonly SessionRecord[], now: number = Date.now()): SessionStats {
+  const month = sessions.filter((s) => sameMonth(s.startedAt, now));
+  const minutes = month.reduce((sum, s) => sum + s.durationMin, 0);
+  const judged = month.filter((s) => s.firstTimeFix !== undefined);
+  const rated = month.flatMap((s) => (s.rating === undefined ? [] : [s.rating]));
+  return {
+    count: month.length,
+    hours: Math.round((minutes / 60) * 10) / 10,
+    firstTimeFixPercent: judged.length ? Math.round((judged.filter((s) => s.firstTimeFix).length / judged.length) * 100) : null,
+    averageRating: rated.length ? Math.round((rated.reduce((a, b) => a + b, 0) / rated.length) * 10) / 10 : null,
+    attention: month.filter((s) => sessionFlags(s).length > 0).length,
+  };
+}
+
+export interface SessionFilters {
+  engineer?: string;
+  org?: string;
+}
+
+export function filterSessions(sessions: readonly SessionRecord[], filters: SessionFilters): SessionRecord[] {
+  return sessions.filter((s) => (!filters.engineer || s.engineer === filters.engineer) && (!filters.org || s.org === filters.org));
+}
+
+/**
+ * Значение ячейки CSV: кавычки удваиваются, а текст, похожий на формулу,
+ * получает апостроф — чтобы таблица у клиента ничего не выполнила.
+ */
+function csvCell(value: string): string {
+  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  return /[";\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
+/** Выгрузка журнала для клиента: CSV с разделителем «;», как ждёт русский Excel. */
+export function sessionsToCsv(sessions: readonly SessionRecord[]): string {
+  const header = ["Когда", "Инженер", "Компьютер", "Клиент", "Заявка", "Длительность, мин", "Отметки"];
+  const rows = sessions.map((s) => {
+    const date = new Date(s.startedAt);
+    const when = `${pad2(date.getDate())}.${pad2(date.getMonth() + 1)}.${date.getFullYear()} ${clock(date)}`;
+    const marks = [s.note, ...sessionFlags(s).filter((f) => f !== "no-ticket").map((f) => FLAG_LABELS[f])].filter(Boolean).join(", ");
+    return [when, s.engineer, s.device, s.org, s.ticket ?? "без заявки", String(s.durationMin), marks];
+  });
+  return [header, ...rows].map((row) => row.map(csvCell).join(";")).join("\r\n");
 }
