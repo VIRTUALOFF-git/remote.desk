@@ -76,7 +76,7 @@ jobs:
       - name: Установщик
         timeout-minutes: 15
         run: |
-          chmod +x ${{ matrix.package_script }}
+          chmod +x ./apps/desktop/scripts/macos/*.sh
           ${{ matrix.package_script }} "${APP_VERSION}"
 
       - name: Проверка установщика
