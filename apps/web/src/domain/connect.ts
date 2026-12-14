@@ -30,6 +30,24 @@ export function viewerUrl(id: string, base: string = DEFAULT_VIEWER_PATH): strin
   return `${base}?${new URLSearchParams({ id }).toString()}`;
 }
 
+/** Просмотрщик во встроенном режиме — внутри окна сеанса, без своей панели (engine/web/embed.js). */
+export function embeddedViewerUrl(id: string, { viewOnly = false }: { viewOnly?: boolean } = {}): string {
+  const params = new URLSearchParams({ id, embed: "1" });
+  if (viewOnly) params.set("view", "1");
+  return `${DEFAULT_VIEWER_PATH}?${params.toString()}`;
+}
+
+/** ID устройства из адреса окна сеанса: только цифры, пробелы и дефисы убираем. null — это не ID. */
+export function deviceIdFrom(input: string): string | null {
+  const digits = input.replace(/[\s-]+/g, "");
+  return DEVICE_ID.test(digits) ? digits : null;
+}
+
+/** Окно сеанса консоли для компьютера; mode=view — только просмотр. */
+export function sessionWindowUrl(id: string, mode?: "view"): string {
+  return `/session/${encodeURIComponent(id)}${mode ? `?mode=${mode}` : ""}`;
+}
+
 /** Пароль устройства в ядре — ровно 6 символов без пробелов. */
 const DEVICE_PASSWORD = /^\S{6}$/;
 
@@ -39,6 +57,7 @@ export function isDevicePassword(input: string): boolean {
 
 /**
  * Ключ, по которому просмотрщик (engine/web/prefill.js) забирает пароль.
+ * Запись живёт минуту: окно сеанса должно успеть открыться и загрузить просмотрщик.
  * sessionStorage копируется в вкладку, открытую через window.open, и живёт только в ней;
  * просмотрщик стирает запись сразу после чтения.
  */
@@ -60,9 +79,12 @@ export interface LaunchDeps {
   readonly now: number;
 }
 
-/** Открывает просмотрщик и передаёт ему пароль мимо адресной строки. */
+/**
+ * Открывает окно сеанса и передаёт пароль мимо адресной строки.
+ * Встроенный в окно просмотрщик живёт на том же адресе и забирает пароль из того же хранилища вкладки.
+ */
 export function launchViewer({ id, password }: { id: string; password: string }, deps: LaunchDeps): void {
-  const url = viewerUrl(id);
+  const url = sessionWindowUrl(id);
   deps.storage.setItem(HANDOFF_KEY, JSON.stringify({ id, pwd: password.trim(), at: deps.now }));
   const tab = deps.open(url);
   if (!tab) {

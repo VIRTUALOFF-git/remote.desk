@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 import { FIXED_NOW, failingApi, renderWithApi } from "../test/render";
@@ -17,14 +17,73 @@ function renderSession(route: string, api = createMockApi(() => FIXED_NOW)) {
   );
 }
 
+/** Встроенный просмотрщик ядра сообщает окну сеанса своё состояние. */
+function viewerReports(state: Record<string, unknown>) {
+  const frame = screen.getByTitle(/Экран удалённого компьютера/) as HTMLIFrameElement;
+  act(() => {
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        source: frame.contentWindow,
+        origin: window.location.origin,
+        data: { source: "vo-viewer", type: "state", state: { phase: "connected", message: "", tone: "info", channel: null, displays: [], display: 0, viewOnly: false, ...state } },
+      }),
+    );
+  });
+  return frame;
+}
+
+const LIVE_CHANNEL = { route: "relay", rttMs: 38, fps: 30, resolution: "1920×1080", mbps: 4.3 };
+
 describe("session window", () => {
-  it("shows the toolbar, status bar and ticket panel", async () => {
+  it("shows the toolbar, the embedded screen and the ticket panel", async () => {
     renderSession("/session/730%20118%20442");
     expect(await screen.findByRole("heading", { name: /SRV-1C/ })).toBeInTheDocument();
-    expect(screen.getByText(/Здесь будет экран SRV-1C/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Состояние соединения")).toHaveTextContent("мс");
+    const frame = screen.getByTitle(/Экран удалённого компьютера/);
+    expect(frame).toHaveAttribute("src", "/control/?id=730118442&embed=1");
+    expect(screen.getByLabelText("Состояние соединения")).toHaveTextContent("Подключаемся");
     expect(screen.getByRole("tab", { name: "Заявка" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("button", { name: /Файлы/ })).toBeDisabled();
+  });
+
+  it("shows live channel numbers and drives the viewer from the toolbar", async () => {
+    const user = userEvent.setup();
+    renderSession("/session/730%20118%20442");
+    await screen.findByRole("heading", { name: /SRV-1C/ });
+    const frame = viewerReports({ channel: LIVE_CHANNEL, displays: [0, 1] });
+    const post = vi.spyOn(frame.contentWindow as Window, "postMessage");
+    expect(screen.getByLabelText("Состояние соединения")).toHaveTextContent("Через ретранслятор · 38 мс");
+    expect(screen.getByLabelText("Состояние соединения")).toHaveTextContent("1920×1080 · 30 к/с");
+    await user.click(screen.getByRole("button", { name: /Файлы/ }));
+    await user.click(screen.getByRole("button", { name: /Буфер/ }));
+    await user.click(screen.getByRole("button", { name: /Ctrl\+Alt\+Del/ }));
+    await user.click(screen.getByRole("button", { name: "Экран 2" }));
+    const sent = post.mock.calls.map(([message]) => message);
+    expect(sent).toContainEqual({ source: "vo-console", command: "page", value: "files" });
+    expect(sent).toContainEqual({ source: "vo-console", command: "page", value: "clipboard" });
+    expect(sent).toContainEqual({ source: "vo-console", command: "ctrlAltDel" });
+    expect(sent).toContainEqual({ source: "vo-console", command: "display", value: 1 });
+    expect(post.mock.calls.every(([, origin]) => origin === window.location.origin)).toBe(true);
+  });
+
+  it("asks for the device password while the viewer waits for it", async () => {
+    renderSession("/session/730%20118%20442");
+    await screen.findByRole("heading", { name: /SRV-1C/ });
+    viewerReports({ phase: "form", message: "Неверный пароль", tone: "error" });
+    expect(screen.getByLabelText("Состояние соединения")).toHaveTextContent("Неверный пароль");
+  });
+
+  it("ignores messages that do not come from its own viewer", async () => {
+    renderSession("/session/730%20118%20442");
+    await screen.findByRole("heading", { name: /SRV-1C/ });
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          origin: window.location.origin,
+          data: { source: "vo-viewer", type: "state", state: { phase: "connected", message: "", tone: "info", channel: LIVE_CHANNEL, displays: [], display: 0, viewOnly: false } },
+        }),
+      );
+    });
+    expect(screen.getByLabelText("Состояние соединения")).not.toHaveTextContent("38 мс");
   });
 
   it("opens in view-only mode and toggles drawing and the black screen", async () => {
@@ -35,8 +94,33 @@ describe("session window", () => {
     expect(screen.getByText(/Режим рисования/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Чёрный экран/ }));
     expect(screen.getByText(/Идут технические работы/)).toBeInTheDocument();
+    const frame = viewerReports({ viewOnly: true });
+    const post = vi.spyOn(frame.contentWindow as Window, "postMessage");
     await user.click(screen.getByRole("button", { name: /Просмотр/ }));
     expect(screen.queryByText(/Только просмотр/)).not.toBeInTheDocument();
+    expect(post).toHaveBeenCalledWith({ source: "vo-console", command: "viewOnly", value: false }, window.location.origin);
+  });
+
+  it("opens the embedded viewer already in view-only mode", async () => {
+    renderSession("/session/730%20118%20442?mode=view");
+    await screen.findByText(/Только просмотр/);
+    expect(screen.getByTitle(/Экран удалённого компьютера/)).toHaveAttribute("src", "/control/?id=730118442&embed=1&view=1");
+  });
+
+  it("keeps Ctrl+Alt+Del off while the viewer itself is still view-only", async () => {
+    renderSession("/session/730%20118%20442");
+    await screen.findByRole("heading", { name: /SRV-1C/ });
+    viewerReports({ viewOnly: true });
+    expect(screen.getByRole("button", { name: /Ctrl\+Alt\+Del/ })).toBeDisabled();
+  });
+
+  it("puts the viewer into view-only mode as soon as it connects", async () => {
+    renderSession("/session/730%20118%20442?mode=view");
+    await screen.findByText(/Только просмотр/);
+    const frame = screen.getByTitle(/Экран удалённого компьютера/) as HTMLIFrameElement;
+    const post = vi.spyOn(frame.contentWindow as Window, "postMessage");
+    viewerReports({ viewOnly: false });
+    expect(post).toHaveBeenCalledWith({ source: "vo-console", command: "viewOnly", value: true }, window.location.origin);
   });
 
   it("keeps the chat when switching tabs and opens scripts from the toolbar", async () => {
@@ -78,9 +162,37 @@ describe("session window", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("нет связи");
   });
 
-  it("explains when the computer is unknown", async () => {
-    renderSession("/session/000000000");
-    expect(await screen.findByRole("alert")).toHaveTextContent("Не удалось открыть сеанс");
+  it("does not open a session without the journal when the service fails", async () => {
+    renderSession("/session/730%20118%20442", failingApi("getSessionWindow", "сервис недоступен"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Не удалось открыть сеанс: сервис недоступен");
+    expect(screen.queryByTitle(/Экран удалённого компьютера/)).not.toBeInTheDocument();
+  });
+
+  it("rejects an address that is not a device ID", async () => {
+    renderSession("/session/abc");
+    expect(await screen.findByRole("alert")).toHaveTextContent("ID устройства");
+    expect(screen.queryByTitle(/Экран удалённого компьютера/)).not.toBeInTheDocument();
+  });
+
+  it("still connects to a computer that is not in the system, without the journal", async () => {
+    const user = userEvent.setup();
+    renderWithApi(
+      <Routes>
+        <Route path="/session/:deviceId" element={<SessionWindowPage clock={() => FIXED_NOW} />} />
+        <Route path="/" element={<p>Главная открыта</p>} />
+      </Routes>,
+      { route: "/session/000000000" },
+    );
+    expect(await screen.findByRole("heading", { name: /000000000/ })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("не попадёт в журнал");
+    expect(screen.getByTitle(/Экран удалённого компьютера/)).toHaveAttribute("src", "/control/?id=000000000&embed=1");
+    expect(screen.queryByRole("tab", { name: "Заявка" })).not.toBeInTheDocument();
+    const frame = viewerReports({});
+    const post = vi.spyOn(frame.contentWindow as Window, "postMessage");
+    await user.click(screen.getByRole("button", { name: "Завершить сеанс" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Завершить" }));
+    expect(post).toHaveBeenCalledWith({ source: "vo-console", command: "disconnect" }, window.location.origin);
+    expect(await screen.findByText("Главная открыта")).toBeInTheDocument();
   });
 });
 

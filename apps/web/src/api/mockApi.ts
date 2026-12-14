@@ -1,3 +1,4 @@
+import { ApiError } from "./http";
 import type { DeviceDetails, RemoteApi, SecurityOption } from "./types";
 import { overviewAt, recordingFor, sessionWindowFor, sessionsAt } from "./mock/activity";
 import { INITIAL_SECURITY, settingsWith, wallDevice, wallFor } from "./mock/admin";
@@ -18,7 +19,7 @@ export function createMockApi(clock: () => number = Date.now, { signedIn = true 
 
   const findDevice = (id: string): DeviceDetails => {
     const found = devicesAt(clock()).find((d) => d.id === id) ?? (id === GUEST.id ? GUEST : wallDevice(id));
-    if (!found) throw new Error("Компьютер не найден");
+    if (!found) throw new ApiError(404, "Компьютер не найден");
     return found;
   };
 

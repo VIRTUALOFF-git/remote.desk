@@ -17,7 +17,11 @@ export default defineConfig(({ command, mode }) => {
     define: { "import.meta.env.VITE_API": JSON.stringify(api) },
     server: {
       port: 5173,
-      proxy: { "/api": env.VITE_API_PROXY ?? "http://localhost:3000" },
+      proxy: {
+        "/api": env.VITE_API_PROXY ?? "http://localhost:3000",
+        // Просмотрщик ядра для окна сеанса: запустите конфигурацию browser-client (engine/web на 5180).
+        "/control": { target: env.VITE_VIEWER_PROXY ?? "http://127.0.0.1:5180", rewrite: (path) => path.replace(/^\/control/, "") },
+      },
     },
     test: {
       globals: true,

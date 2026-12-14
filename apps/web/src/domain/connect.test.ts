@@ -1,4 +1,4 @@
-import { HANDOFF_KEY, isDevicePassword, launchViewer, parseConnectTarget, viewerUrl } from "./connect";
+import { HANDOFF_KEY, embeddedViewerUrl, isDevicePassword, launchViewer, parseConnectTarget, sessionWindowUrl, viewerUrl } from "./connect";
 
 describe("what the engineer typed in the connect field", () => {
   it("recognises a device ID with or without spaces and dashes", () => {
@@ -32,6 +32,18 @@ describe("viewer address", () => {
   it("uses a different viewer address when configured", () => {
     expect(viewerUrl("184220517", "https://example.test/control/")).toBe("https://example.test/control/?id=184220517");
   });
+
+  it("asks the viewer for the embedded mode inside the session window", () => {
+    expect(embeddedViewerUrl("184220517")).toBe("/control/?id=184220517&embed=1");
+    expect(embeddedViewerUrl("184220517", { viewOnly: true })).toBe("/control/?id=184220517&embed=1&view=1");
+  });
+});
+
+describe("session window address", () => {
+  it("leads to the console's own session window", () => {
+    expect(sessionWindowUrl("184220517")).toBe("/session/184220517");
+    expect(sessionWindowUrl("184 220 517", "view")).toBe("/session/184%20220%20517?mode=view");
+  });
 });
 
 describe("device password", () => {
@@ -44,7 +56,7 @@ describe("device password", () => {
   });
 });
 
-describe("launching the viewer with a password", () => {
+describe("opening the session window with a password", () => {
   function fakeStorage() {
     const map = new Map<string, string>();
     return {
@@ -64,7 +76,7 @@ describe("launching the viewer with a password", () => {
     const assign = vi.fn();
     launchViewer({ id: "184220517", password: " ab12cd " }, { storage, open, assign, now: 5_000 });
 
-    expect(open).toHaveBeenCalledWith("/control/?id=184220517");
+    expect(open).toHaveBeenCalledWith("/session/184220517");
     expect(open.mock.calls[0][0]).not.toContain("ab12cd");
     expect(JSON.parse(seen[0])).toEqual({ id: "184220517", pwd: "ab12cd", at: 5_000 });
     expect(storage.map.has(HANDOFF_KEY)).toBe(false);
@@ -81,7 +93,7 @@ describe("launching the viewer with a password", () => {
     const storage = fakeStorage();
     const assign = vi.fn();
     launchViewer({ id: "184220517", password: "ab12cd" }, { storage, open: () => null, assign, now: 0 });
-    expect(assign).toHaveBeenCalledWith("/control/?id=184220517");
+    expect(assign).toHaveBeenCalledWith("/session/184220517");
     expect(storage.map.has(HANDOFF_KEY)).toBe(true);
   });
 });

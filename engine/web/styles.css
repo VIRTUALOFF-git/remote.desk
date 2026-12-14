@@ -1149,3 +1149,35 @@ select:focus {
 .keyboard-close-btn { min-width: 28px; width: 28px; height: 28px; padding: 0; font-size: 20px; }
 .keyboard-layout { max-height: calc(var(--keyboard-height, 100dvh) - 60px); overflow: auto; overscroll-behavior: contain; touch-action: pan-y; }
 .keyboard-row { flex-shrink: 0; }
+
+/* Встроенный режим (окно сеанса консоли, embed.js): без своей панели и рекламного стартового экрана. */
+.vo-embed body,
+.vo-embed .connection-overlay {
+  background: #0b0f17;
+}
+
+.vo-embed .connection-overlay {
+  border-top: 0;
+  padding: 24px 16px;
+}
+
+.vo-embed .connection-layout {
+  grid-template-columns: minmax(0, 420px);
+  grid-template-areas: "panel";
+  justify-content: center;
+  align-items: center;
+  padding-block: 0;
+}
+
+.vo-embed .connection-layout::before,
+.vo-embed .connection-intro,
+.vo-embed .connection-resources,
+.vo-embed .lang-switch,
+.vo-embed #client-version,
+.vo-embed #panel-collapsed-bar {
+  display: none !important;
+}
+
+.vo-embed .connection-panel {
+  padding-top: clamp(24px, 3.5vw, 40px);
+}

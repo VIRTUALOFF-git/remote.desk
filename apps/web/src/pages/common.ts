@@ -1,3 +1,4 @@
+import { sessionWindowUrl } from "../domain/connect";
 import { pad2 } from "../domain/time";
 
 /** Подсказка на кнопках, которые заработают вместе с сервером пропусков. */
@@ -13,8 +14,7 @@ export function elapsed(startedAt: number, now: number): string {
 }
 
 /** Адрес окна сеанса для компьютера. */
-export const sessionPath = (deviceId: string, mode?: "view"): string =>
-  `/session/${encodeURIComponent(deviceId)}${mode ? `?mode=${mode}` : ""}`;
+export const sessionPath = sessionWindowUrl;
 
 /** Подсказка на кнопках окна сеанса, которые заработают вместе с движком соединения. */
-export const NEEDS_ENGINE = "Заработает, когда окно сеанса подключим к движку соединения";
+export const NEEDS_ENGINE = "Движок соединения пока этого не умеет — появится позже";
