@@ -8,6 +8,8 @@ export default defineConfig({
     globals: true,
     include: ["src/**/*.test.ts", "test/**/*.test.ts"],
     testTimeout: 20_000,
+    // Подъём тестовой базы и хеширование паролей в параллельных файлах бывают небыстрыми.
+    hookTimeout: 30_000,
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],
