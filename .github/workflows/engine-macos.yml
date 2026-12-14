@@ -1,0 +1,103 @@
+# Сборка программы для macOS из кода в engine/ (без готовых программ со стороны).
+# Запуск: вручную (вкладка Actions) или при изменении кода программы.
+# Установщик пока без подписи Apple: при первом запуске macOS попросит
+# подтвердить открытие (Системные настройки → Конфиденциальность и безопасность).
+name: Сборка программы для macOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "feat/**", "fix/**"]
+    paths:
+      - "engine/client/**"
+      - ".github/workflows/engine-macos.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: engine-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: macOS ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            binary_arch: arm64
+            runner: macos-26
+            package_script: ./apps/desktop/scripts/macos/pkg_arm64.sh
+          - arch: x64
+            binary_arch: x86_64
+            runner: macos-26-intel
+            package_script: ./apps/desktop/scripts/macos/pkg_x64.sh
+    env:
+      APP_VERSION: v1.7.10.${{ github.run_number }}
+      MACOSX_DEPLOYMENT_TARGET: "14.0"
+    defaults:
+      run:
+        shell: bash
+        working-directory: engine/client
+    steps:
+      - name: Код
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Xcode 26.6
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.6.app/Contents/Developer
+          xcodebuild -version
+          xcrun --sdk macosx --show-sdk-version
+
+      - name: Кэш зависимостей сборки
+        uses: actions/cache@v5
+        with:
+          path: ~/.xmake/packages
+          key: mac-${{ matrix.arch }}-xmake-${{ hashFiles('engine/client/xmake.lua', 'engine/client/**/xmake.lua', 'engine/client/apps/desktop/xmake/*.lua') }}
+          restore-keys: mac-${{ matrix.arch }}-xmake-
+
+      - name: Установить xmake
+        uses: xmake-io/github-action-setup-xmake@3a1a5dddfc7fa625d9a698738334bf55655a861a # v1.2.5
+        with:
+          xmake-version: "3.1.1"
+
+      - name: Сборка
+        run: |
+          xmake repo -u
+          xmake f -y --target_minver=${MACOSX_DEPLOYMENT_TARGET} --CROSSDESK_VERSION=${APP_VERSION} --USE_CUDA=false
+          xmake b -y crossdesk
+
+      - name: Установщик
+        timeout-minutes: 15
+        run: |
+          chmod +x ./apps/desktop/scripts/macos/*.sh
+          ${{ matrix.package_script }} "${APP_VERSION}"
+
+      - name: Проверка установщика
+        run: |
+          PKG="virtualoff-remote-macos-${{ matrix.arch }}-${APP_VERSION}.pkg"
+          CHECK_DIR="$(mktemp -d "${RUNNER_TEMP}/vo-pkg.XXXXXX")"
+          pkgutil --expand-full "${PKG}" "${CHECK_DIR}/expanded"
+          APP_PATH="$(find "${CHECK_DIR}/expanded" -type d -name 'VIRTUALOFF Remote.app' -print -quit)"
+          if [[ -z "${APP_PATH}" ]]; then
+            echo "В установщике нет VIRTUALOFF Remote.app" >&2
+            exit 1
+          fi
+          ./apps/desktop/scripts/macos/verify_app.sh "${APP_PATH}" "${{ matrix.binary_arch }}"
+          shasum -a 256 "${PKG}" | tee SHA256SUMS.txt
+
+      - name: Сохранить результат
+        uses: actions/upload-artifact@v6
+        with:
+          name: macos-${{ matrix.arch }}-${{ env.APP_VERSION }}
+          path: |
+            engine/client/virtualoff-remote-macos-*.pkg
+            engine/client/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
