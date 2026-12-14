@@ -12,6 +12,7 @@ import { QuickConnectPage } from "./pages/QuickConnectPage";
 import { SessionsPage } from "./pages/SessionsPage";
 import { SessionWindowPage } from "./pages/session/SessionWindowPage";
 import { SettingsPage } from "./pages/settings/SettingsPage";
+import { UnassignedPage } from "./pages/unassigned/UnassignedPage";
 import { WallPage } from "./pages/WallPage";
 
 export function App() {
@@ -28,6 +29,7 @@ export function App() {
               <Route index element={<HomePage />} />
               <Route path="quick" element={<QuickConnectPage />} />
               <Route path="devices" element={<DevicesPage />} />
+              <Route path="unassigned" element={<UnassignedPage />} />
               <Route path="sessions" element={<SessionsPage />} />
               <Route path="wall" element={<WallPage />} />
               {ALL_NAV.filter((item) => item.section).map((item) => (
