@@ -83,6 +83,9 @@ rsync -a --delete \
   --exclude 'README*.md' --exclude CNAME --exclude sitemap.xml --exclude sponsors.js \
   "\$DIR/src/engine/web/" web/
 
+# Папка для программы (её наполняет scripts/publish-app.sh); создаём сами, чтобы владельцем был не root.
+mkdir -p downloads
+
 docker compose config -q
 docker compose up -d --no-build --force-recreate $SERVICES >/dev/null 2>&1
 

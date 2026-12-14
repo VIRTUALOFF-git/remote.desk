@@ -42,6 +42,21 @@ server {
         try_files $uri $uri/ =404;
     }
 
+    # Программа для скачивания: https://PUBLIC_HOST/download/<файл>.
+    # Файлы кладёт scripts/publish-app.sh в ./downloads стека; постоянные имена ведут на свежую версию.
+    location ^~ /download/ {
+        alias /usr/share/nginx/downloads/;
+        autoindex off;
+        default_type application/octet-stream;
+        types {
+            text/plain txt;
+        }
+        add_header Cache-Control "no-cache" always;
+        add_header Content-Disposition "attachment" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+    }
+
     location /assets/ {
         add_header Cache-Control "public, max-age=31536000, immutable" always;
         add_header X-Content-Type-Options nosniff always;
