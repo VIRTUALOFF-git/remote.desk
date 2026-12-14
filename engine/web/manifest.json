@@ -3,7 +3,7 @@
   "short_name": "VIRTUALOFF",
   "description": "Браузерный клиент удалённого рабочего стола: подключение по WebRTC, управление мышью и клавиатурой.",
   "lang": "ru",
-  "start_url": "/",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#f6f7f9",
   "theme_color": "#f6f7f9",

@@ -809,7 +809,7 @@ inline constexpr TranslationRow kTranslationRows[] = {
   {"控制端", {"控制端", "Controller", "Управляющее устройство", "控制端", "操作端末", "제어 기기", "Controller", "Appareil de contrôle", "Controlador", "Controlador", "Denetleyici", "מכשיר שולט"}},
   {"被控端", {"被控端", "Host", "Удалённое устройство", "被控端", "接続先端末", "원격 기기", "Host", "Hôte", "Anfitrión", "Host", "Uzak cihaz", "מכשיר נשלט"}},
   {"信令服务器", {"信令服务器", "Signaling server", "Сервер сигнализации", "信令伺服器", "シグナリングサーバー", "시그널링 서버", "Signalisierungsserver", "Serveur de signalisation", "Servidor de señalización", "Servidor de sinalização", "Sinyal sunucusu", "שרת איתות"}},
-  {"公共服务器", {"公共服务器", "Public server", "Публичный сервер", "公共伺服器", "公開サーバー", "공용 서버", "Öffentlicher Server", "Serveur public", "Servidor público", "Servidor público", "Genel sunucu", "שרת ציבורי"}},
+  {"公共服务器", {"公共服务器", "VIRTUALOFF · remote.virtualoff.ru", "VIRTUALOFF · remote.virtualoff.ru", "公共伺服器", "公開サーバー", "공용 서버", "Öffentlicher Server", "Serveur public", "Servidor público", "Servidor público", "Genel sunucu", "שרת ציבורי"}},
   {"管理", {"管理", "Manage", "Управление", "管理", "管理", "관리", "Verwalten", "Gérer", "Gestionar", "Gerenciar", "Yönet", "ניהול"}},
   {"移除", {"移除", "Remove", "Убрать", "移除", "取り除く", "제거", "Entfernen", "Retirer", "Quitar", "Remover", "Kaldır", "הסרה"}},
   {"名称（可选）", {"名称（可选）", "Name (optional)", "Название (необязательно)", "名稱（選填）", "名前（任意）", "이름(선택)", "Name (optional)", "Nom (facultatif)", "Nombre (opcional)", "Nome (opcional)", "Ad (isteğe bağlı)", "שם (אופציונלי)"}},

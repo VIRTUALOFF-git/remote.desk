@@ -4,6 +4,8 @@ server {
     listen 8444 ssl;
     http2 on;
     server_tokens off;
+    # Перенаправления без внутреннего порта контейнера (8444).
+    absolute_redirect off;
     server_name ${PUBLIC_HOST};
 
     ssl_certificate     /certs/api.crossdesk.cn_bundle.crt;
@@ -12,6 +14,33 @@ server {
 
     root  /usr/share/nginx/html;
     index index.html;
+
+    # Подключение к ПК из браузера: https://PUBLIC_HOST/control/ (веб-клиент ядра, engine/web).
+    # Адрес сервера соединения страница получает из local-config.js, код engine/web не меняем.
+    location = /control {
+        return 301 /control/;
+    }
+
+    location = /control/local-config.js {
+        default_type application/javascript;
+        add_header Cache-Control "no-store" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        return 200 'window.CROSSDESK_CONFIG={signalingUrl:"wss://${PUBLIC_HOST}:${SIGNALING_PORT}",iceServers:[{urls:["stun:${PUBLIC_HOST}:${TURN_PORT}"]}]};';
+    }
+
+    location ^~ /control/ {
+        root /usr/share/nginx/sites;
+        index index.html;
+        sub_filter_once on;
+        sub_filter '<script src="control.js' '<script src="local-config.js"></script><script src="control.js';
+        add_header Cache-Control "no-cache" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options DENY always;
+        add_header Referrer-Policy no-referrer always;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        try_files $uri $uri/ =404;
+    }
 
     location /assets/ {
         add_header Cache-Control "public, max-age=31536000, immutable" always;

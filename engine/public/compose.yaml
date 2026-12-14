@@ -160,28 +160,8 @@ services:
       - ./data/certs:/engine-certs
     logging: *logging
 
-  web:
-    image: "nginx:1.27.3-alpine@sha256:814a8e88df978ade80e584cc5b333144b9372a8e3c98872d07137dbf3b44d0e4"
-    container_name: engine_web
-    restart: unless-stopped
-    security_opt: ["no-new-privileges:true"]
-    depends_on:
-      engine-server:
-        condition: service_healthy
-    entrypoint: *nginx-entrypoint
-    ports:
-      - "${WEB_PORT:-8443}:8443"
-    environment:
-      PUBLIC_HOST: "${PUBLIC_HOST:?Set PUBLIC_HOST in .env}"
-      SIGNALING_PORT: "${SIGNALING_PORT:-9099}"
-      TURN_PORT: "${TURN_PORT:-3478}"
-    volumes:
-      - ./web:/usr/share/nginx/html:ro
-      - ./web.conf.template:/etc/nginx/templates/default.conf.template:ro
-      - ./data/certs:/certs:ro
-    logging: *logging
-
-  # Веб-консоль инженера (apps/web). Исходники кладутся в ./console-src,
+  # Веб-консоль инженера (apps/web) и страница подключения из браузера (/control/).
+  # Исходники консоли кладутся в ./console-src,
   # образ собирается на сервере вместе с тестами.
   console:
     build: ./console-src
@@ -197,8 +177,11 @@ services:
       - "443:8444"
     environment:
       PUBLIC_HOST: "${PUBLIC_HOST:?Set PUBLIC_HOST in .env}"
+      SIGNALING_PORT: "${SIGNALING_PORT:-9099}"
+      TURN_PORT: "${TURN_PORT:-3478}"
     volumes:
       - ./console.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./web:/usr/share/nginx/sites/control:ro
       - ./data/certs:/certs:ro
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/health"]
