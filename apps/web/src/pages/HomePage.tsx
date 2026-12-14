@@ -1,6 +1,8 @@
+import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLoad } from "../api/ApiContext";
 import type { Attention, LiveSession, Organization, Overview } from "../api/types";
+import { parseConnectTarget, viewerUrl, type ConnectTarget } from "../domain/connect";
 import { plural } from "../domain/plural";
 import { Button } from "../ui/Button";
 import { Card, Stat } from "../ui/Card";
@@ -22,23 +24,62 @@ function elapsed(startedAt: number, now: number): string {
   return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 }
 
-function ConnectCard() {
+/** Открывает просмотрщик в новой вкладке, чтобы консоль оставалась под рукой. */
+export type OpenViewer = (url: string) => void;
+
+const openInNewTab: OpenViewer = (url) => {
+  window.open(url, "_blank", "noopener");
+};
+
+const CONNECT_HINT: Record<Exclude<ConnectTarget["kind"], "device">, string> = {
+  empty: "Введите ID устройства — он показан в программе на компьютере клиента.",
+  code: "Это код клиента. Подключение по коду заработает вместе с сервером пропусков — пока введите ID устройства.",
+  name: "Поиск по имени ПК появится вместе с сервисом. Пока введите ID устройства — он показан в программе у клиента.",
+};
+
+function ConnectCard({ openViewer }: { openViewer: OpenViewer }) {
   const navigate = useNavigate();
+  const [value, setValue] = useState("");
+  const [hint, setHint] = useState<string | null>(null);
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const target = parseConnectTarget(value);
+    if (target.kind === "device") {
+      setHint(null);
+      openViewer(viewerUrl(target.id));
+      return;
+    }
+    setHint(CONNECT_HINT[target.kind]);
+  };
+
   return (
     <section className="col-span-full flex flex-col gap-3 rounded-card border border-ink bg-ink p-[18px] text-white lg:col-span-2">
       <label htmlFor="connect-id" className="text-[13px] font-semibold text-gray-300">
         Подключиться
       </label>
-      <form className="flex flex-wrap gap-2" onSubmit={(event) => event.preventDefault()}>
+      <form className="flex flex-wrap gap-2" onSubmit={submit}>
         <input
           id="connect-id"
+          value={value}
+          onChange={(event) => {
+            setValue(event.target.value);
+            setHint(null);
+          }}
+          autoComplete="off"
+          aria-describedby={hint ? "connect-hint" : undefined}
           placeholder="ID устройства, имя ПК или код клиента"
           className="h-[46px] min-w-[200px] flex-1 rounded-control border border-gray-700 bg-gray-800 px-3 text-[15px] text-white placeholder:text-gray-400"
         />
-        <Button type="submit" variant="primary" className="min-h-[46px]" disabled title={NEEDS_SERVICE}>
+        <Button type="submit" variant="primary" className="min-h-[46px]">
           Подключиться
         </Button>
       </form>
+      {hint && (
+        <p id="connect-hint" role="status" className="text-[13px] leading-snug text-gray-300">
+          {hint}
+        </p>
+      )}
       <div className="flex flex-wrap gap-2.5">
         <Button variant="dark" onClick={() => navigate("/quick")}>Создать код для клиента</Button>
         <Button variant="dark" disabled title={NEEDS_SERVICE}>Только показ экрана</Button>
@@ -116,12 +157,12 @@ function AttentionList({ items }: { items: readonly Attention[] }) {
   );
 }
 
-function OverviewView({ data, now }: { data: Overview; now: number }) {
+function OverviewView({ data, now, openViewer }: { data: Overview; now: number; openViewer: OpenViewer }) {
   const orgCount = data.organizations.length;
   return (
     <>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-4">
-        <ConnectCard />
+        <ConnectCard openViewer={openViewer} />
         <Stat
           label="Устройства в сети"
           value={data.devicesOnline}
@@ -148,7 +189,7 @@ function OverviewView({ data, now }: { data: Overview; now: number }) {
   );
 }
 
-export function HomePage({ now }: { now?: number }) {
+export function HomePage({ now, openViewer = openInNewTab }: { now?: number; openViewer?: OpenViewer }) {
   const tick = useNow(30_000, { active: now === undefined });
   const state = useLoad((api) => api.getOverview());
   return (
@@ -157,7 +198,7 @@ export function HomePage({ now }: { now?: number }) {
         <h1 className="text-[26px] font-bold">Главная</h1>
         <p className="mt-1 text-sm text-ink-muted">Найдите компьютер и подключитесь, или создайте код для клиента.</p>
       </div>
-      <StateView state={state}>{(data) => <OverviewView data={data} now={now ?? tick} />}</StateView>
+      <StateView state={state}>{(data) => <OverviewView data={data} now={now ?? tick} openViewer={openViewer} />}</StateView>
     </>
   );
 }

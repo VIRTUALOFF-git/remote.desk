@@ -31,6 +31,36 @@ describe("home", () => {
     expect(screen.getByText("00:14")).toBeInTheDocument();
   });
 
+  it("opens the viewer with the device ID typed in the connect field", async () => {
+    const user = userEvent.setup();
+    const openViewer = vi.fn();
+    renderWithApi(<HomePage now={FIXED_NOW} openViewer={openViewer} />);
+    await user.type(await screen.findByLabelText("Подключиться"), "184 220 517");
+    await user.click(screen.getByRole("button", { name: "Подключиться" }));
+    expect(openViewer).toHaveBeenCalledWith("/control?id=184220517");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("explains why a PC name or client code cannot be used yet", async () => {
+    const user = userEvent.setup();
+    const openViewer = vi.fn();
+    renderWithApi(<HomePage now={FIXED_NOW} openViewer={openViewer} />);
+    const field = await screen.findByLabelText("Подключиться");
+
+    await user.type(field, "ACC-PC01{Enter}");
+    expect(screen.getByRole("status")).toHaveTextContent(/по имени/);
+
+    await user.clear(field);
+    await user.type(field, "482913{Enter}");
+    expect(screen.getByRole("status")).toHaveTextContent(/код клиента/i);
+
+    await user.clear(field);
+    await user.type(field, "{Enter}");
+    expect(screen.getByRole("status")).toHaveTextContent(/Введите ID/);
+
+    expect(openViewer).not.toHaveBeenCalled();
+  });
+
   it("shows an error instead of an empty page when loading fails", async () => {
     const broken: RemoteApi = {
       getOverview: () => Promise.reject(new Error("сервис недоступен")),
