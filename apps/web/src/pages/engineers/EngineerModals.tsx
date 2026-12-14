@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useApi } from "../../api/ApiContext";
 import { ROLE_LABELS, type Engineer, type Role } from "../../api/types";
 import { newEngineerProblem, passwordProblem } from "../../domain/forms";
@@ -53,15 +53,20 @@ function FormModal({ title, action, busy, error, onClose, onSubmit, children }: 
 function useSubmit(run: () => Promise<void>, check: () => string | null) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // Ref, а не состояние: два Enter подряд приходят раньше, чем React перерисует форму.
+  const sending = useRef(false);
   const submit = async () => {
+    if (sending.current) return;
     const problem = check();
     if (problem) return setError(problem);
+    sending.current = true;
     setBusy(true);
     setError("");
     try {
       await run();
     } catch (failure) {
       setError(errorMessage(failure));
+      sending.current = false;
       setBusy(false);
     }
   };

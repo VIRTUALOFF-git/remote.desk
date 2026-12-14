@@ -39,12 +39,23 @@ interface Located {
 }
 
 export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions = {}): RemoteApi {
-  const http = createHttp(options);
-  const fallback = createMockApi(clock);
   /** Значения кодов, выданных в этой вкладке: сервис показывает код только один раз. */
   const knownCodes = new Map<string, string>();
   /** Какой сеанс открыт из окна сеанса для компьютера (ключ — ID компьютера). */
   const openSessions = new Map<string, string>();
+  /** Выход или истёкший вход: то, что помнили для прежнего инженера, следующему не достаётся. */
+  const forget = () => {
+    knownCodes.clear();
+    openSessions.clear();
+  };
+  const http = createHttp({
+    ...options,
+    onUnauthorized: () => {
+      forget();
+      options.onUnauthorized?.();
+    },
+  });
+  const fallback = createMockApi(clock);
   /** Окно, которое уже открывается: повторный запрос не заводит второй сеанс. */
   const opening = new Map<string, Promise<SessionWindow>>();
 
@@ -120,7 +131,13 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
         sessionId = (await findOwnOpenSession(device.id, engineer.id))?.id;
       }
       if (!sessionId) throw new ApiError(409, "Открытый сеанс не найден");
-      await http.post(`/sessions/${seg(sessionId)}/end`, { billMinutes, note: note.trim() || undefined });
+      try {
+        await http.post(`/sessions/${seg(sessionId)}/end`, { billMinutes, note: note.trim() || undefined });
+      } catch (error) {
+        // Сеанс уже закончен или его нет — запомненный id больше не нужен.
+        if (error instanceof ApiError && (error.status === 404 || error.status === 409)) openSessions.delete(deviceId);
+        throw error;
+      }
       openSessions.delete(deviceId);
     },
 
@@ -130,7 +147,11 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
 
     login: async (login, password) => toProfile(await http.post<ServerEngineer>("/auth/login", { login, password })),
     logout: async () => {
-      await http.post("/auth/logout");
+      try {
+        await http.post("/auth/logout");
+      } finally {
+        forget();
+      }
     },
 
     listEngineers: async () => (await http.get<ServerEngineerView[]>("/engineers")).map(toEngineer),

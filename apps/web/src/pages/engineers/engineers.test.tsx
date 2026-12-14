@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "../../App";
 import { createMockApi } from "../../api/mockApi";
@@ -110,5 +110,22 @@ describe("engineers", () => {
     await user.click(within(dialog).getByRole("button", { name: "Сохранить" }));
     expect(setPassword).toHaveBeenCalledWith("e-3", "1234567890");
     expect(await screen.findByRole("status")).toHaveTextContent("Пароль для Олег П. изменён");
+  });
+
+  it("adds one engineer even if the form is sent twice at once", async () => {
+    const api = createMockApi(() => FIXED_NOW);
+    const create = vi.spyOn(api, "createEngineer").mockImplementation(() => new Promise(() => undefined));
+    const { user } = await openPage(api);
+    await user.click(screen.getByRole("button", { name: /Добавить инженера/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Новый инженер" });
+    await user.type(within(dialog).getByLabelText("Логин"), "novikov");
+    await user.type(within(dialog).getByLabelText("Имя"), "Новиков Н.");
+    await user.type(within(dialog).getByLabelText("Пароль"), "пароль-новикова-1");
+    const form = dialog.querySelector("form") as HTMLFormElement;
+    act(() => {
+      fireEvent.submit(form);
+      fireEvent.submit(form);
+    });
+    expect(create).toHaveBeenCalledTimes(1);
   });
 });

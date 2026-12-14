@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "../../App";
 import { createMockApi } from "../../api/mockApi";
@@ -99,5 +99,38 @@ describe("unassigned devices", () => {
     const row = within(list).getByText("DESKTOP-7K2M").closest("tr") as HTMLElement;
     await user.click(within(row).getByRole("button", { name: /^Организация/ }));
     expect(await within(row).findByRole("option", { name: "ООО «Новая»" })).toBeInTheDocument();
+  });
+
+  it("creates one organization even if the form is sent twice at once (double Enter)", async () => {
+    const api = createMockApi(() => FIXED_NOW);
+    const create = vi.spyOn(api, "createOrganization");
+    const { user } = await openPage(api);
+    await user.click(screen.getByRole("button", { name: "Новая организация" }));
+    const dialog = await screen.findByRole("dialog", { name: "Новая организация" });
+    await user.type(within(dialog).getByLabelText("Название"), "ООО «Дубль»");
+    const form = within(dialog).getByLabelText("Название").closest("form") as HTMLFormElement;
+    act(() => {
+      fireEvent.submit(form);
+      fireEvent.submit(form);
+    });
+    expect(await screen.findByRole("status")).toHaveTextContent("ООО «Дубль»");
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it("adds one PC even if the form is sent twice at once", async () => {
+    const api = createMockApi(() => FIXED_NOW);
+    const add = vi.spyOn(api, "addDevice").mockImplementation(() => new Promise(() => undefined));
+    const { user } = await openPage(api);
+    await user.click(screen.getByRole("button", { name: "Добавить ПК по ID" }));
+    const dialog = await screen.findByRole("dialog");
+    const form = dialog.querySelector("form") as HTMLFormElement;
+    await user.type(within(dialog).getByLabelText("ID компьютера"), "123 456 789");
+    await user.type(within(dialog).getByLabelText("Имя компьютера"), "ПК-1");
+    await choose(user, dialog, /^Организация/, "ООО «Пример»");
+    act(() => {
+      fireEvent.submit(form);
+      fireEvent.submit(form);
+    });
+    expect(add).toHaveBeenCalledTimes(1);
   });
 });

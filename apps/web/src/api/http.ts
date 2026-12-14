@@ -100,7 +100,10 @@ export function createHttp({ baseUrl = "/api", fetch: send = globalThis.fetch.bi
     const envelope = await readEnvelope(response);
     if (response.status === 401) onUnauthorized?.();
     if (!response.ok || envelope?.success === false) throw toError(response.status, envelope?.error);
-    return (envelope?.data ?? null) as T;
+    if (envelope === null && response.status === 204) return null as T;
+    // Ответ не от сервиса (например, страница вместо API) — не выдаём его за данные.
+    if (envelope?.success !== true) throw new ApiError(502, errorText(502));
+    return (envelope.data ?? null) as T;
   };
 
   return {

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useApi } from "../../api/ApiContext";
 import type { OrgRef } from "../../api/types";
 import { Button } from "../../ui/Button";
@@ -11,16 +11,21 @@ export function NewOrgModal({ onClose, onCreated }: { onClose: () => void; onCre
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // Ref, а не состояние: два Enter подряд приходят раньше, чем React перерисует форму.
+  const sending = useRef(false);
 
   const submit = async (event?: FormEvent) => {
     event?.preventDefault();
+    if (sending.current) return;
     if (!name.trim()) return setError("Введите название организации");
+    sending.current = true;
     setBusy(true);
     setError("");
     try {
       onCreated(await api.createOrganization(name.trim()));
     } catch (failure) {
       setError(errorMessage(failure));
+      sending.current = false;
       setBusy(false);
     }
   };

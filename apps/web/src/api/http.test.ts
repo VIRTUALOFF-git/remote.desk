@@ -68,6 +68,15 @@ describe("http client", () => {
     await expect(http.get("/devices")).rejects.toMatchObject({ status: 200, message: errorText(500) });
   });
 
+  it("treats a 200 reply that is not the service envelope (e.g. index.html) as an error", async () => {
+    const page = new Response("<!doctype html><html></html>", { status: 200, headers: { "Content-Type": "text/html" } });
+    await expect(setup(page).http.get("/devices")).rejects.toMatchObject({ status: 502, message: errorText(502) });
+  });
+
+  it("treats JSON without success: true as an error", async () => {
+    await expect(setup(reply(200, { data: [1] })).http.get("/devices")).rejects.toMatchObject({ status: 502 });
+  });
+
   it("reports that the service cannot be reached", async () => {
     const { http } = setup(new TypeError("Failed to fetch"));
     await expect(http.get("/devices")).rejects.toMatchObject({ status: 0, message: errorText(0) });

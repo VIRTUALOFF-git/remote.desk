@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useApi } from "../../api/ApiContext";
 import type { DeviceKind, OrgRef } from "../../api/types";
 import { newDeviceProblem } from "../../domain/forms";
@@ -23,11 +23,15 @@ export function AddDeviceModal({ orgs, onClose, onAdded }: { orgs: readonly OrgR
   const [kind, setKind] = useState<DeviceKind>("workstation");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // Ref, а не состояние: два Enter подряд приходят раньше, чем React перерисует форму.
+  const sending = useRef(false);
 
   const submit = async (event?: FormEvent) => {
     event?.preventDefault();
     const problem = newDeviceProblem({ engineId, name, organizationId });
+    if (sending.current) return;
     if (problem) return setError(problem);
+    sending.current = true;
     setBusy(true);
     setError("");
     try {
@@ -35,6 +39,7 @@ export function AddDeviceModal({ orgs, onClose, onAdded }: { orgs: readonly OrgR
       onAdded(name.trim());
     } catch (failure) {
       setError(errorMessage(failure));
+      sending.current = false;
       setBusy(false);
     }
   };
