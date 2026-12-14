@@ -42,6 +42,11 @@ server {
         try_files $uri $uri/ =404;
     }
 
+    # Сама папка без имени файла ведёт на страницу скачивания (её рисует консоль по адресу /download).
+    location = /download/ {
+        return 301 /download;
+    }
+
     # Программа для скачивания: https://PUBLIC_HOST/download/<файл>.
     # Файлы кладёт scripts/publish-app.sh в ./downloads стека; постоянные имена ведут на свежую версию.
     location ^~ /download/ {

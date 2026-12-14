@@ -9,11 +9,16 @@ const VARIANTS: Record<Variant, string> = {
   danger: "bg-red-600 border-red-600 text-white hover:bg-red-700 hover:border-red-700",
 };
 
+/** Классы кнопки — и для ссылок, которые должны выглядеть как кнопка (например, «Скачать»). */
+export function buttonClass(variant: Variant = "secondary", className = ""): string {
+  return `inline-flex min-h-10 items-center justify-center gap-2 rounded-control border px-3.5 text-[13px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${className}`;
+}
+
 export function Button({ variant = "secondary", className = "", type = "button", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
   return (
     <button
       type={type}
-      className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-control border px-3.5 text-[13px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${className}`}
+      className={buttonClass(variant, className)}
       {...props}
     />
   );

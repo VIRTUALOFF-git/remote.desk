@@ -3,6 +3,7 @@ import { AppLayout } from "./layout/AppLayout";
 import { ALL_NAV } from "./layout/navigation";
 import { OrgProvider } from "./layout/OrgContext";
 import { DevicesPage } from "./pages/DevicesPage";
+import { DownloadPage } from "./pages/DownloadPage";
 import { HomePage } from "./pages/HomePage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { QuickConnectPage } from "./pages/QuickConnectPage";
@@ -17,6 +18,8 @@ export function App() {
       <Routes>
         {/* Окно сеанса — на весь экран, без меню. */}
         <Route path="session/:deviceId" element={<SessionWindowPage />} />
+        {/* Открытая страница для клиентов — без меню консоли. */}
+        <Route path="download" element={<DownloadPage />} />
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
           <Route path="quick" element={<QuickConnectPage />} />

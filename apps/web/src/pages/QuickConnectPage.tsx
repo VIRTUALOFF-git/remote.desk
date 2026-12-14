@@ -23,7 +23,7 @@ const CLIENT_TEXT: Record<QuickMethod, { text: string; button: string; hint: str
   program: {
     text: "Скачайте программу помощи. Устанавливать её не нужно: она закроется после сеанса, и на компьютере ничего не останется.",
     button: "Скачать для Windows",
-    hint: "Есть версии для macOS и Linux.",
+    hint: "Есть версия для Mac.",
   },
   keep: {
     text: "Инженер предлагает установить постоянную помощь: в следующий раз не нужны коды. Каждое подключение — только с вашего разрешения.",
@@ -136,6 +136,12 @@ function ClientPreview({ method, link, code, engineer }: { method: QuickMethod; 
       </div>
       {method !== "view-only" && (
         <>
+          <p className="text-[13px] text-ink-muted">
+            Пока клиентская страница по коду не готова, программу можно дать прямой ссылкой:{" "}
+            <a href="/download" target="_blank" rel="noopener" className="font-medium text-brand-darker underline underline-offset-2">
+              {`${window.location.host}/download`}
+            </a>
+          </p>
           <div className="text-xs font-bold uppercase tracking-wide text-ink-muted">Программа помощи на компьютере клиента</div>
           <div className="max-w-[460px] overflow-hidden rounded-card bg-white shadow-xl" aria-hidden="true">
             <div className="flex items-center gap-2 bg-ink px-3.5 py-2.5 text-[13px] font-semibold text-white">

@@ -1,25 +1,10 @@
 import { NavLink } from "react-router-dom";
 import { useLoad } from "../api/ApiContext";
 import { agoLabel } from "../domain/time";
+import { Logo } from "../ui/Logo";
 import { useNow } from "../ui/useNow";
 import { ADMIN_NAV, MAIN_NAV, type NavItem } from "./navigation";
 
-function Logo() {
-  return (
-    <div className="flex items-center gap-2.5 px-3 pb-5 pt-1">
-      <div className="grid h-[34px] w-[34px] place-items-center rounded-control bg-brand">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" aria-hidden="true">
-          <rect x="2" y="4" width="20" height="13" rx="2" />
-          <path d="M8 21h8M12 17v4M7 10.5h4M13 10.5h4M15 8.5l2 2-2 2" />
-        </svg>
-      </div>
-      <div>
-        <div className="text-[15px] font-bold">VIRTUALOFF</div>
-        <div className="text-xs text-ink-muted">Remote</div>
-      </div>
-    </div>
-  );
-}
 
 function NavEntry({ item }: { item: NavItem }) {
   return (
@@ -62,7 +47,7 @@ function IntegrationStatus() {
 export function Sidebar() {
   return (
     <nav aria-label="Разделы" className="flex w-[232px] flex-none flex-col gap-0.5 border-r border-line bg-white px-3 py-5">
-      <Logo />
+      <Logo className="px-3 pb-5 pt-1" />
       {MAIN_NAV.map((item) => (
         <NavEntry key={item.path} item={item} />
       ))}
