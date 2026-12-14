@@ -4,6 +4,7 @@ import request from "supertest";
 import { hashPassword } from "../src/auth/password";
 import { createApp } from "../src/create-app";
 import { devices, engineers, journal } from "../src/db/schema";
+import { EngineSyncService } from "../src/devices/engine-sync/engine-sync";
 import { createTestDb, type TestDb } from "./db";
 
 const NOW = new Date("2026-12-14T10:00:00Z");
@@ -47,6 +48,10 @@ beforeAll(async () => {
 afterAll(async () => {
   await app.close();
   await t.close();
+});
+
+test("без настроек служебного API синхронизация подключена, но выключена", async () => {
+  await expect(app.get(EngineSyncService).runOnce()).resolves.toBeNull();
 });
 
 describe("организации", () => {
