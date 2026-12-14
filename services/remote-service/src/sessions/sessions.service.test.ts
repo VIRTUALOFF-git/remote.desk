@@ -1,0 +1,235 @@
+import { ConflictException, ForbiddenException, NotFoundException } from "@nestjs/common";
+import { desc, eq } from "drizzle-orm";
+import { createTestDb, type TestDb } from "../../test/db";
+import { addDevice, addEngineer, addOrganization, testClock } from "../../test/fixtures";
+import type { CurrentEngineer } from "../auth/auth.service";
+import { journal, remoteSessions } from "../db/schema";
+import { SESSION_AUTO_CLOSE_MS, SessionsService } from "./sessions.service";
+
+const START = new Date("2026-12-14T09:00:00Z");
+const HOUR = 60 * 60 * 1000;
+const clock = testClock(START);
+
+let t: TestDb;
+let service: SessionsService;
+let worker: CurrentEngineer;
+let colleague: CurrentEngineer;
+let senior: CurrentEngineer;
+let admin: CurrentEngineer;
+let workstation: string;
+let server: string;
+let serverStrict: string;
+let unassigned: string;
+
+beforeAll(async () => {
+  t = await createTestDb();
+  service = new SessionsService(t.db, clock);
+  worker = await addEngineer(t.db, "worker", "Иван Рабочий");
+  colleague = await addEngineer(t.db, "colleague", "Коллега");
+  senior = await addEngineer(t.db, "senior", "Старший", "senior");
+  admin = await addEngineer(t.db, "admin", "Админ", "admin");
+  const open = await addOrganization(t.db, "ООО Ромашка", "unattended-servers");
+  const strict = await addOrganization(t.db, "ООО Строгая", "always");
+  workstation = await addDevice(t.db, "111", "БУХ-01", open);
+  server = await addDevice(t.db, "222", "SRV-01", open, "server");
+  serverStrict = await addDevice(t.db, "333", "SRV-02", strict, "server");
+  unassigned = await addDevice(t.db, "444", "Новый ПК", null);
+});
+afterAll(() => t.close());
+
+async function lastJournal() {
+  const [row] = await t.db.select().from(journal).orderBy(desc(journal.id)).limit(1);
+  return row;
+}
+
+describe("начало сеанса", () => {
+  test("с согласия клиента: сеанс с именами и запись в журнал", async () => {
+    clock.set(START);
+    const session = await service.start(worker, { deviceId: workstation, ticket: "SD-1" }, "192.0.2.1");
+    expect(session).toMatchObject({
+      deviceId: workstation,
+      deviceName: "БУХ-01",
+      organizationName: "ООО Ромашка",
+      engineerId: worker.id,
+      engineerName: "Иван Рабочий",
+      kind: "agent",
+      ticket: "SD-1",
+      startedAt: START.toISOString(),
+      endedAt: null,
+      billMinutes: null,
+      note: null,
+    });
+    expect(await lastJournal()).toMatchObject({
+      action: "session.started",
+      engineerId: worker.id,
+      targetType: "session",
+      targetId: session.id,
+      ip: "192.0.2.1",
+      details: { deviceId: workstation, unattended: false },
+    });
+  });
+
+  test("к неразобранному устройству — без организации", async () => {
+    const session = await service.start(worker, { deviceId: unassigned }, null);
+    expect(session).toMatchObject({ organizationName: null, ticket: null });
+  });
+
+  test("неизвестное устройство — 404", async () => {
+    await expect(
+      service.start(worker, { deviceId: "00000000-0000-4000-8000-000000000000" }, null),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  test("без присмотра без права — 403 и отказ в журнале", async () => {
+    await expect(service.start(worker, { deviceId: server, unattended: true }, "192.0.2.2")).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(await lastJournal()).toMatchObject({
+      action: "session.denied",
+      engineerId: worker.id,
+      targetType: "device",
+      targetId: server,
+      details: { reason: "no-permission" },
+    });
+  });
+
+  test("без присмотра к рабочей станции — 403", async () => {
+    await expect(service.start(senior, { deviceId: workstation, unattended: true }, null)).rejects.toThrow(
+      /только к серверам/,
+    );
+    expect((await lastJournal()).details).toEqual({ reason: "not-server" });
+  });
+
+  test("без присмотра к серверу организации без такого правила — 403", async () => {
+    await expect(service.start(senior, { deviceId: serverStrict, unattended: true }, null)).rejects.toThrow(
+      /не разрешено/,
+    );
+    expect((await lastJournal()).details).toEqual({ reason: "organization-policy" });
+  });
+
+  test("без присмотра к неразобранному серверу — 403", async () => {
+    const lonely = await addDevice(t.db, "555", "SRV-?", null, "server");
+    await expect(service.start(admin, { deviceId: lonely, unattended: true }, null)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+  });
+
+  test("старший без присмотра к серверу разрешённой организации — можно", async () => {
+    const session = await service.start(senior, { deviceId: server, unattended: true }, null);
+    expect(session.deviceName).toBe("SRV-01");
+    expect((await lastJournal()).details).toEqual({ deviceId: server, unattended: true });
+  });
+});
+
+describe("конец сеанса", () => {
+  test("начавший заканчивает с минутами и заметкой; второй раз — 409", async () => {
+    clock.set(START);
+    const session = await service.start(worker, { deviceId: workstation }, null);
+    clock.advance(HOUR);
+    const ended = await service.end(worker, session.id, { billMinutes: 30, note: "Принтер" }, "192.0.2.3");
+    expect(ended).toMatchObject({
+      endedAt: new Date(START.getTime() + HOUR).toISOString(),
+      billMinutes: 30,
+      note: "Принтер",
+    });
+    expect(await lastJournal()).toMatchObject({
+      action: "session.ended",
+      engineerId: worker.id,
+      targetId: session.id,
+      details: { billMinutes: 30 },
+    });
+    await expect(service.end(worker, session.id, {}, null)).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  test("чужой сеанс инженер не заканчивает — 403", async () => {
+    const session = await service.start(worker, { deviceId: workstation }, null);
+    await expect(service.end(colleague, session.id, {}, null)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  test("админ может закончить чужой сеанс", async () => {
+    const session = await service.start(worker, { deviceId: workstation }, null);
+    const ended = await service.end(admin, session.id, {}, null);
+    expect(ended.endedAt).not.toBeNull();
+    expect(ended.billMinutes).toBeNull();
+  });
+
+  test("неизвестный сеанс — 404", async () => {
+    await expect(
+      service.end(worker, "00000000-0000-4000-8000-000000000000", {}, null),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
+describe("список сеансов", () => {
+  let fresh: TestDb;
+  let list: SessionsService;
+  let a: CurrentEngineer;
+  let b: CurrentEngineer;
+  let d1: string;
+  let d2: string;
+
+  beforeAll(async () => {
+    fresh = await createTestDb();
+    const c = testClock(START);
+    list = new SessionsService(fresh.db, c);
+    a = await addEngineer(fresh.db, "a", "Анна");
+    b = await addEngineer(fresh.db, "b", "Борис");
+    const org = await addOrganization(fresh.db, "Орг");
+    d1 = await addDevice(fresh.db, "1", "ПК-1", org);
+    d2 = await addDevice(fresh.db, "2", "ПК-2", org);
+    for (const [who, device] of [
+      [a, d1],
+      [b, d1],
+      [a, d2],
+    ] as const) {
+      await list.start(who, { deviceId: device }, null);
+      c.advance(HOUR);
+    }
+  });
+  afterAll(() => fresh.close());
+
+  test("новые сверху", async () => {
+    const rows = await list.list({ limit: 50 });
+    expect(rows.map((r) => [r.engineerName, r.deviceName])).toEqual([
+      ["Анна", "ПК-2"],
+      ["Борис", "ПК-1"],
+      ["Анна", "ПК-1"],
+    ]);
+  });
+
+  test("фильтры по устройству, инженеру и времени, limit", async () => {
+    expect(await list.list({ limit: 50, deviceId: d1 })).toHaveLength(2);
+    expect(await list.list({ limit: 50, engineerId: b.id })).toHaveLength(1);
+    expect(await list.list({ limit: 50, deviceId: d1, engineerId: a.id })).toHaveLength(1);
+    const from = new Date(START.getTime() + HOUR);
+    const to = new Date(START.getTime() + 2 * HOUR);
+    expect((await list.list({ limit: 50, from, to })).map((r) => r.engineerName)).toEqual(["Анна", "Борис"]);
+    expect(await list.list({ limit: 1 })).toHaveLength(1);
+  });
+});
+
+describe("автозакрытие", () => {
+  test("закрывает незакрытые старше 12 часов, остальные не трогает", async () => {
+    clock.set(START);
+    const old = await service.start(worker, { deviceId: workstation }, null);
+    clock.advance(2 * HOUR);
+    const young = await service.start(worker, { deviceId: workstation }, null);
+    clock.set(new Date(START.getTime() + SESSION_AUTO_CLOSE_MS + HOUR));
+
+    const closed = await service.autoCloseStale();
+    expect(closed).toBeGreaterThanOrEqual(1);
+
+    const [oldRow] = await t.db.select().from(remoteSessions).where(eq(remoteSessions.id, old.id));
+    const [youngRow] = await t.db.select().from(remoteSessions).where(eq(remoteSessions.id, young.id));
+    expect(oldRow.endedAt).toEqual(clock.now());
+    expect(youngRow.endedAt).toBeNull();
+
+    const entries = await t.db.select().from(journal).where(eq(journal.targetId, old.id));
+    expect(entries.find((e) => e.action === "session.auto_closed")).toMatchObject({
+      engineerId: null,
+      targetType: "session",
+      details: { engineerId: worker.id },
+    });
+    expect(await service.autoCloseStale()).toBe(0);
+  });
+});

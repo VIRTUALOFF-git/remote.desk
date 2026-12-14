@@ -16,7 +16,15 @@ export type JournalAction =
   | "device.created"
   | "device.updated"
   | "device.assigned"
-  | "device.imported";
+  | "device.imported"
+  // Сеансы, коды быстрого подключения.
+  | "session.started"
+  | "session.ended"
+  | "session.auto_closed"
+  | "session.denied"
+  | "quick_code.issued"
+  | "quick_code.redeemed"
+  | "quick_code.redeem_failed";
 
 export interface JournalEntry {
   readonly engineerId: string | null;

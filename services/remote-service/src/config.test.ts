@@ -2,40 +2,51 @@ import { engineAdmin, loadConfig, migrationUrl } from "./config";
 
 const URL = "postgres://u:p@localhost:5432/remote";
 const OWNER_URL = "postgres://owner:p@localhost:5432/remote";
+const SECRET = "s".repeat(32);
+const BASE = { DATABASE_URL: URL, QUICK_CODE_SECRET: SECRET };
 
 describe("loadConfig", () => {
   test("берёт значения по умолчанию", () => {
-    expect(loadConfig({ DATABASE_URL: URL })).toEqual({
+    expect(loadConfig(BASE)).toEqual({
       DATABASE_URL: URL,
       PORT: 3000,
       COOKIE_SECURE: true,
+      QUICK_CODE_SECRET: SECRET,
     });
   });
 
   test("читает порт и выключенный Secure", () => {
-    const config = loadConfig({ DATABASE_URL: URL, PORT: "3100", COOKIE_SECURE: "false" });
+    const config = loadConfig({ ...BASE, PORT: "3100", COOKIE_SECURE: "false" });
     expect(config.PORT).toBe(3100);
     expect(config.COOKIE_SECURE).toBe(false);
   });
 
   test("без строки подключения падает сразу", () => {
-    expect(() => loadConfig({})).toThrow();
+    expect(() => loadConfig({ QUICK_CODE_SECRET: SECRET })).toThrow();
+  });
+
+  test("без секрета кодов быстрого подключения падает сразу", () => {
+    expect(() => loadConfig({ DATABASE_URL: URL })).toThrow(/QUICK_CODE_SECRET/);
+  });
+
+  test("секрет кодов короче 32 символов — ошибка", () => {
+    expect(() => loadConfig({ DATABASE_URL: URL, QUICK_CODE_SECRET: "s".repeat(31) })).toThrow(/QUICK_CODE_SECRET/);
   });
 
   test("неверный порт — ошибка", () => {
-    expect(() => loadConfig({ DATABASE_URL: "postgres://u:p@h:5432/d", PORT: "70000" })).toThrow();
+    expect(() => loadConfig({ ...BASE, PORT: "70000" })).toThrow();
   });
 
   test("читает отдельную строку для миграций", () => {
-    expect(loadConfig({ DATABASE_URL: URL, MIGRATION_DATABASE_URL: OWNER_URL }).MIGRATION_DATABASE_URL).toBe(OWNER_URL);
+    expect(loadConfig({ ...BASE, MIGRATION_DATABASE_URL: OWNER_URL }).MIGRATION_DATABASE_URL).toBe(OWNER_URL);
   });
 
   test("пустая строка для миграций — как не заданная", () => {
-    expect(loadConfig({ DATABASE_URL: URL, MIGRATION_DATABASE_URL: "" })).not.toHaveProperty("MIGRATION_DATABASE_URL");
+    expect(loadConfig({ ...BASE, MIGRATION_DATABASE_URL: "" })).not.toHaveProperty("MIGRATION_DATABASE_URL");
   });
 
   test("неверная строка для миграций — ошибка", () => {
-    expect(() => loadConfig({ DATABASE_URL: URL, MIGRATION_DATABASE_URL: "не-адрес" })).toThrow();
+    expect(() => loadConfig({ ...BASE, MIGRATION_DATABASE_URL: "не-адрес" })).toThrow();
   });
 });
 
@@ -47,38 +58,38 @@ describe("служебный API сервера соединения", () => {
   };
 
   test("все три значения заданы — синхронизация включена", () => {
-    const config = loadConfig({ DATABASE_URL: URL, ...ENGINE });
+    const config = loadConfig({ ...BASE, ...ENGINE });
     expect(engineAdmin(config)).toEqual({ url: "https://engine.example.test:9100", username: "admin", password: "секрет" });
   });
 
   test("без адреса — выключена, лишних ключей нет", () => {
-    const config = loadConfig({ DATABASE_URL: URL, ENGINE_ADMIN_URL: "", ENGINE_ADMIN_USERNAME: "", ENGINE_ADMIN_PASSWORD: "" });
+    const config = loadConfig({ ...BASE, ENGINE_ADMIN_URL: "", ENGINE_ADMIN_USERNAME: "", ENGINE_ADMIN_PASSWORD: "" });
     expect(config).not.toHaveProperty("ENGINE_ADMIN_URL");
     expect(config).not.toHaveProperty("ENGINE_ADMIN_USERNAME");
     expect(engineAdmin(config)).toBeNull();
   });
 
   test("адрес есть, а учётки нет — выключена, но сервис стартует", () => {
-    const config = loadConfig({ DATABASE_URL: URL, ENGINE_ADMIN_URL: ENGINE.ENGINE_ADMIN_URL, ENGINE_ADMIN_PASSWORD: "" });
+    const config = loadConfig({ ...BASE, ENGINE_ADMIN_URL: ENGINE.ENGINE_ADMIN_URL, ENGINE_ADMIN_PASSWORD: "" });
     expect(engineAdmin(config)).toBeNull();
   });
 
   test("косая черта в конце адреса убирается", () => {
-    const config = loadConfig({ DATABASE_URL: URL, ...ENGINE, ENGINE_ADMIN_URL: "https://engine.example.test:9100/" });
+    const config = loadConfig({ ...BASE, ...ENGINE, ENGINE_ADMIN_URL: "https://engine.example.test:9100/" });
     expect(engineAdmin(config)?.url).toBe("https://engine.example.test:9100");
   });
 
   test("неверный адрес — ошибка при старте", () => {
-    expect(() => loadConfig({ DATABASE_URL: URL, ...ENGINE, ENGINE_ADMIN_URL: "не-адрес" })).toThrow();
+    expect(() => loadConfig({ ...BASE, ...ENGINE, ENGINE_ADMIN_URL: "не-адрес" })).toThrow();
   });
 });
 
 describe("migrationUrl", () => {
   test("без отдельной строки миграции идут под строкой сервиса", () => {
-    expect(migrationUrl(loadConfig({ DATABASE_URL: URL }))).toBe(URL);
+    expect(migrationUrl(loadConfig(BASE))).toBe(URL);
   });
 
   test("с отдельной строкой — под владельцем таблиц", () => {
-    expect(migrationUrl(loadConfig({ DATABASE_URL: URL, MIGRATION_DATABASE_URL: OWNER_URL }))).toBe(OWNER_URL);
+    expect(migrationUrl(loadConfig({ ...BASE, MIGRATION_DATABASE_URL: OWNER_URL }))).toBe(OWNER_URL);
   });
 });

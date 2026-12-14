@@ -18,6 +18,12 @@ const configSchema = z.object({
   ENGINE_ADMIN_URL: optional(z.string().url()),
   ENGINE_ADMIN_USERNAME: optional(z.string()),
   ENGINE_ADMIN_PASSWORD: optional(z.string()),
+  /**
+   * Секрет HMAC для кодов быстрого подключения. Код — всего 6 цифр (миллион вариантов),
+   * поэтому простой sha256 из утёкшей таблицы перебирается за доли секунды;
+   * без секрета, который лежит только в .env, хеш перебрать нельзя.
+   */
+  QUICK_CODE_SECRET: z.string().min(32, "QUICK_CODE_SECRET: нужно не меньше 32 символов"),
 });
 
 export type AppConfig = z.infer<typeof configSchema>;

@@ -1,3 +1,4 @@
+import { testConfig } from "./config";
 import type { INestApplication } from "@nestjs/common";
 import request from "supertest";
 import { hashPassword } from "../src/auth/password";
@@ -21,7 +22,7 @@ beforeAll(async () => {
     { login: "boss", name: "Админ", role: "admin", passwordHash: await hashPassword("пароль-босса-1") },
     { login: "worker", name: "Инженер", role: "engineer", passwordHash: await hashPassword("пароль-рабочий") },
   ]);
-  app = await createApp(t.db, { DATABASE_URL: "postgres://u:u@localhost:5432/u", PORT: 1, COOKIE_SECURE: false }, { logger: false });
+  app = await createApp(t.db, testConfig({ COOKIE_SECURE: false }), { logger: false });
   adminCookie = await loginAs("boss", "пароль-босса-1");
   engineerCookie = await loginAs("worker", "пароль-рабочий");
 });

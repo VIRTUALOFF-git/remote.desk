@@ -1,3 +1,4 @@
+import { testConfig } from "./config";
 import type { INestApplication } from "@nestjs/common";
 import { eq } from "drizzle-orm";
 import request from "supertest";
@@ -39,7 +40,7 @@ beforeAll(async () => {
   ]);
   app = await createApp(
     t.db,
-    { DATABASE_URL: "postgres://u:u@localhost:5432/u", PORT: 1, COOKIE_SECURE: false },
+    testConfig({ COOKIE_SECURE: false }),
     { logger: false, clock: { now: () => NOW } },
   );
   engineerCookie = await loginAs("worker", "пароль-рабочий");
