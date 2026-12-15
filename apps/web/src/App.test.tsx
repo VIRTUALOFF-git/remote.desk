@@ -1,6 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "./App";
+import { ApiError } from "./api/http";
 import { createMockApi } from "./api/mockApi";
 import { FIXED_NOW, failingApi, renderWithApi } from "./test/render";
 import { DevicesPage } from "./pages/DevicesPage";
@@ -51,10 +52,10 @@ describe("home", () => {
     const user = userEvent.setup();
     const openViewer = vi.fn();
     renderWithApi(<HomePage now={FIXED_NOW} openViewer={openViewer} />);
-    await user.type(await screen.findByLabelText("Подключиться"), "184 220 517");
+    await user.type(await screen.findByLabelText("Подключиться"), "555 666 777");
     await user.type(screen.getByLabelText("Пароль"), "ab12cd");
     await user.click(screen.getByRole("button", { name: "Подключиться" }));
-    expect(openViewer).toHaveBeenCalledWith({ id: "184220517", password: "ab12cd" });
+    expect(openViewer).toHaveBeenCalledWith({ id: "555666777", password: "ab12cd" });
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
@@ -62,10 +63,50 @@ describe("home", () => {
     const user = userEvent.setup();
     const openViewer = vi.fn();
     renderWithApi(<HomePage now={FIXED_NOW} openViewer={openViewer} />);
-    await user.type(await screen.findByLabelText("Подключиться"), "184220517{Enter}");
-    expect(screen.getByRole("status")).toHaveTextContent(/пароль/i);
+    await user.type(await screen.findByLabelText("Подключиться"), "555666777{Enter}");
+    expect(await screen.findByRole("status")).toHaveTextContent(/не привязан.*пароль/i);
     await user.type(screen.getByLabelText("Пароль"), "ab1{Enter}");
     expect(screen.getByRole("status")).toHaveTextContent(/6 символов/);
+    expect(openViewer).not.toHaveBeenCalled();
+  });
+
+  it("к привязанному ПК подключается по ID без пароля — пропуск нигде не виден", async () => {
+    const user = userEvent.setup();
+    const openViewer = vi.fn();
+    const { container } = renderWithApi(<HomePage now={FIXED_NOW} openViewer={openViewer} />);
+    await user.type(await screen.findByLabelText("Подключиться"), "184 220 517{Enter}");
+    await vi.waitFor(() => expect(openViewer).toHaveBeenCalledTimes(1));
+    expect(openViewer.mock.calls[0][0]).toEqual({ id: "184220517", password: expect.stringMatching(/^invite:[2-9A-HJ-NP-Z]{8}$/) });
+    expect(container.innerHTML).not.toContain("invite:");
+    expect(screen.getByLabelText("Пароль")).toHaveValue("");
+  });
+
+  it("сервис отказал (403) — просит пароль и подключает по нему", async () => {
+    const user = userEvent.setup();
+    const openViewer = vi.fn();
+    const api = { ...createMockApi(() => FIXED_NOW), connectDirect: () => Promise.reject(new ApiError(403, "Компьютер не привязан к организации")) };
+    renderWithApi(<HomePage now={FIXED_NOW} openViewer={openViewer} />, { api });
+    await user.type(await screen.findByLabelText("Подключиться"), "184220517{Enter}");
+    expect(await screen.findByRole("status")).toHaveTextContent("Компьютер не привязан к организации. Введите пароль");
+    await user.type(screen.getByLabelText("Пароль"), "ab12cd{Enter}");
+    expect(openViewer).toHaveBeenCalledWith({ id: "184220517", password: "ab12cd" });
+  });
+
+  it("ПК не в сети (409) или сервис недоступен — понятный текст, пароль не просит", async () => {
+    const user = userEvent.setup();
+    const openViewer = vi.fn();
+    renderWithApi(<HomePage now={FIXED_NOW} openViewer={openViewer} />);
+    await user.type(await screen.findByLabelText("Подключиться"), "184 220 902{Enter}");
+    expect(await screen.findByRole("status")).toHaveTextContent("Компьютер не в сети.");
+    expect(openViewer).not.toHaveBeenCalled();
+  });
+
+  it("если поиск ПК не удался — подключение по паролю всё равно доступно", async () => {
+    const user = userEvent.setup();
+    const openViewer = vi.fn();
+    renderWithApi(<HomePage now={FIXED_NOW} openViewer={openViewer} />, { api: failingApi("findLinkedDevice") });
+    await user.type(await screen.findByLabelText("Подключиться"), "184220517{Enter}");
+    expect(await screen.findByRole("status")).toHaveTextContent(/пароль/i);
     expect(openViewer).not.toHaveBeenCalled();
   });
 

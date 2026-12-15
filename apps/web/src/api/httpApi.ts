@@ -3,6 +3,7 @@
  * (договор: docs/specs/2026-12-14-remote-service-api.md).
  * Чего в сервисе пока нет — стена экранов и настройки — берётся из тестовой реализации.
  */
+import { describeDirectFailure, isLinkedDevice } from "../domain/directConnect";
 import { normalizeEngineId, sameEngineId } from "../domain/engineId";
 import { ApiError, createHttp, type HttpOptions } from "./http";
 import { buildOverview, monthStart, sessionWindowOf, toDetails, toDevice, toEngineer, toJournalRecord, toProfile, toSessionRecord, toUnassigned } from "./httpMappers";
@@ -10,6 +11,7 @@ import { createMockApi } from "./mockApi";
 import type {
   ServerActiveCode,
   ServerDevice,
+  ServerDirectPass,
   ServerEngineer,
   ServerEngineerView,
   ServerGroup,
@@ -18,7 +20,7 @@ import type {
   ServerOrganization,
   ServerSession,
 } from "./serverTypes";
-import type { RemoteApi, Role, SessionWindow } from "./types";
+import type { DirectConnectOptions, DirectPass, RemoteApi, Role, SessionWindow } from "./types";
 
 export interface HttpApiOptions extends HttpOptions {
   readonly clock?: () => number;
@@ -36,6 +38,10 @@ const isOpen = (session: ServerSession): boolean => !session.endedAt;
 interface Located {
   readonly device: ServerDevice;
   readonly organization: ServerOrganization | undefined;
+}
+
+function toDirectPass(issued: ServerDirectPass): DirectPass {
+  return { engineId: issued.engineId.replace(/[\s-]+/g, ""), pass: issued.pass, expiresAt: Date.parse(issued.expiresAt), sessionId: issued.session.id };
 }
 
 export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions = {}): RemoteApi {
@@ -76,13 +82,48 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
     return sessions.find((s) => isOpen(s) && s.engineerId === engineerId);
   };
 
-  const openWindow = async (engineId: string): Promise<SessionWindow> => {
+  /** Пропуск для прямого подключения; ошибки — понятным текстом с тем же кодом ответа. */
+  const issuePass = async (deviceId: string, options: DirectConnectOptions = {}): Promise<ServerDirectPass> => {
+    try {
+      return await http.post<ServerDirectPass>(`/devices/${seg(deviceId)}/connect`, options);
+    } catch (error) {
+      if (error instanceof ApiError && error.status !== 404) throw new ApiError(error.status, describeDirectFailure(error).message, error.code);
+      throw error;
+    }
+  };
+
+  /**
+   * Привязанный ПК открываем по пропуску (он же открывает сеанс). Отказ 403 или старый сервис
+   * без прямого подключения (404) — обычный сеанс, инженер вводит пароль.
+   */
+  const startDirect = async (
+    device: ServerDevice,
+    unattended: boolean,
+    existing: ServerSession | undefined,
+  ): Promise<{ session: ServerSession; directPass?: string; notice?: string } | null> => {
+    try {
+      // Сервис при своём открытом сеансе выдаёт пропуск в него же, второй сеанс не открывает.
+      const issued = await issuePass(device.id, { unattended });
+      return { session: issued.session, directPass: issued.pass };
+    } catch (error) {
+      if (!(error instanceof ApiError) || (error.status !== 403 && error.status !== 404)) throw error;
+      return error.status === 403 ? { session: existing ?? (await startSession(device.id, unattended)), notice: error.message } : null;
+    }
+  };
+
+  const startSession = (deviceId: string, unattended: boolean) => http.post<ServerSession>("/sessions", { deviceId, unattended });
+
+  const openWindow = async (engineId: string, requestPass: boolean): Promise<SessionWindow> => {
     const [engineer, { device, organization }] = await Promise.all([me(), locate(engineId)]);
     const existing = await findOwnOpenSession(device.id, engineer.id);
     const unattended = toDevice(device, organization, false).access === "unattended" && UNATTENDED_ROLES.includes(engineer.role);
-    const session = existing ?? (await http.post<ServerSession>("/sessions", { deviceId: device.id, unattended }));
+    // Пропуск уже у просмотрщика и сеанс открыт (карточка «Подключиться») — второй не просим.
+    const wantsPass = isLinkedDevice(device) && (requestPass || !existing);
+    const direct = wantsPass ? await startDirect(device, unattended, existing) : null;
+    const session = existing ?? direct?.session ?? (await startSession(device.id, unattended));
     openSessions.set(engineId, session.id);
-    return sessionWindowOf({ device, organization, session, engineer: engineer.name });
+    const window = sessionWindowOf({ device, organization, session, engineer: engineer.name });
+    return { ...window, ...(direct?.directPass ? { directPass: direct.directPass } : {}), ...(direct?.notice ? { notice: direct.notice } : {}) };
   };
 
   return {
@@ -116,10 +157,10 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
       throw new ApiError(404, "Записи экрана пока не ведутся");
     },
 
-    getSessionWindow: (deviceId) => {
+    getSessionWindow: (deviceId, { requestPass = true } = {}) => {
       const pending = opening.get(deviceId);
       if (pending) return pending;
-      const next = openWindow(deviceId).finally(() => opening.delete(deviceId));
+      const next = openWindow(deviceId, requestPass).finally(() => opening.delete(deviceId));
       opening.set(deviceId, next);
       return next;
     },
@@ -183,6 +224,11 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
       knownCodes.set(issued.id, issued.code);
       return { id: issued.id, value: issued.code, ticket: issued.ticket ?? undefined, expiresAt: Date.parse(issued.expiresAt) };
     },
+    findLinkedDevice: async (engineId) => {
+      const found = (await http.get<ServerDevice[]>("/devices", { q: engineId.replace(/[\s-]+/g, "") })).find((d) => sameEngineId(d.engineId, engineId));
+      return found && isLinkedDevice(found) ? found.id : null;
+    },
+    connectDirect: async (deviceId, options) => toDirectPass(await issuePass(deviceId, options)),
     listJournal: async () => (await http.get<ServerJournalEntry[]>("/journal", { limit: PAGE })).map(toJournalRecord),
   };
 }

@@ -65,6 +65,14 @@ export interface ServerSession {
   readonly note: string | null;
 }
 
+/** Ответ POST /devices/:id/connect: служебный пропуск и открытый вместе с ним сеанс. */
+export interface ServerDirectPass {
+  readonly engineId: string;
+  readonly pass: string;
+  readonly expiresAt: string;
+  readonly session: ServerSession;
+}
+
 export interface ServerIssuedCode {
   readonly id: string;
   readonly code: string;

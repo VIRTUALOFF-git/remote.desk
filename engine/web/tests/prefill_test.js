@@ -159,3 +159,101 @@ test("если кнопка уже доступна — срабатывает �
   slow.enable();
   assert.equal(late, 0);
 });
+
+// Служебный пропуск для прямого подключения к привязанному ПК: invite:<8 символов
+// из алфавита кода>. Приходит только через sessionStorage, в форме не виден.
+test("принимает служебный пропуск invite:<8 символов> и отбрасывает похожие", () => {
+  const read = (pwd) => readHandoff(fakeStorage(handoff({ id: "987654321", pwd, at: 1_000 })), "987654321", 2_000);
+  assert.equal(read("invite:AB23CD45"), "invite:AB23CD45");
+  assert.equal(read("invite:ab23cd45"), "", "строчные — не наш алфавит");
+  assert.equal(read("invite:AB23CD4"), "", "короче 8");
+  assert.equal(read("invite:AB23CD456"), "", "длиннее 8");
+  assert.equal(read("invite:AB23CD4O"), "", "буква O не входит в алфавит");
+  assert.equal(read("invite:AB23CD1I"), "", "1 и I не входят в алфавит");
+  assert.equal(read("pass:AB23CD45"), "");
+});
+
+function passForm() {
+  const form = fakeForm();
+  const attrs = {};
+  const row = { hidden: false };
+  form.pwdInput.setAttribute = (name, value) => { attrs[name] = value; };
+  form.pwdInput.closest = (selector) => (selector === ".option" ? row : null);
+  form.pwdInput.dispatchEvent = () => {};
+  return { ...form, attrs, row };
+}
+
+test("с пропуском поле пароля скрывается, автозаполнение выключается, подключение запускается", () => {
+  const form = passForm();
+  let connected = 0;
+  applyPrefill("?id=987654321", form.idInput, form.pwdInput, (type) => ({ type }), {
+    storage: fakeStorage(handoff({ id: "987654321", pwd: "invite:AB23CD45", at: 1_000 })),
+    now: 2_000,
+    connect: () => { connected += 1; },
+  });
+  assert.equal(form.pwdInput.value, "invite:AB23CD45");
+  assert.equal(form.row.hidden, true);
+  assert.equal(form.attrs.autocomplete, "off");
+  assert.equal(form.pwdInput.focused, false);
+  assert.equal(connected, 1);
+});
+
+test("с обычным паролем поле пароля остаётся видимым", () => {
+  const form = passForm();
+  applyPrefill("?id=987654321", form.idInput, form.pwdInput, (type) => ({ type }), {
+    storage: fakeStorage(handoff({ id: "987654321", pwd: "ab12cd", at: 1_000 })),
+    now: 2_000,
+    connect: () => {},
+  });
+  assert.equal(form.row.hidden, false);
+});
+
+// Вход по пропуску не удался (истёк, уже использован, сеть) — пропуск одноразовый,
+// поэтому возвращаем обычное поле пароля, пустое.
+const { restoreOnFailure } = require("../prefill.js");
+
+function fakeFeedback() {
+  let callback = null;
+  const feedback = { dataset: {} };
+  const Observer = class {
+    constructor(cb) { callback = cb; }
+    observe() {}
+    disconnect() { callback = null; }
+  };
+  const say = (tone) => { feedback.dataset.tone = tone; callback?.(); };
+  return { feedback, Observer, say, watching: () => callback !== null };
+}
+
+test("после ошибки входа по пропуску поле пароля снова видно и пустое", () => {
+  const form = passForm();
+  form.row.hidden = true;
+  form.pwdInput.value = "invite:AB23CD45";
+  const fb = fakeFeedback();
+  restoreOnFailure(fb.feedback, form.pwdInput, fb.Observer);
+  fb.say("info");
+  assert.equal(form.row.hidden, true, "не ошибка — ничего не трогаем");
+  fb.say("error");
+  assert.equal(form.row.hidden, false);
+  assert.equal(form.pwdInput.value, "");
+  assert.equal(form.attrs.autocomplete, "current-password");
+  assert.equal(fb.watching(), false, "следим только до первой ошибки");
+});
+
+test("без поля обратной связи или поля пароля — ничего не делает", () => {
+  const fb = fakeFeedback();
+  assert.doesNotThrow(() => restoreOnFailure(null, {}, fb.Observer));
+  assert.doesNotThrow(() => restoreOnFailure(fb.feedback, null, fb.Observer));
+});
+
+test("connect узнаёт, что подключение идёт по пропуску", () => {
+  const seen = [];
+  for (const pwd of ["invite:AB23CD45", "ab12cd"]) {
+    const form = passForm();
+    applyPrefill("?id=987654321", form.idInput, form.pwdInput, (type) => ({ type }), {
+      storage: fakeStorage(handoff({ id: "987654321", pwd, at: 1_000 })),
+      now: 2_000,
+      connect: (isPass) => seen.push(isPass),
+    });
+  }
+  assert.deepEqual(seen, [true, false]);
+});

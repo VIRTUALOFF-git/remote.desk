@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { useApi } from "../../api/ApiContext";
 import { ApiError } from "../../api/http";
 import type { SessionWindow } from "../../api/types";
-import { deviceIdFrom } from "../../domain/connect";
+import { deviceIdFrom, hasHandoffFor, writeHandoff } from "../../domain/connect";
+import { takeDirectPass } from "../../domain/directConnect";
 import { NEEDS_CONTROL, describeTools } from "../../domain/viewerBridge";
 import { billableMinutes, formatClock } from "../../domain/liveSession";
 import { Modal } from "../../ui/Modal";
@@ -246,6 +247,11 @@ function SessionView({ data, viewOnly, clock, adHoc }: SessionViewProps) {
           Сеанс не попадёт в журнал: {adHoc.notice}
         </p>
       )}
+      {!adHoc && data.notice && (
+        <p role="status" className="border-b border-amber-900 bg-amber-950 px-4 py-2 text-[13px] text-amber-200">
+          {data.notice}
+        </p>
+      )}
 
       <div className="flex min-h-0 flex-1 flex-wrap">
         <section aria-label="Экран удалённого компьютера" className="flex min-w-0 flex-[999_1_720px] flex-col gap-2.5 p-5">
@@ -288,10 +294,28 @@ type WindowLoad =
 
 const errorText = (failure: unknown) => (failure instanceof Error ? failure.message : String(failure));
 
+/** Пропуск прямого подключения — встроенному просмотрщику этой вкладки (engine/web/prefill.js). */
+function handOverToViewer(target: { id: string; password: string }): void {
+  try {
+    writeHandoff(window.sessionStorage, target, Date.now());
+  } catch {
+    // Хранилище вкладки недоступно — просмотрщик попросит пароль.
+  }
+}
+
 /**
  * Открывает сеанс в сервисе. Без журнала пускаем только к ПК, которого в системе нет (404):
  * при любой другой ошибке (нет входа, сервис недоступен) окно не открываем — иначе сеанс прошёл бы мимо журнала.
  */
+/** Пароль или пропуск уже ждёт просмотрщика (передан из карточки «Подключиться»). */
+function viewerHasHandoff(deviceId: string): boolean {
+  try {
+    return hasHandoffFor(window.sessionStorage, deviceId, Date.now());
+  } catch {
+    return false;
+  }
+}
+
 function useSessionWindow(deviceId: string, isValid: boolean): WindowLoad {
   const api = useApi();
   const [state, setState] = useState<WindowLoad>({ status: "loading" });
@@ -299,8 +323,8 @@ function useSessionWindow(deviceId: string, isValid: boolean): WindowLoad {
     if (!isValid) return undefined;
     let active = true;
     setState({ status: "loading" });
-    api.getSessionWindow(deviceId).then(
-      (data) => active && setState({ status: "ready", data }),
+    api.getSessionWindow(deviceId, { requestPass: !viewerHasHandoff(deviceId) }).then(
+      (data) => active && setState({ status: "ready", data: takeDirectPass(data, handOverToViewer) }),
       (failure: unknown) =>
         active && setState({ status: failure instanceof ApiError && failure.status === 404 ? "unknown" : "error", message: errorText(failure) }),
     );

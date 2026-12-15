@@ -1,6 +1,6 @@
 import { createHttpApi } from "./httpApi";
 import type { ServerEngineer } from "./serverTypes";
-import { LIVE, MIN, NOW, ORG, PC, SERVER, SESSION, iso } from "../test/serverFixtures";
+import { LIVE, LOOSE, MIN, NOW, ORG, PC, SERVER, SESSION, iso } from "../test/serverFixtures";
 
 const ME: ServerEngineer = { id: "e1", login: "ivan", name: "Иван Демо", role: "senior" };
 
@@ -197,7 +197,7 @@ describe("httpApi: session window", () => {
     });
     const window = await api.getSessionWindow("730 118 442");
     expect(window).toMatchObject({ name: "SRV-1C", engineer: "Иван Демо" });
-    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ deviceId: "d2", unattended: true });
+    expect(calls.find((c) => c.url === "/api/sessions")?.body).toEqual({ deviceId: "d2", unattended: true });
     await api.endSession("730 118 442", { billMinutes: 12, attachSummary: false, resolveTicket: false, note: "  Перезапущена служба " });
     expect(calls.at(-1)).toMatchObject({ url: "/api/sessions/s9/end", body: { billMinutes: 12, note: "Перезапущена служба" } });
   });
@@ -205,19 +205,19 @@ describe("httpApi: session window", () => {
   it("asks for consent when the engineer may not connect unattended", async () => {
     const { api, calls } = fakeServer({ ...BASE, "GET /auth/me": { ...ME, role: "engineer" }, "GET /sessions": [], "POST /sessions": { ...LIVE, deviceId: "d2" } });
     await api.getSessionWindow("730 118 442");
-    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ deviceId: "d2", unattended: false });
+    expect(calls.find((c) => c.url === "/api/sessions")?.body).toEqual({ deviceId: "d2", unattended: false });
   });
 
   it("opens a single session even if the window asks twice at once", async () => {
     const { api, calls } = fakeServer({ ...BASE, "GET /sessions": [], "POST /sessions": LIVE });
     await Promise.all([api.getSessionWindow("184 220 517"), api.getSessionWindow("184 220 517")]);
-    expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
+    expect(calls.filter((c) => c.url === "/api/sessions")).toHaveLength(1);
   });
 
   it("returns to the engineer's own open session after a page reload", async () => {
     const { api, calls } = fakeServer({ ...BASE, "GET /sessions": [LIVE, { ...LIVE, id: "s-other", engineerId: "e7" }], "POST /sessions/s2/end": LIVE });
     await api.getSessionWindow("184 220 517");
-    expect(calls.some((c) => c.method === "POST")).toBe(false);
+    expect(calls.some((c) => c.url === "/api/sessions")).toBe(false);
     expect(calls.find((c) => c.url.startsWith("/api/sessions"))?.url).toBe("/api/sessions?deviceId=d1&engineerId=e1&limit=20");
   });
 
@@ -275,6 +275,107 @@ describe("httpApi: session window", () => {
   it("says when there is no open session to end", async () => {
     const { api } = fakeServer({ ...BASE, "GET /sessions": [] });
     await expect(api.endSession("184 220 517", { attachSummary: false, resolveTicket: false, note: "" })).rejects.toMatchObject({ status: 409, message: "Открытый сеанс не найден" });
+  });
+});
+
+describe("httpApi: прямое подключение к привязанному ПК", () => {
+  const PASS = "invite:AB23CD45";
+  const issued = (session = { ...LIVE, id: "s9" }) => ({ status: 201, data: { engineId: "184220517", pass: PASS, expiresAt: iso(NOW + 2 * MIN), session } });
+  const posts = (calls: Call[]) => calls.filter((c) => c.method === "POST").map((c) => c.url);
+
+  it("ищет привязанный ПК по точному ID без пробелов", async () => {
+    const lookalike = { ...PC, id: "d7", engineId: "1842205170" };
+    const { api, calls } = fakeServer({ "GET /devices": [lookalike, PC, LOOSE] });
+    await expect(api.findLinkedDevice("184 220 517")).resolves.toBe("d1");
+    expect(calls[0].url).toBe("/api/devices?q=184220517");
+    await expect(api.findLinkedDevice("999-000-111")).resolves.toBeNull();
+    await expect(api.findLinkedDevice("555666777")).resolves.toBeNull();
+  });
+
+  it("ручной ПК (не агент) напрямую не открывается", async () => {
+    const { api } = fakeServer({ "GET /devices": [{ ...PC, source: "manual" }] });
+    await expect(api.findLinkedDevice("184220517")).resolves.toBeNull();
+  });
+
+  it("берёт пропуск по договору и не держит его у себя", async () => {
+    const { api, calls } = fakeServer({ "POST /devices/d1/connect": () => issued() });
+    await expect(api.connectDirect("d1", { ticket: "10482" })).resolves.toEqual({ engineId: "184220517", pass: PASS, expiresAt: NOW + 2 * MIN, sessionId: "s9" });
+    expect(calls[0]).toMatchObject({ method: "POST", url: "/api/devices/d1/connect", body: { ticket: "10482" } });
+  });
+
+  it("ошибки выдачи пропуска — понятным текстом", async () => {
+    const { api } = fakeServer({ "POST /devices/d1/connect": () => ({ status: 429, error: "rate" }) });
+    await expect(api.connectDirect("d1")).rejects.toMatchObject({ status: 429, message: expect.stringMatching(/Подождите минуту/) });
+  });
+
+  it("окно сеанса привязанного ПК открывается по пропуску, без второго сеанса", async () => {
+    const { api, calls } = fakeServer({ ...BASE, "GET /sessions": [], "POST /devices/d1/connect": () => issued(), "POST /sessions/s9/end": LIVE });
+    const window = await api.getSessionWindow("184 220 517");
+    expect(window.directPass).toBe(PASS);
+    expect(window.notice).toBeUndefined();
+    expect(calls.find((c) => c.url === "/api/devices/d1/connect")?.body).toEqual({ unattended: false });
+    await api.endSession("184 220 517", { attachSummary: false, resolveTicket: false, note: "" });
+    expect(posts(calls)).toEqual(["/api/devices/d1/connect", "/api/sessions/s9/end"]);
+  });
+
+  it("при отказе 403 — обычный сеанс и подсказка ввести пароль", async () => {
+    const { api, calls } = fakeServer({
+      ...BASE,
+      "GET /sessions": [],
+      "POST /devices/d1/connect": () => ({ status: 403, error: "Компьютер не привязан" }),
+      "POST /sessions": () => ({ status: 201, data: LIVE }),
+    });
+    const window = await api.getSessionWindow("184 220 517");
+    expect(window.directPass).toBeUndefined();
+    expect(window.notice).toMatch(/^Компьютер не привязан\. Введите пароль/);
+    expect(posts(calls)).toEqual(["/api/devices/d1/connect", "/api/sessions"]);
+  });
+
+  it("сервис без прямого подключения (404) — как раньше, без подсказки", async () => {
+    const { api } = fakeServer({ ...BASE, "GET /sessions": [], "POST /sessions": () => ({ status: 201, data: LIVE }) });
+    const window = await api.getSessionWindow("184 220 517");
+    expect(window.directPass).toBeUndefined();
+    expect(window.notice).toBeUndefined();
+  });
+
+  it("ПК не в сети или занят (409) — окно не открывается, текст понятный", async () => {
+    const { api, calls } = fakeServer({ ...BASE, "GET /sessions": [], "POST /devices/d1/connect": () => ({ status: 409, error: "Компьютер не в сети" }) });
+    await expect(api.getSessionWindow("184 220 517")).rejects.toMatchObject({ status: 409, message: "Компьютер не в сети." });
+    expect(posts(calls)).toEqual(["/api/devices/d1/connect"]);
+  });
+
+  it("неразобранный ПК — сразу обычный сеанс, пропуск не просим", async () => {
+    const { api, calls } = fakeServer({ ...BASE, "GET /devices": [LOOSE], "GET /sessions": [], "POST /sessions": () => ({ status: 201, data: LIVE }) });
+    await api.getSessionWindow("999 000 111");
+    expect(posts(calls)).toEqual(["/api/sessions"]);
+  });
+
+  it("после перезагрузки окна — новый пропуск в тот же сеанс", async () => {
+    const { api, calls } = fakeServer({ ...BASE, "GET /sessions": [LIVE], "POST /devices/d1/connect": () => issued(LIVE), "POST /sessions/s2/end": LIVE });
+    const window = await api.getSessionWindow("184 220 517");
+    expect(window.directPass).toBe(PASS);
+    await api.endSession("184 220 517", { attachSummary: false, resolveTicket: false, note: "" });
+    expect(posts(calls)).toEqual(["/api/devices/d1/connect", "/api/sessions/s2/end"]);
+  });
+
+  it("пропуск уже передан из карточки «Подключиться» — второй не просим, берём свой сеанс", async () => {
+    const { api, calls } = fakeServer({ ...BASE, "GET /sessions": [LIVE] });
+    const window = await api.getSessionWindow("184 220 517", { requestPass: false });
+    expect(window.directPass).toBeUndefined();
+    expect(posts(calls)).toEqual([]);
+  });
+
+  it("без своего сеанса пропуск просим, даже если сказано не просить", async () => {
+    const { api, calls } = fakeServer({ ...BASE, "GET /sessions": [], "POST /devices/d1/connect": () => issued() });
+    await api.getSessionWindow("184 220 517", { requestPass: false });
+    expect(posts(calls)).toEqual(["/api/devices/d1/connect"]);
+  });
+
+  it("отказ 403 при своём открытом сеансе — второй сеанс не открываем", async () => {
+    const { api, calls } = fakeServer({ ...BASE, "GET /sessions": [LIVE], "POST /devices/d1/connect": () => ({ status: 403, error: "Компьютер не привязан" }) });
+    const window = await api.getSessionWindow("184 220 517");
+    expect(window.notice).toMatch(/Введите пароль/);
+    expect(posts(calls)).toEqual(["/api/devices/d1/connect"]);
   });
 });
 

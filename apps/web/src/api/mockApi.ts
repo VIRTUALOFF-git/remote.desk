@@ -1,9 +1,19 @@
+import { sameEngineId } from "../domain/engineId";
+import { secureRandom } from "../domain/random";
 import { ApiError } from "./http";
 import type { DeviceDetails, RemoteApi, SecurityOption } from "./types";
 import { overviewAt, recordingFor, sessionWindowFor, sessionsAt } from "./mock/activity";
 import { INITIAL_SECURITY, settingsWith, wallDevice, wallFor } from "./mock/admin";
 import { GUEST, MINUTE, ORGS, devicesAt, toDevice } from "./mock/devices";
 import { createMockDirectory } from "./mock/directoryApi";
+
+const PASS_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+const PASS_LENGTH = 8;
+const PASS_TTL_MS = 2 * MINUTE;
+
+/** Тестовый пропуск того же вида, что выдаёт сервер соединения. */
+const mockPass = (): string =>
+  `invite:${Array.from({ length: PASS_LENGTH }, () => PASS_ALPHABET[Math.floor(secureRandom() * PASS_ALPHABET.length)]).join("")}`;
 
 export interface MockOptions {
   /** Вошёл ли инженер сразу: в тестах экрана входа — нет. */
@@ -38,6 +48,14 @@ export function createMockApi(clock: () => number = Date.now, { signedIn = true 
     getSessionWindow: async (deviceId) => sessionWindowFor(findDevice(deviceId), clock()),
     endSession: async (deviceId) => {
       findDevice(deviceId);
+    },
+    // В тестовых данных все ПК с агентом привязаны; id устройства в «сервисе» — его ID с пробелами.
+    findLinkedDevice: async (engineId) => devicesAt(clock()).find((d) => sameEngineId(d.id, engineId))?.id ?? null,
+    connectDirect: async (deviceId) => {
+      const device = devicesAt(clock()).find((d) => d.id === deviceId);
+      if (!device) throw new ApiError(404, "Компьютер не найден");
+      if (!device.online) throw new ApiError(409, "Компьютер не в сети");
+      return { engineId: device.id.replace(/\s+/g, ""), pass: mockPass(), expiresAt: clock() + PASS_TTL_MS, sessionId: `direct-${device.id}` };
     },
     getWall: async (org = ORGS.clinic) => wallFor(org, devicesAt(clock())),
     getSettings: async () => settingsWith(security),

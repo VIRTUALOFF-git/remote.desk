@@ -16,7 +16,7 @@ function deferred() {
   return { promise, resolve };
 }
 
-function createClient() {
+function createClient({ pwd = "123456" } = {}) {
   const messages = [];
   const errors = [];
   const peers = [];
@@ -30,7 +30,7 @@ function createClient() {
   });
   const elements = {
     "transmission-id": element("host-123"),
-    "transmission-pwd": element("123456"),
+    "transmission-pwd": element(pwd),
     "connection-feedback": element(),
     connect: element(), disconnect: element(), media: element(),
   };
@@ -211,4 +211,27 @@ test("the overall connection deadline still closes a peer that never connects", 
   await settle();
   assert.equal(peer.iceConnectionState, "closed");
   assert.match(c.elements["connection-feedback"].textContent, /Время подключения истекло/);
+});
+
+// Прямое подключение к привязанному ПК: консоль передаёт служебный пропуск
+// вида invite:<8 символов>, он уходит серверу целиком. Ручной ввод — 6 символов.
+const joins = (c) => c.messages.filter(({ type }) => type === "join_transmission");
+
+test("служебный пропуск из консоли отправляется целиком как ID@invite:КОД", () => {
+  const c = createClient({ pwd: "invite:AB23CD45" });
+  assert.equal(joins(c).length, 1);
+  assert.equal(joins(c)[0].transmission_id, "host-123@invite:AB23CD45");
+});
+
+test("обычный пароль по-прежнему обрезается до 6 символов", () => {
+  assert.equal(joins(createClient({ pwd: "123456" }))[0].transmission_id, "host-123@123456");
+  assert.equal(joins(createClient({ pwd: "1234567" }))[0].transmission_id, "host-123@123456");
+});
+
+test("испорченный пропуск не считается ни пропуском, ни паролем", () => {
+  for (const pwd of ["invite:ab23cd45", "invite:AB23CD4", "invite:AB23CD456", "invite:AB23CD4O"]) {
+    const c = createClient({ pwd });
+    const sent = joins(c).map(({ transmission_id: id }) => id);
+    assert.ok(sent.every((id) => !id.includes("invite:")), pwd);
+  }
 });
