@@ -16,7 +16,7 @@ function deferred() {
   return { promise, resolve };
 }
 
-function createClient({ pwd = "123456" } = {}) {
+function createClient({ pwd = "123456", login = {} } = {}) {
   const messages = [];
   const errors = [];
   const peers = [];
@@ -104,7 +104,7 @@ function createClient({ pwd = "123456" } = {}) {
   vm.runInContext(source, context);
   const socket = sockets[0];
   socket.dispatchEvent(new Event("open"));
-  socket.receive({ type: "login", user_id: "web-123" });
+  socket.receive({ type: "login", user_id: "web-123", ...login });
   window.connect();
 
   return {
@@ -234,4 +234,57 @@ test("испорченный пропуск не считается ни про�
     const sent = joins(c).map(({ transmission_id: id }) => id);
     assert.ok(sent.every((id) => !id.includes("invite:")), pwd);
   }
+});
+
+// Согласие пользователя ПК: сервер ждёт ответа до 30 с, при отказе — понятный текст.
+function consentClient() {
+  const c = createClient({ pwd: "invite:AB23CD45", login: { join_delivery_version: 1 } });
+  const join = joins(c)[0];
+  return { ...c, requestId: join.request_id };
+}
+
+test("ожидание согласия: понятный текст и вход не обрывается раньше сервера", async () => {
+  const c = consentClient();
+  assert.ok(c.requestId, "join carries request_id");
+  c.socket.receive({ type: "join_delivery", status: "waiting_consent", request_id: c.requestId,
+                     transmission_id: "host-123" });
+  const feedback = c.elements["connection-feedback"];
+  assert.equal(feedback.textContent, "Ждём разрешения пользователя ПК…");
+  assert.equal(feedback.dataset.tone, "info");
+  c.advance(45000);
+  await settle();
+  assert.doesNotMatch(feedback.textContent, /Время подключения истекло/);
+  c.advance(6000);
+  await settle();
+  assert.match(feedback.textContent, /Время подключения истекло/);
+});
+
+test("ожидание согласия по чужому запросу не меняет текст", () => {
+  const c = consentClient();
+  c.socket.receive({ type: "join_delivery", status: "waiting_consent", request_id: "other" });
+  assert.notEqual(c.elements["connection-feedback"].textContent, "Ждём разрешения пользователя ПК…");
+});
+
+for (const [reason, text] of [
+  ["consent_denied", "Пользователь отклонил подключение"],
+  ["consent_timeout", "Пользователь не ответил за 30 секунд"],
+  ["consent_unsupported",
+   "Программа на ПК не умеет спрашивать разрешение — обновите её или подключитесь по ID и паролю"],
+]) {
+  test(`отказ ${reason}: понятный текст и ошибка формы (поле пароля возвращается)`, () => {
+    const c = consentClient();
+    c.socket.receive({ type: "user_join_transmission", status: "failed", reason,
+                       request_id: c.requestId });
+    const feedback = c.elements["connection-feedback"];
+    assert.equal(feedback.textContent, text);
+    // prefill.js (restoreOnFailure) возвращает поле пароля по ошибке формы.
+    assert.equal(feedback.dataset.tone, "error");
+  });
+}
+
+test("неизвестная причина отказа даёт общий текст", () => {
+  const c = consentClient();
+  c.socket.receive({ type: "user_join_transmission", status: "failed", reason: "toString",
+                     request_id: c.requestId });
+  assert.match(c.elements["connection-feedback"].textContent, /Не удалось подключиться/);
 });
