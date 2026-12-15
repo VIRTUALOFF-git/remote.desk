@@ -35,6 +35,14 @@ AdminHttpRequest Request(const std::string& device, const std::string& body = ""
   return request;
 }
 
+AdminHttpRequest PassStatus(const std::string& pass_id,
+                            const std::string& authorization = "Bearer " + kToken,
+                            const std::string& method = "GET") {
+  auto request = Request("", "", authorization, method);
+  request.resource = "/api/service/passes/" + pass_id;
+  return request;
+}
+
 int64_t Now() {
   return std::chrono::duration_cast<std::chrono::seconds>(
              std::chrono::system_clock::now().time_since_epoch()).count();
@@ -100,6 +108,8 @@ int main() {
     Expect(passes.empty() || passes[0].verifier.hash.find(code) == std::string::npos,
            "code itself is not stored");
     Expect(!db.ReadInvite(online), "service pass does not create a user invite");
+    Expect(body.contains("consent_required") && body["consent_required"] == false,
+           "answer says consent is not required by default");
 
     const auto custom = controller.Handle(Request(online, R"({"ttl_seconds":30})"));
     const auto custom_body = nlohmann::json::parse(custom.body, nullptr, false);
@@ -179,6 +189,87 @@ int main() {
     Expect(controller.Handle(Request(online)).status == 429,
            "while blocked the token is not checked at all");
     Expect(db.ReadServicePasses(online, 10).empty(), "no pass is issued while blocked");
+  }
+
+  // Согласие пользователя ПК: тело consent, ответ consent_required, состояние пропуска.
+  {
+    DeviceDBManager db(path.string());
+    const auto online = db.AddDevice("", "").device_id;
+    auto transmission = std::make_shared<TransmissionManager>();
+    auto connection = std::make_shared<int>(1);
+    transmission->BindUserToWsHandle(online, websocketpp::connection_hdl(connection));
+    transmission->BindHostToTransmission(online, online);
+    AdminAuth admin_disabled("", "", std::chrono::seconds(60));
+    AdminController controller(&admin_disabled, nullptr, transmission, &db,
+                               [](const std::string&, nlohmann::json) {});
+    controller.SetServiceToken(kToken);
+
+    std::string long_name;
+    for (int i = 0; i < 80; ++i) long_name += "Ж";
+    const auto asked = controller.Handle(Request(online,
+        nlohmann::json{{"ttl_seconds", 120},
+                       {"consent", {{"required", true},
+                                    {"engineer", "Иван\u0001 Петров\u202e"}}}}.dump()));
+    const auto asked_body = nlohmann::json::parse(asked.body, nullptr, false);
+    Expect(asked.status == 200 && asked_body.value("consent_required", false) == true,
+           "pass with consent is issued and says consent_required");
+    auto stored = db.ReadServicePasses(online, 10);
+    Expect(stored.size() == 1 && stored[0].consent_required &&
+               stored[0].engineer == "Иван Петров",
+           "consent flag and cleaned engineer name are stored");
+
+    const auto long_answer = controller.Handle(Request(online,
+        nlohmann::json{{"consent", {{"required", true}, {"engineer", long_name}}}}.dump()));
+    stored = db.ReadServicePasses(online, 10);
+    Expect(long_answer.status == 200 && !stored.empty() &&
+               stored[0].engineer == long_name.substr(0, 64 * 2),
+           "engineer name is cut to 64 characters");
+
+    const auto not_asked = controller.Handle(
+        Request(online, R"({"consent":{"required":false,"engineer":"X"}})"));
+    Expect(not_asked.status == 200 &&
+               nlohmann::json::parse(not_asked.body, nullptr, false)
+                       .value("consent_required", true) == false,
+           "consent.required=false does not ask");
+    for (const auto* invalid : {R"({"consent":true})", R"({"consent":{"required":"yes"}})",
+                                R"({"consent":{}})", R"({"consent":{"required":true,"engineer":5}})",
+                                R"({"consent":[]})"})
+      Expect(controller.Handle(Request(online, invalid)).status == 400,
+             std::string("invalid consent is rejected: ") + invalid);
+
+    // GET /api/service/passes/{pass_id}
+    const auto pass_id = asked_body.value("pass_id", "");
+    const auto status = controller.Handle(PassStatus(pass_id));
+    const auto status_body = nlohmann::json::parse(status.body, nullptr, false);
+    Expect(status.status == 200 && status_body.value("state", "") == "issued" &&
+               status_body.contains("decided_at") && status_body["decided_at"].is_null(),
+           "issued pass state has no decision time");
+    Expect(db.ClaimServicePassForConsent(online, pass_id) &&
+               db.FinishServicePass(online, pass_id, "consent_pending", "consent_denied"),
+           "pass is decided");
+    const auto decided = nlohmann::json::parse(controller.Handle(PassStatus(pass_id)).body,
+                                               nullptr, false);
+    Expect(decided.value("state", "") == "consent_denied" &&
+               decided["decided_at"].is_number_integer() &&
+               decided["decided_at"].get<int64_t>() >= Now() - 5,
+           "decided pass reports state and time");
+    Expect(controller.Handle(PassStatus(std::string(32, 'a'))).status == 404,
+           "unknown pass returns 404");
+    Expect(controller.Handle(PassStatus("..%2Fx")).status == 404, "malformed pass id returns 404");
+    Expect(controller.Handle(PassStatus(pass_id, "Bearer wrong")).status == 401,
+           "pass state needs the service token");
+    Expect(controller.Handle(PassStatus(pass_id, "Bearer " + kToken, "POST")).status == 405,
+           "pass state is GET only");
+    auto issue_get = Request(online, "", "Bearer " + kToken, "GET");
+    Expect(controller.Handle(issue_get).status == 405, "issuing stays POST only");
+
+    // Неверный токен на пути состояния тратит тот же предел, что и выдача.
+    for (int i = 0; i < AdminController::kServiceAuthFailuresPerMinute; ++i)
+      controller.Handle(PassStatus(pass_id, "Bearer wrong"));
+    Expect(controller.Handle(PassStatus(pass_id)).status == 429,
+           "pass state shares the wrong-token limit");
+    Expect(controller.Handle(Request(online)).status == 429,
+           "issuing is blocked by wrong tokens on the state path");
   }
   for (const auto* suffix : {"", "-wal", "-shm"}) std::filesystem::remove(path.string() + suffix);
 

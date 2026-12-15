@@ -94,7 +94,20 @@ void TestStorage() {
            "expired pass row can be written (for the cleanup check)");
     Expect(!db.UseServicePass(host, "old"), "expired pass cannot be used");
     Expect(db.ReadServicePasses(host, 10).size() == 1, "expired pass is not read");
-    Expect(db.CleanupServicePasses() >= 1, "cleanup removes expired passes");
+    // Итог хранится не меньше 15 минут: недавно истёкший пропуск остаётся.
+    db.CleanupServicePasses();
+    auto old_state = db.ReadServicePassState("old");
+    Expect(old_state && old_state->state == "expired" && old_state->decided_at == 0,
+           "recently expired pass is kept and reported as expired");
+    Expect(db.StoreServicePass(host, MakePass("ancient", "DDDDDDDD", Now() - 901), 10) ==
+               DeviceDBManager::ServicePassStore::Stored,
+           "long expired pass row can be written");
+    Expect(db.CleanupServicePasses() >= 1, "cleanup removes passes expired over 15 minutes ago");
+    Expect(!db.ReadServicePassState("ancient"), "pass expired over 15 minutes ago is gone");
+    auto used_state = db.ReadServicePassState("p1");
+    Expect(used_state && used_state->state == "used" && used_state->decided_at >= Now() - 5,
+           "used pass is reported as used with its time");
+    Expect(!db.ReadServicePassState("no-such-pass"), "unknown pass has no state");
 
     // Предел действующих пропусков на ПК.
     for (int i = 0; i < 2; ++i)
@@ -105,6 +118,116 @@ void TestStorage() {
 
     Expect(db.RemoveDevice(other), "device is removed");
     Expect(db.ReadServicePasses(other, 10).empty(), "removing a device removes its passes");
+  }
+  RemoveDb(path);
+}
+
+void TestCleanEngineerName() {
+  using DB = DeviceDBManager;
+  Expect(DB::CleanEngineerName("Иван Петров") == "Иван Петров", "plain name is kept");
+  Expect(DB::CleanEngineerName(std::string("Иван\x01\n\tПетров\x7f")) == "ИванПетров",
+         "ASCII control characters are removed");
+  Expect(DB::CleanEngineerName("A\xC2\x85" "B") == "AB", "C1 control characters are removed");
+  Expect(DB::CleanEngineerName("A\xE2\x80\xAE" "B\xE2\x81\xA6" "C") == "ABC",
+         "text direction overrides are removed");
+  Expect(DB::CleanEngineerName("A\xFF\xC3" "B") == "AB", "broken UTF-8 bytes are removed");
+  std::string long_name;
+  for (int i = 0; i < 70; ++i) long_name += "Я";
+  const auto cut = DB::CleanEngineerName(long_name);
+  Expect(cut.size() == 64 * 2, "name is cut to 64 characters on a character boundary");
+  Expect(DB::CleanEngineerName(std::string(100, 'a')).size() == 64, "ASCII name is cut to 64");
+}
+
+void TestConsentStorage() {
+  const auto path = TempDb("consent_storage");
+  {
+    DeviceDBManager db(path.string());
+    const auto host = db.AddDevice("", "").device_id;
+    auto pass = MakePass("c1", "CONSENT2", Now() + 120);
+    pass.consent_required = true;
+    pass.engineer = std::string("Иван\x01 Петров");
+    Expect(db.StoreServicePass(host, pass, 10) == DeviceDBManager::ServicePassStore::Stored,
+           "consent pass is stored");
+    auto read = db.ReadServicePasses(host, 10);
+    Expect(read.size() == 1 && read[0].consent_required && read[0].engineer == "Иван Петров",
+           "consent flag and cleaned engineer name are stored");
+    auto state = db.ReadServicePassState("c1");
+    Expect(state && state->state == "issued" && state->decided_at == 0, "new pass is issued");
+
+    Expect(!db.FinishServicePass(host, "c1", "consent_pending", "consent_allowed"),
+           "issued pass cannot be decided without a pending request");
+    Expect(db.ClaimServicePassForConsent(host, "c1"), "issued pass is claimed for consent");
+    Expect(!db.ClaimServicePassForConsent(host, "c1"), "pass is claimed only once");
+    Expect(db.ReadServicePasses(host, 10).empty(), "pending pass cannot be presented again");
+    Expect(!db.UseServicePass(host, "c1"), "pending pass cannot be used directly");
+    state = db.ReadServicePassState("c1");
+    Expect(state && state->state == "consent_pending" && state->decided_at == 0,
+           "claimed pass is pending");
+    Expect(db.FinishServicePass(host, "c1", "consent_pending", "consent_allowed"),
+           "pending pass is allowed");
+    Expect(!db.FinishServicePass(host, "c1", "consent_pending", "consent_denied"),
+           "decision is final");
+    state = db.ReadServicePassState("c1");
+    Expect(state && state->state == "consent_allowed" && state->decided_at >= Now() - 5,
+           "allowed state with decision time");
+    // Живых пропусков на ПК: решённый пропуск предел не занимает.
+    db.StoreServicePass(host, MakePass("c2", "CONSENT3", Now() + 120), 1);
+    Expect(db.ReadServicePasses(host, 10).size() == 1, "decided pass does not hold the limit");
+    Expect(db.FinishServicePass(host, "c2", "issued", "consent_unsupported"),
+           "issued pass is marked unsupported");
+    state = db.ReadServicePassState("c2");
+    Expect(state && state->state == "consent_unsupported", "unsupported state is stored");
+    Expect(db.ReadServicePasses(host, 10).empty(), "unsupported pass is burnt");
+  }
+  // Перезапуск сервера: незавершённое ожидание считается неотвеченным.
+  {
+    DeviceDBManager db(path.string());
+    const auto host = db.AddDevice("", "").device_id;
+    auto pass = MakePass("c3", "CONSENT4", Now() + 120);
+    pass.consent_required = true;
+    db.StoreServicePass(host, pass, 10);
+    db.ClaimServicePassForConsent(host, "c3");
+  }
+  {
+    DeviceDBManager db(path.string());
+    auto state = db.ReadServicePassState("c3");
+    Expect(state && state->state == "consent_timeout" && state->decided_at > 0,
+           "pending consent becomes timeout after a restart");
+    state = db.ReadServicePassState("c1");
+    Expect(state && state->state == "consent_allowed", "decisions survive a restart");
+  }
+  RemoveDb(path);
+}
+
+// Таблица пропусков старого вида (без полей согласия) дополняется при запуске.
+void TestMigration() {
+  const auto path = TempDb("migration");
+  {
+    sqlite3* raw = nullptr;
+    Expect(sqlite3_open(path.string().c_str(), &raw) == SQLITE_OK, "old database opens");
+    const auto expires = std::to_string(Now() + 120);
+    const std::string sql =
+        "CREATE TABLE service_passes(id TEXT PRIMARY KEY, device_id TEXT NOT NULL,"
+        "expires_at INTEGER NOT NULL, salt TEXT NOT NULL, hash TEXT NOT NULL,"
+        "used_at INTEGER, created_at INTEGER NOT NULL);"
+        "INSERT INTO service_passes VALUES('legacy','42'," + expires + ",'s','h',NULL,1);";
+    Expect(sqlite3_exec(raw, sql.c_str(), nullptr, nullptr, nullptr) == SQLITE_OK,
+           "old service pass table is created");
+    sqlite3_close(raw);
+  }
+  for (int i = 0; i < 2; ++i) {
+    DeviceDBManager db(path.string());
+    auto state = db.ReadServicePassState("legacy");
+    Expect(state && state->state == "issued", "old pass is issued after migration");
+    const auto host = db.AddDevice("", "").device_id;
+    auto pass = MakePass("new" + std::to_string(i), "MIGRATE2", Now() + 120);
+    pass.consent_required = true;
+    pass.engineer = "Инженер";
+    Expect(db.StoreServicePass(host, pass, 10) == DeviceDBManager::ServicePassStore::Stored,
+           "consent pass is stored after migration (repeatable)");
+    auto read = db.ReadServicePasses(host, 10);
+    Expect(!read.empty() && read[0].consent_required && read[0].engineer == "Инженер",
+           "consent fields work after migration");
   }
   RemoveDb(path);
 }
@@ -240,6 +363,9 @@ void TestConcurrentUseAdmitsOnlyOne() {
 int main() {
   TestGeneratedCode();
   TestStorage();
+  TestCleanEngineerName();
+  TestConsentStorage();
+  TestMigration();
   TestJoinWithServicePass();
   TestUserInviteStillWorks();
   TestConcurrentUseAdmitsOnlyOne();
