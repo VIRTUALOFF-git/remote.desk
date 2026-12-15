@@ -13,6 +13,8 @@ import {
   CONSENT_CANCELLED_NOTE,
   CONSENT_DENIED_NOTE,
   CONSENT_POLL_INTERVAL_MS,
+  CONSENT_TIMEOUT_NOTE,
+  CONSENT_UNSUPPORTED_NOTE,
   CONSENT_WATCH_WINDOW_MS,
   ConsentWatcher,
 } from "./consent-watcher";
@@ -40,22 +42,26 @@ let engineer: CurrentEngineer;
 let device: string;
 let passNo = 0;
 
-async function issued(options: { consentRequired?: boolean; ago?: number; endedAt?: Date } = {}) {
+async function issued(options: { consentRequired?: boolean; ago?: number; endedAt?: Date; sessionId?: string } = {}) {
   passNo += 1;
   const passId = `pass-${passNo}`;
-  const [session] = await t.db
-    .insert(remoteSessions)
-    .values({ deviceId: device, engineerId: engineer.id, startedAt: NOW, endedAt: options.endedAt ?? null })
-    .returning();
+  const sessionId =
+    options.sessionId ??
+    (
+      await t.db
+        .insert(remoteSessions)
+        .values({ deviceId: device, engineerId: engineer.id, startedAt: NOW, endedAt: options.endedAt ?? null })
+        .returning()
+    )[0].id;
   await t.db.insert(directPasses).values({
     passId,
-    sessionId: session.id,
+    sessionId,
     deviceId: device,
     engineerId: engineer.id,
     consentRequired: options.consentRequired ?? true,
     issuedAt: new Date(NOW.getTime() - (options.ago ?? 5_000)),
   });
-  return { passId, sessionId: session.id };
+  return { passId, sessionId };
 }
 
 async function passRow(passId: string) {
@@ -126,17 +132,25 @@ test("пропуск уже погашен (used) — тоже «разреши�
   expect(await passRow(passId)).toMatchObject({ consentResult: "allowed", decidedAt: NOW });
 });
 
+test("заметки по видам отказа — понятным языком", () => {
+  expect(CONSENT_DENIED_NOTE).toBe("Пользователь ПК отклонил подключение");
+  expect(CONSENT_TIMEOUT_NOTE).toBe("Пользователь ПК не ответил");
+  expect(CONSENT_UNSUPPORTED_NOTE).toBe("Программа на ПК не умеет спрашивать разрешение");
+  expect(CONSENT_CANCELLED_NOTE).toBe("Подключение отменено до ответа пользователя ПК");
+});
+
 test.each([
-  ["consent_denied", "denied", "session.consent_denied"],
-  ["consent_timeout", "timeout", "session.consent_timeout"],
-  ["consent_unsupported", "unsupported", "session.consent_unsupported"],
-] as const)("%s — журнал и сеанс закрыт с 0 минут и заметкой", async (state, result, action) => {
+  ["consent_denied", "denied", "session.consent_denied", CONSENT_DENIED_NOTE],
+  ["consent_timeout", "timeout", "session.consent_timeout", CONSENT_TIMEOUT_NOTE],
+  ["consent_unsupported", "unsupported", "session.consent_unsupported", CONSENT_UNSUPPORTED_NOTE],
+  ["consent_cancelled", "cancelled", "session.consent_cancelled", CONSENT_CANCELLED_NOTE],
+] as const)("%s — журнал и сеанс закрыт с 0 минут и заметкой", async (state, result, action, note) => {
   const { passId, sessionId } = await issued();
   reader.states.set(passId, { state, decidedAt: DECIDED });
   await watcher().runOnce();
 
   expect(await passRow(passId)).toMatchObject({ consentResult: result });
-  expect(await sessionRow(sessionId)).toMatchObject({ endedAt: NOW, billMinutes: 0, note: CONSENT_DENIED_NOTE });
+  expect(await sessionRow(sessionId)).toMatchObject({ endedAt: NOW, billMinutes: 0, note });
   const [entry] = await journalFor(sessionId);
   expect(entry).toMatchObject({ action, details: { passId, sessionClosed: true, decidedAt: DECIDED.toISOString() } });
 });
@@ -163,13 +177,58 @@ test("consent_pending и issued — ждём дальше, без итога и 
   }
 });
 
-test("expired — session.consent_cancelled и сеанс закрыт с 0 минут", async () => {
+test("неиспользованный пропуск (expired) — итог unused, без записи в журнал, сеанс открыт", async () => {
   const { passId, sessionId } = await issued();
   reader.states.set(passId, { state: "expired", decidedAt: null });
+  await expect(watcher().runOnce()).resolves.toMatchObject({ decided: 1 });
+  expect(await passRow(passId)).toMatchObject({ consentResult: "unused", decidedAt: NOW });
+  expect(await journalFor(sessionId)).toEqual([]);
+  expect((await sessionRow(sessionId)).endedAt).toBeNull();
+});
+
+test("отказ по пропуску 1, разрешение по пропуску 2 в том же сеансе — сеанс открыт", async () => {
+  const first = await issued({ ago: 60_000 });
+  const second = await issued({ ago: 5_000, sessionId: first.sessionId });
+  reader.states.set(first.passId, { state: "consent_denied", decidedAt: DECIDED });
+  reader.states.set(second.passId, { state: "consent_allowed", decidedAt: DECIDED });
   await watcher().runOnce();
-  expect(await passRow(passId)).toMatchObject({ consentResult: "cancelled", decidedAt: NOW });
-  expect(await sessionRow(sessionId)).toMatchObject({ endedAt: NOW, billMinutes: 0, note: CONSENT_CANCELLED_NOTE });
-  expect((await journalFor(sessionId))[0]).toMatchObject({ action: "session.consent_cancelled", details: { passId, sessionClosed: true } });
+
+  expect((await sessionRow(first.sessionId)).endedAt).toBeNull();
+  const entries = await journalFor(first.sessionId);
+  expect(entries.map((e) => e.action).sort()).toEqual(["session.consent_allowed", "session.consent_denied"]);
+  expect(entries.find((e) => e.action === "session.consent_denied")).toMatchObject({
+    details: { passId: first.passId, sessionClosed: false },
+  });
+});
+
+test("отказ по старому пропуску, новый ещё ждёт ответа — сеанс открыт", async () => {
+  const first = await issued({ ago: 60_000 });
+  const second = await issued({ ago: 5_000, sessionId: first.sessionId });
+  reader.states.set(first.passId, { state: "consent_timeout", decidedAt: DECIDED });
+  reader.states.set(second.passId, { state: "consent_pending", decidedAt: null });
+  await watcher().runOnce();
+  expect((await sessionRow(first.sessionId)).endedAt).toBeNull();
+  expect((await journalFor(first.sessionId))[0]).toMatchObject({
+    action: "session.consent_timeout",
+    details: { sessionClosed: false },
+  });
+});
+
+test("сеанс с allowed, потом отказ по новому пропуску — сеанс открыт", async () => {
+  const first = await issued({ ago: 60_000 });
+  reader.states.set(first.passId, { state: "consent_allowed", decidedAt: DECIDED });
+  await watcher().runOnce();
+
+  const second = await issued({ ago: 5_000, sessionId: first.sessionId });
+  reader.states.set(second.passId, { state: "consent_denied", decidedAt: DECIDED });
+  await watcher().runOnce();
+
+  expect((await passRow(second.passId)).consentResult).toBe("denied");
+  expect((await sessionRow(first.sessionId)).endedAt).toBeNull();
+  expect((await journalFor(first.sessionId))[0]).toMatchObject({
+    action: "session.consent_denied",
+    details: { passId: second.passId, sessionClosed: false },
+  });
 });
 
 test("404 — больше не спрашиваем, запись в лог; сеанс и журнал не трогаем", async () => {

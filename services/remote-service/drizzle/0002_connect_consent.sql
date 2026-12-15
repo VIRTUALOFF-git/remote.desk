@@ -8,7 +8,7 @@ CREATE TABLE "direct_passes" (
 	"issued_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"consent_result" text,
 	"decided_at" timestamp with time zone,
-	CONSTRAINT "direct_passes_consent_result_check" CHECK ("direct_passes"."consent_result" IS NULL OR "direct_passes"."consent_result" IN ('allowed', 'denied', 'timeout', 'unsupported', 'cancelled', 'unknown'))
+	CONSTRAINT "direct_passes_consent_result_check" CHECK ("direct_passes"."consent_result" IS NULL OR "direct_passes"."consent_result" IN ('allowed', 'denied', 'timeout', 'unsupported', 'cancelled', 'unused', 'unknown'))
 );
 --> statement-breakpoint
 ALTER TABLE "devices" ADD COLUMN "consent_override" text DEFAULT 'inherit' NOT NULL;--> statement-breakpoint

@@ -57,10 +57,10 @@ export const remoteSessions = pgTable(
 );
 
 /**
- * Итоги ожидания согласия пользователя ПК: cancelled — пропуск истёк (инженер ушёл до ответа
- * или не предъявил пропуск), unknown — сервер соединения пропуск не знает (404), больше не спрашиваем.
+ * Итоги ожидания согласия пользователя ПК: cancelled — инженер ушёл, не дождавшись ответа;
+ * unused — пропуск не предъявили, он истёк; unknown — сервер соединения пропуск не знает (404), больше не спрашиваем.
  */
-export const CONSENT_RESULTS = ["allowed", "denied", "timeout", "unsupported", "cancelled", "unknown"] as const;
+export const CONSENT_RESULTS = ["allowed", "denied", "timeout", "unsupported", "cancelled", "unused", "unknown"] as const;
 export type ConsentResult = (typeof CONSENT_RESULTS)[number];
 
 /**
@@ -89,7 +89,7 @@ export const directPasses = pgTable(
   (table) => [
     check(
       "direct_passes_consent_result_check",
-      sql`${table.consentResult} IS NULL OR ${table.consentResult} IN ('allowed', 'denied', 'timeout', 'unsupported', 'cancelled', 'unknown')`,
+      sql`${table.consentResult} IS NULL OR ${table.consentResult} IN ('allowed', 'denied', 'timeout', 'unsupported', 'cancelled', 'unused', 'unknown')`,
     ),
     // Только ждущие итога: их и перебирает фоновая проверка.
     index("direct_passes_pending_idx").on(table.issuedAt).where(sql`${table.consentRequired} AND ${table.consentResult} IS NULL`),

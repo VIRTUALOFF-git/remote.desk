@@ -15,7 +15,7 @@
 
 `POST /api/service/devices/{id}/pass` тело `{ "ttl_seconds": 120, "consent": { "required": true, "engineer": "Иван Петров" } }`. `consent` необязателен (нет = не спрашивать). `engineer` — до 64 символов, без управляющих символов (сервер соединения обрезает/чистит сам тоже). Ответ как раньше + `"consent_required": bool`.
 
-Новый путь: `GET /api/service/passes/{pass_id}` (тот же Bearer, тот же служебный порт) → `{ "state": "issued"|"used"|"expired"|"consent_pending"|"consent_allowed"|"consent_denied"|"consent_timeout"|"consent_unsupported", "decided_at": <unix|null> }`; 404 — неизвестен. Итоги хранятся не меньше 15 минут.
+Новый путь: `GET /api/service/passes/{pass_id}` (тот же Bearer, тот же служебный порт) → `{ "state": "issued"|"used"|"expired"|"consent_pending"|"consent_allowed"|"consent_denied"|"consent_timeout"|"consent_unsupported"|"consent_cancelled", "decided_at": <unix|null> }`; 404 — неизвестен. `expired` — пропуск истёк, его так и не предъявили; `consent_cancelled` — подключающийся ушёл, пока ждали ответа пользователя ПК. Итоги хранятся не меньше 15 минут.
 
 ## Сервер соединения ↔ программа на ПК (сигнальные сообщения)
 
@@ -24,7 +24,7 @@
   1. Если ПК не сообщил `connect_consent` — отказ подключающемуся: `user_join_transmission` `status: "failed"`, `reason: "consent_unsupported"`; пропуск помечается `consent_unsupported`.
   2. Иначе сервер шлёт ПК `{"type":"connect_consent","action":"request","request_id":"<32 hex>","engineer":"<имя>","company":"VIRTUAL OFFICE","timeout_seconds":30}`, подключающемуся — `join_delivery` `status: "waiting_consent"`.
   3. ПК отвечает `{"type":"connect_consent","action":"reply","request_id":"…","decision":"allow"|"deny"}`. Принимается только от соединения этого ПК и только по живому `request_id`.
-  4. `allow` → подключение продолжается как обычный вход по пропуску (пропуск гасится). `deny` → отказ, `reason: "consent_denied"`. Нет ответа за 30 с (таймер на сервере) → отказ `reason: "consent_timeout"`, ПК получает `{"type":"connect_consent","action":"cancel","request_id":"…"}`. Подключающийся ушёл раньше → ПК получает `cancel`.
+  4. `allow` → подключение продолжается как обычный вход по пропуску (пропуск гасится). `deny` → отказ, `reason: "consent_denied"`. Нет ответа за 30 с (таймер на сервере) → отказ `reason: "consent_timeout"`, ПК получает `{"type":"connect_consent","action":"cancel","request_id":"…"}`. Подключающийся ушёл раньше → ПК получает `cancel`, пропуск помечается `consent_cancelled`.
 - Пропуск, по которому идёт ожидание согласия, повторно предъявить нельзя (второй вход по тому же коду — отказ).
 - Вход по ID и паролю и по приглашению пользователя — без изменений, окна нет.
 
@@ -37,4 +37,6 @@
 ## Итог для инженера и журнал
 
 - Просмотрщик (`engine/web`) показывает: «Ждём разрешения пользователя ПК…» (`waiting_consent`), «Пользователь отклонил подключение», «Пользователь не ответил за 30 секунд», «Программа на ПК не умеет спрашивать разрешение — обновите её или подключитесь по ID и паролю». После отказа — снова поле пароля.
-- remote-service раз в 15 секунд спрашивает у сервера соединения состояние своих пропусков с `consent` за последние 10 минут без итога и пишет журнал `session.consent_allowed` / `session.consent_denied` / `session.consent_timeout` / `session.consent_unsupported`; при отказе любого вида сам закрывает сеанс (0 минут, заметка «Пользователь ПК не разрешил подключение»). Ответ `POST /devices/:id/connect` дополняется `consentRequired: boolean`.
+- remote-service раз в 15 секунд спрашивает у сервера соединения состояние своих пропусков с `consent` за последние 10 минут без итога и пишет журнал (`engineerId: null`, в `details` — `passId`, `deviceId`, `engineerId`, `decidedAt`, `sessionClosed`). Ответ `POST /devices/:id/connect` дополняется `consentRequired: boolean`.
+- Разбор состояния: `consent_pending` и `issued` — ждать; `consent_allowed` и `used` — «разрешено» (`session.consent_allowed`); `consent_denied` / `consent_timeout` / `consent_unsupported` / `consent_cancelled` (инженер ушёл, не дождавшись ответа) — `session.consent_denied` / `session.consent_timeout` / `session.consent_unsupported` / `session.consent_cancelled`; `expired` (пропуск не предъявили) — итог `unused`, без журнала, сеанс не трогаем; 404 — итог `unknown`, больше не спрашивать, предупреждение в лог, без журнала. При отказе (`denied` / `timeout` / `unsupported` / `cancelled`) сеанс закрывается сам с 0 минут — только если у этого сеанса нет более нового пропуска (выдан позже) и по сеансу ни разу не было итога `allowed`; иначе работа идёт или шла — только журнал с `sessionClosed: false`. Заметки при закрытии: `denied` — «Пользователь ПК отклонил подключение»; `timeout` — «Пользователь ПК не ответил»; `unsupported` — «Программа на ПК не умеет спрашивать разрешение»; `cancelled` — «Подключение отменено до ответа пользователя ПК».
+- Почему так: в один сеанс могут выдать несколько пропусков (повторное подключение переиспользует незакрытый сеанс). Отказ по старому пропуску не должен закрыть сеанс, в котором уже работают по новому, а неиспользованный пропуск — вообще не событие.

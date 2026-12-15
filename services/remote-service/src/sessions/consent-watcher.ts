@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from "@nestjs/common";
-import { and, asc, eq, gte, isNull } from "drizzle-orm";
+import { and, asc, eq, gt, gte, isNull, ne, or } from "drizzle-orm";
 import { type ConsentResult, directPasses, remoteSessions } from "../db/schema";
-import { CLOCK, type Clock, DB, type Db } from "../db/types";
+import { CLOCK, type Clock, DB, type Db, type DbOrTx } from "../db/types";
 import {
   EnginePassError,
   type EnginePassState,
@@ -16,14 +16,17 @@ export const CONSENT_POLL_INTERVAL_MS = 15 * 1000;
 export const CONSENT_WATCH_WINDOW_MS = 10 * 60 * 1000;
 /** Сколько пропусков проверять за проход. */
 const BATCH = 100;
-export const CONSENT_DENIED_NOTE = "Пользователь ПК не разрешил подключение";
+export const CONSENT_DENIED_NOTE = "Пользователь ПК отклонил подключение";
+export const CONSENT_TIMEOUT_NOTE = "Пользователь ПК не ответил";
+export const CONSENT_UNSUPPORTED_NOTE = "Программа на ПК не умеет спрашивать разрешение";
 export const CONSENT_CANCELLED_NOTE = "Подключение отменено до ответа пользователя ПК";
 
 export const ENGINE_PASS_STATE_READER = Symbol("ENGINE_PASS_STATE_READER");
 
 /**
  * Итог по состоянию пропуска (договор с сервером соединения); null — ещё ждём.
- * `used` — пропуск погашен, значит, разрешили; `expired` — инженер ушёл до ответа или не предъявил пропуск.
+ * `used` — пропуск погашен, значит, разрешили; `expired` — пропуск не предъявили (итог `unused`);
+ * `consent_cancelled` — инженер ушёл, не дождавшись ответа пользователя ПК.
  */
 const RESULT_OF: Readonly<Record<PassStateName, ConsentResult | null>> = {
   issued: null,
@@ -33,16 +36,18 @@ const RESULT_OF: Readonly<Record<PassStateName, ConsentResult | null>> = {
   consent_denied: "denied",
   consent_timeout: "timeout",
   consent_unsupported: "unsupported",
-  expired: "cancelled",
+  consent_cancelled: "cancelled",
+  expired: "unused",
 };
 
-/** Запись в журнал по итогу; null — без записи (сервер соединения пропуск не знает). */
+/** Запись в журнал по итогу; null — без записи (пропуск не предъявили или сервер соединения его не знает). */
 const ACTION_OF: Readonly<Record<ConsentResult, JournalAction | null>> = {
   allowed: "session.consent_allowed",
   denied: "session.consent_denied",
   timeout: "session.consent_timeout",
   unsupported: "session.consent_unsupported",
   cancelled: "session.consent_cancelled",
+  unused: null,
   unknown: null,
 };
 
@@ -50,9 +55,10 @@ const ACTION_OF: Readonly<Record<ConsentResult, JournalAction | null>> = {
 const NOTE_OF: Readonly<Record<ConsentResult, string | null>> = {
   allowed: null,
   denied: CONSENT_DENIED_NOTE,
-  timeout: CONSENT_DENIED_NOTE,
-  unsupported: CONSENT_DENIED_NOTE,
+  timeout: CONSENT_TIMEOUT_NOTE,
+  unsupported: CONSENT_UNSUPPORTED_NOTE,
   cancelled: CONSENT_CANCELLED_NOTE,
+  unused: null,
   unknown: null,
 };
 
@@ -68,7 +74,8 @@ type PendingPass = typeof directPasses.$inferSelect;
 
 /**
  * Раз в 15 секунд узнаёт у сервера соединения, чем кончились запросы согласия пользователя ПК,
- * пишет итог в журнал; при отказе любого вида сам закрывает сеанс (0 минут, заметка).
+ * пишет итог в журнал. При отказе любого вида закрывает сеанс (0 минут, заметка) — только если
+ * у сеанса нет более нового пропуска и по нему ни разу не разрешали: иначе работа идёт или шла.
  * Нет сервера соединения (не настроен) — выключено. Сбой — запись в лог, сервис работает дальше.
  */
 @Injectable()
@@ -159,7 +166,7 @@ export class ConsentWatcher implements OnApplicationBootstrap, OnModuleDestroy {
 
       let sessionClosed = false;
       const note = NOTE_OF[result];
-      if (note !== null) {
+      if (note !== null && !(await this.sessionStillInUse(tx, pass))) {
         const closed = await tx
           .update(remoteSessions)
           .set({ endedAt: this.clock.now(), billMinutes: 0, note })
@@ -182,5 +189,21 @@ export class ConsentWatcher implements OnApplicationBootstrap, OnModuleDestroy {
       });
       return true;
     });
+  }
+
+  /** У сеанса есть пропуск новее этого или по сеансу уже разрешали — сеанс не закрываем. */
+  private async sessionStillInUse(tx: DbOrTx, pass: PendingPass): Promise<boolean> {
+    const [other] = await tx
+      .select({ id: directPasses.id })
+      .from(directPasses)
+      .where(
+        and(
+          eq(directPasses.sessionId, pass.sessionId),
+          ne(directPasses.id, pass.id),
+          or(gt(directPasses.issuedAt, pass.issuedAt), eq(directPasses.consentResult, "allowed")),
+        ),
+      )
+      .limit(1);
+    return other !== undefined;
   }
 }

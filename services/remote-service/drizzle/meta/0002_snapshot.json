@@ -710,7 +710,7 @@
       "checkConstraints": {
         "direct_passes_consent_result_check": {
           "name": "direct_passes_consent_result_check",
-          "value": "\"direct_passes\".\"consent_result\" IS NULL OR \"direct_passes\".\"consent_result\" IN ('allowed', 'denied', 'timeout', 'unsupported', 'cancelled', 'unknown')"
+          "value": "\"direct_passes\".\"consent_result\" IS NULL OR \"direct_passes\".\"consent_result\" IN ('allowed', 'denied', 'timeout', 'unsupported', 'cancelled', 'unused', 'unknown')"
         }
       },
       "isRLSEnabled": false

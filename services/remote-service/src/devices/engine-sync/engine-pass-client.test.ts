@@ -151,6 +151,11 @@ describe("состояние пропуска", () => {
   test("ещё ждёт — decided_at null", async () => {
     const { fn } = fakeFetch(json(200, { state: "consent_pending", decided_at: null }));
     await expect(new EnginePassClient(CONFIG, fn).passState("p")).resolves.toEqual({ state: "consent_pending", decidedAt: null });
+    const cancelled = fakeFetch(json(200, { state: "consent_cancelled", decided_at: 1_765_000_100 })).fn;
+    await expect(new EnginePassClient(CONFIG, cancelled).passState("p")).resolves.toEqual({
+      state: "consent_cancelled",
+      decidedAt: new Date(1_765_000_100_000),
+    });
   });
 
   test("404 — пропуск неизвестен (null)", async () => {

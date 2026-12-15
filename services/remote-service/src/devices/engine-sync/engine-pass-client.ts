@@ -32,6 +32,7 @@ export const PASS_STATES = [
   "consent_denied",
   "consent_timeout",
   "consent_unsupported",
+  "consent_cancelled",
 ] as const;
 export type PassStateName = (typeof PASS_STATES)[number];
 
