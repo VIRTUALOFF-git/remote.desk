@@ -67,6 +67,7 @@ describe("организации", () => {
       name: "ООО Ромашка",
       source: "own",
       consentMode: "always",
+      askConsent: false,
       archived: false,
       devices: 0,
       online: 0,
@@ -100,6 +101,31 @@ describe("организации", () => {
       .send({ consentMode: "unattended-servers" })
       .expect(200);
     expect(res.body.data.consentMode).toBe("unattended-servers");
+  });
+
+  test("«спрашивать разрешение» — только админу; в журнал было → стало, без лишней записи", async () => {
+    const { body } = await asEngineer.post("/api/organizations", { name: "С согласием" }).expect(201);
+    expect(body.data.askConsent).toBe(false);
+    const denied = await asEngineer.patch(`/api/organizations/${body.data.id}`, { askConsent: true }).expect(403);
+    expect(denied.body.error).toBe("Недостаточно прав");
+    await asEngineer.patch(`/api/organizations/${body.data.id}`, { askConsent: "да" }).expect(400);
+
+    const asAdmin = (payload: object) =>
+      request(server()).patch(`/api/organizations/${body.data.id}`).set("Cookie", adminCookie).send(payload);
+    const before = (await journalOf("organization.updated")).length;
+    const res = await asAdmin({ askConsent: true }).expect(200);
+    expect(res.body.data.askConsent).toBe(true);
+    const entries = await journalOf("organization.consent_changed");
+    expect(entries.at(-1)).toMatchObject({ targetType: "organization", targetId: body.data.id, details: { from: false, to: true } });
+    // Только согласие — без записи «organization.updated».
+    expect(await journalOf("organization.updated")).toHaveLength(before);
+
+    // То же значение ещё раз — журнал не пухнет; вместе с именем — обе записи.
+    await asAdmin({ askConsent: true }).expect(200);
+    expect(await journalOf("organization.consent_changed")).toHaveLength(entries.length);
+    await asAdmin({ askConsent: false, name: "С согласием-2" }).expect(200);
+    expect((await journalOf("organization.consent_changed")).at(-1)?.details).toEqual({ from: true, to: false });
+    expect((await journalOf("organization.updated")).at(-1)?.details).toEqual({ name: "С согласием-2" });
   });
 
   test("пустая правка — 400, неизвестная организация — 404, кривой id — 400", async () => {
@@ -176,6 +202,8 @@ describe("устройства", () => {
       source: "manual",
       online: false,
       lastSeenAt: null,
+      consentOverride: "inherit",
+      askConsent: false,
     });
     const dup = await asEngineer.post("/api/devices", { engineId: "123456789", name: "Дубль", organizationId: orgId }).expect(409);
     expect(dup.body.error).toContain("123456789");
@@ -255,6 +283,40 @@ describe("устройства", () => {
     const res = await asEngineer.get(`/api/devices/${row.id}`).expect(200);
     expect(res.body.data).toMatchObject({ engineId: "900000002", name: "BUH-PC", userName: "Мария", source: "agent" });
     await asEngineer.get("/api/devices/00000000-0000-4000-8000-000000000000").expect(404);
+  });
+
+  test("согласие у ПК: только админу, итог считается от клиента, журнал было → стало", async () => {
+    const res = await asEngineer.post("/api/devices", { engineId: "777000777", name: "Касса", organizationId: orgId }).expect(201);
+    const id = res.body.data.id as string;
+    const denied = await asEngineer.patch(`/api/devices/${id}`, { consentOverride: "ask" }).expect(403);
+    expect(denied.body.error).toBe("Недостаточно прав");
+    const asAdmin = (url: string, payload: object) => request(server()).patch(url).set("Cookie", adminCookie).send(payload);
+    await asAdmin(`/api/devices/${id}`, { consentOverride: "никогда" }).expect(400);
+
+    const ask = await asAdmin(`/api/devices/${id}`, { consentOverride: "ask" }).expect(200);
+    expect(ask.body.data).toMatchObject({ consentOverride: "ask", askConsent: true });
+    expect((await journalOf("device.consent_changed")).at(-1)).toMatchObject({
+      targetType: "device",
+      targetId: id,
+      details: { from: "inherit", to: "ask" },
+    });
+
+    // «Как у клиента» — итог берётся из организации.
+    await asAdmin(`/api/organizations/${orgId}`, { askConsent: true }).expect(200);
+    const inherit = await asAdmin(`/api/devices/${id}`, { consentOverride: "inherit" }).expect(200);
+    expect(inherit.body.data).toMatchObject({ consentOverride: "inherit", askConsent: true });
+    const skip = await asAdmin(`/api/devices/${id}`, { consentOverride: "skip" }).expect(200);
+    expect(skip.body.data).toMatchObject({ consentOverride: "skip", askConsent: false });
+    const list = await asEngineer.get(`/api/devices?organizationId=${orgId}`).expect(200);
+    expect(list.body.data.find((d: { id: string }) => d.id === id)).toMatchObject({ askConsent: false });
+
+    // Без изменения — без записи; device.updated от такой правки не появляется.
+    const before = (await journalOf("device.consent_changed")).length;
+    const updatedBefore = (await journalOf("device.updated")).length;
+    await asAdmin(`/api/devices/${id}`, { consentOverride: "skip" }).expect(200);
+    expect(await journalOf("device.consent_changed")).toHaveLength(before);
+    expect(await journalOf("device.updated")).toHaveLength(updatedBefore);
+    await asAdmin(`/api/organizations/${orgId}`, { askConsent: false }).expect(200);
   });
 
   test("неверные фильтры — 400", async () => {

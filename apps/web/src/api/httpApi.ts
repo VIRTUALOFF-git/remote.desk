@@ -6,7 +6,20 @@
 import { describeDirectFailure, isLinkedDevice } from "../domain/directConnect";
 import { normalizeEngineId, sameEngineId } from "../domain/engineId";
 import { ApiError, createHttp, type HttpOptions } from "./http";
-import { buildOverview, monthStart, sessionWindowOf, toDetails, toDevice, toEngineer, toJournalRecord, toProfile, toSessionRecord, toUnassigned } from "./httpMappers";
+import {
+  buildOverview,
+  consentOf,
+  monthStart,
+  sessionWindowOf,
+  toDetails,
+  toDevice,
+  toEngineer,
+  toJournalRecord,
+  toOrgConsent,
+  toProfile,
+  toSessionRecord,
+  toUnassigned,
+} from "./httpMappers";
 import { createMockApi } from "./mockApi";
 import type {
   ServerActiveCode,
@@ -41,7 +54,13 @@ interface Located {
 }
 
 function toDirectPass(issued: ServerDirectPass): DirectPass {
-  return { engineId: issued.engineId.replace(/[\s-]+/g, ""), pass: issued.pass, expiresAt: Date.parse(issued.expiresAt), sessionId: issued.session.id };
+  return {
+    engineId: issued.engineId.replace(/[\s-]+/g, ""),
+    pass: issued.pass,
+    expiresAt: Date.parse(issued.expiresAt),
+    sessionId: issued.session.id,
+    consentRequired: issued.consentRequired === true,
+  };
 }
 
 export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions = {}): RemoteApi {
@@ -212,6 +231,14 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
       return { id, name: saved };
     },
     listGroups: async (organizationId) => (await http.get<ServerGroup[]>(`/organizations/${seg(organizationId)}/groups`)).map(({ id, name }) => ({ id, name })),
+
+    listOrganizationConsent: async () => (await organizations()).filter((o) => !o.archived).map(toOrgConsent),
+    setOrganizationConsent: async (organizationId, askConsent) =>
+      toOrgConsent(await http.patch<ServerOrganization>(`/organizations/${seg(organizationId)}`, { askConsent })),
+    setDeviceConsent: async (deviceId, consentOverride) => {
+      const { device } = await locate(deviceId);
+      return consentOf(await http.patch<ServerDevice>(`/devices/${seg(device.id)}`, { consentOverride }));
+    },
 
     listUnassigned: async () => (await http.get<ServerDevice[]>("/devices", { unassigned: true })).map(toUnassigned),
     assignDevice: async (id, { organizationId, groupId }) => {

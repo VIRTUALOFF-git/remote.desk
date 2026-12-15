@@ -15,6 +15,13 @@
       "when": 1797282833142,
       "tag": "0001_journal_append_only",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797375299761,
+      "tag": "0002_connect_consent",
+      "breakpoints": true
     }
   ]
 }

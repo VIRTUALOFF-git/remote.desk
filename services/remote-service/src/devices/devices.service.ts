@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, asc, eq, ilike, isNull, or, type SQL } from "drizzle-orm";
-import { deviceGroups, devices, organizations } from "../db/schema";
+import { type ConsentOverride, deviceGroups, devices, organizations } from "../db/schema";
 import { CLOCK, type Clock, DB, type Db, type DbOrTx } from "../db/types";
 import { appendJournal } from "../journal/journal";
 import { isUniqueViolation } from "./db-errors";
@@ -28,6 +28,7 @@ export interface DeviceChanges {
   readonly organizationId?: string | null;
   readonly groupId?: string | null;
   readonly kind?: DeviceKind;
+  readonly consentOverride?: ConsentOverride;
 }
 
 const DEVICE_NOT_FOUND = "Устройство не найдено";
@@ -107,7 +108,8 @@ export class DevicesService {
 
   async update(id: string, changes: DeviceChanges, actor: Actor): Promise<DeviceView> {
     return this.db.transaction(async (tx) => {
-      const [current] = await tx.select().from(devices).where(eq(devices.id, id)).limit(1);
+      // Блокируем строку: «было» в журнале должно совпасть с тем, что меняем.
+      const [current] = await tx.select().from(devices).where(eq(devices.id, id)).for("update").limit(1);
       if (current === undefined) throw new NotFoundException(DEVICE_NOT_FOUND);
 
       const organizationId = changes.organizationId === undefined ? current.organizationId : changes.organizationId;
@@ -120,16 +122,29 @@ export class DevicesService {
 
       await tx
         .update(devices)
-        .set({ name: changes.name, kind: changes.kind, organizationId, groupId })
+        .set({ name: changes.name, kind: changes.kind, organizationId, groupId, consentOverride: changes.consentOverride })
         .where(eq(devices.id, id));
-      await appendJournal(tx, {
-        engineerId: actor.engineerId,
-        action: moved ? "device.assigned" : "device.updated",
-        targetType: "device",
-        targetId: id,
-        details: moved ? { ...changes, from: current.organizationId, to: organizationId, groupId } : { ...changes },
-        ip: actor.ip,
-      });
+      const { consentOverride, ...other } = changes;
+      if (moved || Object.values(other).some((value) => value !== undefined)) {
+        await appendJournal(tx, {
+          engineerId: actor.engineerId,
+          action: moved ? "device.assigned" : "device.updated",
+          targetType: "device",
+          targetId: id,
+          details: moved ? { ...other, from: current.organizationId, to: organizationId, groupId } : { ...other },
+          ip: actor.ip,
+        });
+      }
+      if (consentOverride !== undefined && consentOverride !== current.consentOverride) {
+        await appendJournal(tx, {
+          engineerId: actor.engineerId,
+          action: "device.consent_changed",
+          targetType: "device",
+          targetId: id,
+          details: { from: current.consentOverride, to: consentOverride },
+          ip: actor.ip,
+        });
+      }
       return this.view(tx, id);
     });
   }
@@ -149,7 +164,12 @@ export class DevicesService {
 
   private selectWithNames(db: DbOrTx) {
     return db
-      .select({ device: devices, organizationName: organizations.name, groupName: deviceGroups.name })
+      .select({
+        device: devices,
+        organizationName: organizations.name,
+        organizationAskConsent: organizations.askConsent,
+        groupName: deviceGroups.name,
+      })
       .from(devices)
       .leftJoin(organizations, eq(organizations.id, devices.organizationId))
       .leftJoin(deviceGroups, eq(deviceGroups.id, devices.groupId));

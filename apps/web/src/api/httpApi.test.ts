@@ -147,6 +147,33 @@ describe("httpApi: organizations and devices", () => {
     await expect(api.addDevice({ engineId: "184220517", name: "X", organizationId: "o1", kind: "workstation" })).rejects.toMatchObject({ status: 409 });
   });
 
+  it("reads and changes the consent rule of clients (archived ones are hidden)", async () => {
+    const { api, calls } = fakeServer({
+      "GET /organizations": [ORG, { ...ORG, id: "o9", archived: true }],
+      "PATCH /organizations/o1": (call: Call) => ({ data: { ...ORG, ...(call.body as object) } }),
+    });
+    await expect(api.listOrganizationConsent()).resolves.toEqual([{ id: "o1", name: ORG.name, askConsent: false }]);
+    await expect(api.setOrganizationConsent("o1", true)).resolves.toEqual({ id: "o1", name: ORG.name, askConsent: true });
+    expect(calls.at(-1)).toMatchObject({ method: "PATCH", url: "/api/organizations/o1", body: { askConsent: true } });
+  });
+
+  it("shows the consent rule on a device card and changes it by the computer ID", async () => {
+    const { api, calls } = fakeServer({
+      ...BASE,
+      "GET /sessions": [],
+      "PATCH /devices/d1": (call: Call) => ({ data: { ...PC, consentOverride: (call.body as { consentOverride: string }).consentOverride, askConsent: true } }),
+    });
+    await expect(api.getDevice("184 220 517")).resolves.toMatchObject({ consent: { override: "inherit", ask: false } });
+    await expect(api.setDeviceConsent("184 220 517", "ask")).resolves.toEqual({ override: "ask", ask: true });
+    expect(calls.at(-1)).toMatchObject({ method: "PATCH", url: "/api/devices/d1", body: { consentOverride: "ask" } });
+  });
+
+  it("has no consent rule for a PC without a client", async () => {
+    const { api } = fakeServer({ "GET /devices": [LOOSE], "GET /organizations": [ORG], "GET /sessions": [] });
+    const details = await api.getDevice("999 000 111");
+    expect(details.consent).toBeUndefined();
+  });
+
   it("rejects a malformed computer ID before asking the service", async () => {
     const { api, calls } = fakeServer({});
     await expect(api.addDevice({ engineId: "12", name: "X", organizationId: "o1", kind: "workstation" })).rejects.toMatchObject({ status: 400 });
@@ -300,8 +327,20 @@ describe("httpApi: прямое подключение к привязанном
 
   it("берёт пропуск по договору и не держит его у себя", async () => {
     const { api, calls } = fakeServer({ "POST /devices/d1/connect": () => issued() });
-    await expect(api.connectDirect("d1", { ticket: "10482" })).resolves.toEqual({ engineId: "184220517", pass: PASS, expiresAt: NOW + 2 * MIN, sessionId: "s9" });
+    // Старый сервис без consentRequired — значит, не спрашивает.
+    await expect(api.connectDirect("d1", { ticket: "10482" })).resolves.toEqual({
+      engineId: "184220517",
+      pass: PASS,
+      expiresAt: NOW + 2 * MIN,
+      sessionId: "s9",
+      consentRequired: false,
+    });
     expect(calls[0]).toMatchObject({ method: "POST", url: "/api/devices/d1/connect", body: { ticket: "10482" } });
+  });
+
+  it("передаёт, что на ПК спросят разрешение", async () => {
+    const { api } = fakeServer({ "POST /devices/d1/connect": () => ({ ...issued(), data: { ...issued().data, consentRequired: true } }) });
+    await expect(api.connectDirect("d1")).resolves.toMatchObject({ consentRequired: true });
   });
 
   it("ошибки выдачи пропуска — понятным текстом", async () => {

@@ -6,12 +6,38 @@ import type { FetchFn } from "./engine-client";
 export const PASS_TTL_SECONDS = 120;
 const TIMEOUT_MS = 10_000;
 const PASS_CODE_LENGTH = 8;
+/** Имя инженера в окне согласия на ПК — не длиннее 64 символов (договор с сервером соединения). */
+export const CONSENT_ENGINEER_MAX = 64;
 
 /** Выписанный сервером соединения одноразовый пропуск. Код наружу — только инженеру, в журнал — никогда. */
 export interface EnginePass {
   readonly code: string;
   readonly expiresAt: Date;
   readonly passId: string;
+  /** Сервер соединения будет спрашивать разрешение у пользователя ПК. */
+  readonly consentRequired: boolean;
+}
+
+export interface IssuePassOptions {
+  /** Задано — просить согласие пользователя ПК, в окне показать это имя. */
+  readonly consentEngineer?: string;
+}
+
+export const PASS_STATES = [
+  "issued",
+  "used",
+  "expired",
+  "consent_pending",
+  "consent_allowed",
+  "consent_denied",
+  "consent_timeout",
+  "consent_unsupported",
+] as const;
+export type PassStateName = (typeof PASS_STATES)[number];
+
+export interface EnginePassState {
+  readonly state: PassStateName;
+  readonly decidedAt: Date | null;
 }
 
 export type EnginePassFailure = "unauthorized" | "not-found" | "conflict" | "rate-limited" | "unavailable" | "bad-response";
@@ -29,7 +55,12 @@ export class EnginePassError extends Error {
 
 /** Кто умеет выписать пропуск: в работе — сервер соединения, в тестах — подделка. */
 export interface EnginePassIssuer {
-  issuePass(engineId: string): Promise<EnginePass>;
+  issuePass(engineId: string, options?: IssuePassOptions): Promise<EnginePass>;
+}
+
+/** Кто знает, чем кончился пропуск: null — сервер соединения его не знает (404). */
+export interface EnginePassStateReader {
+  passState(passId: string): Promise<EnginePassState | null>;
 }
 
 export const ENGINE_PASS_ISSUER = Symbol("ENGINE_PASS_ISSUER");
@@ -38,7 +69,21 @@ const passSchema = z.object({
   code: z.string().length(PASS_CODE_LENGTH),
   expires_at: z.number().int().positive(),
   pass_id: z.string().min(1),
+  // Старые версии сервера соединения поле не присылают — значит, не спрашивают.
+  consent_required: z.boolean().optional(),
 });
+
+const stateSchema = z.object({
+  state: z.enum(PASS_STATES),
+  decided_at: z.number().int().positive().nullable().optional(),
+});
+
+/** Имя для окна согласия: без управляющих символов, пробелы схлопнуты, не длиннее 64. */
+export function consentEngineerName(name: string): string {
+  const clean = name.replace(/\p{Cc}/gu, " ").replace(/\s+/g, " ").trim();
+  const cut = [...clean].slice(0, CONSENT_ENGINEER_MAX).join("").trim();
+  return cut === "" ? "Инженер" : cut;
+}
 
 function failureOf(status: number): EnginePassFailure {
   if (status === 401 || status === 403) return "unauthorized";
@@ -52,33 +97,55 @@ function failureOf(status: number): EnginePassFailure {
  * Клиент служебного пути сервера соединения `POST /api/service/devices/{id}/pass`.
  * Ключ — в заголовке Authorization, без cookie и CSRF. Тот же адрес и TLS, что у синхронизации.
  */
-export class EnginePassClient implements EnginePassIssuer {
+export class EnginePassClient implements EnginePassIssuer, EnginePassStateReader {
   constructor(
     private readonly config: EnginePassConfig,
     private readonly fetchFn: FetchFn = (input, init) => fetch(input, init),
   ) {}
 
-  async issuePass(engineId: string): Promise<EnginePass> {
+  async issuePass(engineId: string, options: IssuePassOptions = {}): Promise<EnginePass> {
     if (engineId === "") throw new EnginePassError("not-found", "Пропуск: у устройства нет ID");
-    const response = await this.request(engineId);
+    const body: Record<string, unknown> = { ttl_seconds: PASS_TTL_SECONDS };
+    if (options.consentEngineer !== undefined) {
+      body.consent = { required: true, engineer: consentEngineerName(options.consentEngineer) };
+    }
+    const response = await this.request(`/api/service/devices/${encodeURIComponent(engineId)}/pass`, "POST", body);
     if (!response.ok) {
       throw new EnginePassError(failureOf(response.status), `Пропуск: сервер соединения ответил ${response.status}`);
     }
     const parsed = passSchema.safeParse(await response.json().catch(() => null));
     if (!parsed.success) throw new EnginePassError("bad-response", "Пропуск: непонятный ответ сервера соединения");
-    return { code: parsed.data.code, expiresAt: new Date(parsed.data.expires_at * 1000), passId: parsed.data.pass_id };
+    return {
+      code: parsed.data.code,
+      expiresAt: new Date(parsed.data.expires_at * 1000),
+      passId: parsed.data.pass_id,
+      consentRequired: parsed.data.consent_required === true,
+    };
   }
 
-  private async request(engineId: string): Promise<Response> {
+  /** `GET /api/service/passes/{pass_id}`: чем кончился пропуск (в том числе запрос согласия). */
+  async passState(passId: string): Promise<EnginePassState | null> {
+    const response = await this.request(`/api/service/passes/${encodeURIComponent(passId)}`, "GET");
+    if (response.status === 404) return null;
+    if (!response.ok) {
+      throw new EnginePassError(failureOf(response.status), `Состояние пропуска: сервер соединения ответил ${response.status}`);
+    }
+    const parsed = stateSchema.safeParse(await response.json().catch(() => null));
+    if (!parsed.success) throw new EnginePassError("bad-response", "Состояние пропуска: непонятный ответ сервера соединения");
+    const decided = parsed.data.decided_at ?? null;
+    return { state: parsed.data.state, decidedAt: decided === null ? null : new Date(decided * 1000) };
+  }
+
+  private async request(path: string, method: "GET" | "POST", body?: unknown): Promise<Response> {
     try {
-      return await this.fetchFn(`${this.config.url}/api/service/devices/${encodeURIComponent(engineId)}/pass`, {
-        method: "POST",
+      return await this.fetchFn(`${this.config.url}${path}`, {
+        method,
         headers: {
           Authorization: `Bearer ${this.config.token}`,
-          "Content-Type": "application/json",
+          ...(body === undefined ? {} : { "Content-Type": "application/json" }),
           Accept: "application/json",
         },
-        body: JSON.stringify({ ttl_seconds: PASS_TTL_SECONDS }),
+        body: body === undefined ? undefined : JSON.stringify(body),
         // Перенаправление не следуем: ключ в заголовке не должен уйти на чужой адрес.
         redirect: "error",
         signal: AbortSignal.timeout(TIMEOUT_MS),

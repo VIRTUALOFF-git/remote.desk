@@ -1,8 +1,21 @@
 import type { ReactNode } from "react";
 
-export function Card({ title, action, children, className = "" }: { title?: string; action?: ReactNode; children: ReactNode; className?: string }) {
+export function Card({
+  title,
+  action,
+  children,
+  className = "",
+  label,
+}: {
+  title?: string;
+  action?: ReactNode;
+  children: ReactNode;
+  className?: string;
+  /** Имя области для экранного диктора (section становится region). */
+  label?: string;
+}) {
   return (
-    <section className={`flex flex-col gap-3 rounded-card border border-line bg-white p-[18px] ${className}`}>
+    <section aria-label={label} className={`flex flex-col gap-3 rounded-card border border-line bg-white p-[18px] ${className}`}>
       {(title || action) && (
         <div className="flex items-center gap-3">
           {title && <h2 className="flex-1 text-base font-semibold">{title}</h2>}

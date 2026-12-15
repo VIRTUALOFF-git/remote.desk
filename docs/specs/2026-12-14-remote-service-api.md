@@ -37,18 +37,19 @@
 |---|---|---|---|
 | `GET /organizations` | — | `Organization[]` | view |
 | `POST /organizations` | `{ name }` | `Organization` (201) | manage-devices |
-| `PATCH /organizations/:id` | `{ name?, archived?, consentMode? }` | `Organization` | manage-devices; `consentMode` — manage-policies |
+| `PATCH /organizations/:id` | `{ name?, archived?, consentMode?, askConsent? }` | `Organization` | manage-devices; `consentMode` и `askConsent` — manage-policies |
 | `GET /organizations/:id/groups` | — | `Group[]` | view |
 | `POST /organizations/:id/groups` | `{ name }` | `Group` (201) | manage-devices |
 | `PATCH /groups/:id` | `{ name }` | `Group` | manage-devices |
 | `GET /devices` | `?organizationId=&unassigned=true&q=` | `Device[]` | view |
 | `GET /devices/:id` | — | `Device` | view |
 | `POST /devices` | `{ engineId, name, organizationId, groupId?, kind? }` | `Device` (201); 409 если `engineId` занят | manage-devices |
-| `PATCH /devices/:id` | `{ name?, organizationId?, groupId?, kind? }` | `Device` | manage-devices |
+| `PATCH /devices/:id` | `{ name?, organizationId?, groupId?, kind?, consentOverride? }` | `Device` | manage-devices; `consentOverride` — manage-policies |
 
-- `Organization = { id, name, source: "own"|"service-desk", consentMode: "always"|"unattended-servers", archived, devices, online }`
+- `Organization = { id, name, source: "own"|"service-desk", consentMode: "always"|"unattended-servers", askConsent: boolean, archived, devices, online }` — `askConsent` (по умолчанию `false`): спрашивать разрешение у пользователя ПК при прямом подключении.
 - `Group = { id, organizationId, name, devices }`
-- `Device = { id, engineId, name, userName, os, agentVersion, kind: "workstation"|"server", organizationId, organizationName, groupId, groupName, source: "agent"|"manual", online, lastSeenAt }` — `organizationId: null` значит «Неразобранные»; `online` = `lastSeenAt` не старше 2 минут. Смена организации сбрасывает группу.
+- `Device = { id, engineId, name, userName, os, agentVersion, kind: "workstation"|"server", organizationId, organizationName, groupId, groupName, source: "agent"|"manual", online, lastSeenAt, consentOverride: "inherit"|"ask"|"skip", askConsent: boolean }` — `organizationId: null` значит «Неразобранные»; `askConsent` — вычисленный итог согласия (`ask` → да, `skip` → нет, `inherit` → как `askConsent` организации; без организации — нет); `online` = `lastSeenAt` не старше 2 минут. Смена организации сбрасывает группу.
+- Настройки согласия (`2026-12-16-connect-consent.md`): журнал `organization.consent_changed` / `device.consent_changed` с `{ from, to }` — только если значение действительно поменялось; правка одного согласия не пишет `organization.updated` / `device.updated`.
 - Раз в минуту сервис читает список ПК у сервера соединения (служебный API на `127.0.0.1`, вход логином/паролем администратора сервера соединения из `.env`): новые ID → «Неразобранные», у известных обновляются `lastSeenAt`, версия, система. Сбой чтения — запись в лог, без падения.
 
 ## Сеансы, коды, журнал
@@ -56,7 +57,7 @@
 | Метод и путь | Тело / параметры | Ответ `data` | Право |
 |---|---|---|---|
 | `POST /sessions` | `{ deviceId, ticket?, unattended?: boolean }` | `Session` (201) | connect; при `unattended` — connect-unattended, устройство `server`, у организации `unattended-servers`, иначе 403 |
-| `POST /devices/:id/connect` | `{ ticket?, unattended?: boolean }` (тело можно не слать) | `{ engineId, pass: "invite:<код>", expiresAt, session: Session }` (201); код пропуска — только в ответе. Прямое подключение (`2026-12-15-direct-connect.md`): пропуск у сервера соединения + сеанс в одной транзакции (свой незакрытый сеанс с этим ПК переиспользуется — `session` существующий, в журнале `reused: true`), журнал `device.direct_pass_issued` / `device.direct_pass_denied`. 403 — не привязан к организации, организация в архиве, правила «без присмотра» (сервер — всегда без присмотра); 409 — ПК не от программы (`source ≠ agent`), не в сети, сервер соединения не знает ПК; 429 — больше 10 выдач в минуту на инженера; 503 — выключено на сервере (нет `ENGINE_SERVICE_TOKEN`) или сервер соединения не выдал пропуск. Без пропуска сеанс не открывается | connect |
+| `POST /devices/:id/connect` | `{ ticket?, unattended?: boolean }` (тело можно не слать) | `{ engineId, pass: "invite:<код>", expiresAt, session: Session, consentRequired: boolean }` (201); код пропуска — только в ответе. `consentRequired: true` — у ПК итог «спрашивать»: сервис попросил пропуск с `consent: { required: true, engineer: <имя инженера> }`, на ПК появится окно «Разрешить / Отклонить». Если сервер соединения в ответ не подтвердил `consent_required` (старая версия) — 409 `engine-consent-unsupported`, пропуск инженеру не отдаётся. Прямое подключение (`2026-12-15-direct-connect.md`): пропуск у сервера соединения + сеанс в одной транзакции (свой незакрытый сеанс с этим ПК переиспользуется — `session` существующий, в журнале `reused: true`), журнал `device.direct_pass_issued` / `device.direct_pass_denied`. 403 — не привязан к организации, организация в архиве, правила «без присмотра» (сервер — всегда без присмотра); 409 — ПК не от программы (`source ≠ agent`), не в сети, сервер соединения не знает ПК; 429 — больше 10 выдач в минуту на инженера; 503 — выключено на сервере (нет `ENGINE_SERVICE_TOKEN`) или сервер соединения не выдал пропуск. Без пропуска сеанс не открывается | connect |
 | `POST /sessions/:id/end` | `{ billMinutes?, note? }` | `Session`; 409 если уже закончен; закончить может тот, кто начал, или админ | connect |
 | `GET /sessions` | `?from=&to=&deviceId=&engineerId=&limit=` | `Session[]` (новые сверху, limit ≤ 200, по умолчанию 50) | view |
 | `POST /quick-codes` | `{ ticket? }` | `{ id, code, ticket, expiresAt }` — код показывается один раз | connect |
@@ -66,6 +67,7 @@
 
 - `Session = { id, deviceId, deviceName, organizationName, engineerId, engineerName, kind: "agent"|"one-time", ticket, startedAt, endedAt, billMinutes, note }`
 - `JournalEntry = { id, at, engineerId, engineerName, action, targetType, targetId, details, ip }`
+- Выданные пропуска прямого подключения — в таблице `direct_passes` (номер пропуска, сеанс, ПК, инженер, нужен ли запрос согласия, итог; кода нет). Раз в 15 секунд сервис спрашивает `GET {ENGINE_ADMIN_URL}/api/service/passes/{pass_id}` по пропускам с согласием за последние 10 минут без итога и пишет журнал `session.consent_allowed` / `session.consent_denied` / `session.consent_timeout` / `session.consent_unsupported` / `session.consent_cancelled` (`engineerId: null`, в `details` — `passId`, `deviceId`, `engineerId`, `decidedAt`, `sessionClosed`). Разбор состояния: `consent_pending` и `issued` — ждать; `consent_allowed` и `used` — «разрешено»; `consent_denied` / `consent_timeout` / `consent_unsupported` — свой журнал и сеанс закрывается сам (0 минут, заметка «Пользователь ПК не разрешил подключение»); `expired` (инженер ушёл до ответа или не предъявил пропуск) — `session.consent_cancelled` и сеанс закрывается (0 минут, заметка «Подключение отменено до ответа пользователя ПК»); 404 — больше не спрашивать (итог `unknown`, предупреждение в лог, без журнала). Сбой сети — в лог, проход прерывается до следующего. Нет `ENGINE_SERVICE_TOKEN` — проверка выключена.
 - Незакрытый сеанс старше 12 часов сервис закрывает сам (проверка раз в 10 минут) с записью `session.auto_closed`.
 - Код — 6 цифр, живёт 15 минут, хранится хеш; двух живых одинаковых не бывает (при совпадении — новый).
 

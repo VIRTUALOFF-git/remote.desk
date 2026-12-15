@@ -38,6 +38,22 @@ describe("mockApi: engineers", () => {
   });
 });
 
+describe("mockApi: consent of the PC user", () => {
+  it("switches the client rule and the device rule, recomputing the result", async () => {
+    const mock = api();
+    const [org] = await mock.listOrganizationConsent();
+    expect(org.askConsent).toBe(false);
+    await expect(mock.setOrganizationConsent(org.id, true)).resolves.toMatchObject({ id: org.id, askConsent: true });
+    const device = (await mock.listDevices()).find((d) => d.org === org.name);
+    if (!device) throw new Error("нет ПК у клиента");
+    await expect(mock.getDevice(device.id)).resolves.toMatchObject({ consent: { override: "inherit", ask: true } });
+    await expect(mock.setDeviceConsent(device.id, "skip")).resolves.toEqual({ override: "skip", ask: false });
+    await expect(mock.getDevice(device.id)).resolves.toMatchObject({ consent: { override: "skip", ask: false } });
+    await expect(mock.setOrganizationConsent("nobody", true)).rejects.toMatchObject({ status: 404 });
+    await expect(mock.setDeviceConsent("000 000 000", "ask")).rejects.toMatchObject({ status: 404 });
+  });
+});
+
 describe("mockApi: organizations and unassigned devices", () => {
   it("lists organizations with groups and creates a new one", async () => {
     const mock = api();

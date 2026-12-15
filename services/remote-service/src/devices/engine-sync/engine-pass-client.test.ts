@@ -1,4 +1,4 @@
-import { EnginePassClient, EnginePassError, PASS_TTL_SECONDS } from "./engine-pass-client";
+import { consentEngineerName, EnginePassClient, EnginePassError, PASS_TTL_SECONDS } from "./engine-pass-client";
 import type { FetchFn } from "./engine-client";
 
 const TOKEN = "service-token-for-tests-0123456789abcdef";
@@ -38,7 +38,7 @@ test("просит пропуск по служебному пути с ключ
   const { fn, calls } = fakeFetch(json(200, OK_BODY));
   const pass = await new EnginePassClient(CONFIG, fn).issuePass("123 456");
 
-  expect(pass).toEqual({ code: "Ab3dE6gH", expiresAt: new Date(1_765_000_120_000), passId: "pass-1" });
+  expect(pass).toEqual({ code: "Ab3dE6gH", expiresAt: new Date(1_765_000_120_000), passId: "pass-1", consentRequired: false });
   expect(calls).toHaveLength(1);
   expect(calls[0].url).toBe("https://engine.example.test:9100/api/service/devices/123%20456/pass");
   expect(calls[0].init?.method).toBe("POST");
@@ -110,4 +110,58 @@ test("пустой ID не уходит на сервер", async () => {
   const error = await errorOf(new EnginePassClient(CONFIG, fn).issuePass(""));
   expect(error.reason).toBe("not-found");
   expect(calls).toHaveLength(0);
+});
+
+describe("согласие пользователя ПК", () => {
+  test("с именем инженера — в теле consent, ответ consent_required разбирается", async () => {
+    const { fn, calls } = fakeFetch(json(200, { ...OK_BODY, consent_required: true }));
+    const pass = await new EnginePassClient(CONFIG, fn).issuePass("100", { consentEngineer: "Иван Петров" });
+    expect(pass.consentRequired).toBe(true);
+    expect(JSON.parse(String(calls[0].init?.body))).toEqual({
+      ttl_seconds: PASS_TTL_SECONDS,
+      consent: { required: true, engineer: "Иван Петров" },
+    });
+  });
+
+  test("без согласия consent не отправляется; consent_required не флаг — bad-response", async () => {
+    const { fn, calls } = fakeFetch(json(200, { ...OK_BODY, consent_required: "да" }));
+    const error = await errorOf(new EnginePassClient(CONFIG, fn).issuePass("100"));
+    expect(error.reason).toBe("bad-response");
+    expect(JSON.parse(String(calls[0].init?.body))).toEqual({ ttl_seconds: PASS_TTL_SECONDS });
+  });
+
+  test("имя инженера: без управляющих символов, не длиннее 64, пустое — «Инженер»", () => {
+    expect(consentEngineerName("  Иван\u0000\n Петров\u007f ")).toBe("Иван Петров");
+    expect([...consentEngineerName("Я".repeat(100))]).toHaveLength(64);
+    expect(consentEngineerName("\u0001\t ")).toBe("Инженер");
+  });
+});
+
+describe("состояние пропуска", () => {
+  test("GET по служебному пути с ключом, итог и время решения", async () => {
+    const { fn, calls } = fakeFetch(json(200, { state: "consent_denied", decided_at: 1_765_000_100 }));
+    const state = await new EnginePassClient(CONFIG, fn).passState("p/1");
+    expect(state).toEqual({ state: "consent_denied", decidedAt: new Date(1_765_000_100_000) });
+    expect(calls[0].url).toBe("https://engine.example.test:9100/api/service/passes/p%2F1");
+    expect(calls[0].init?.method).toBe("GET");
+    expect(calls[0].init?.redirect).toBe("error");
+    expect(new Headers(calls[0].init?.headers).get("Authorization")).toBe(`Bearer ${TOKEN}`);
+  });
+
+  test("ещё ждёт — decided_at null", async () => {
+    const { fn } = fakeFetch(json(200, { state: "consent_pending", decided_at: null }));
+    await expect(new EnginePassClient(CONFIG, fn).passState("p")).resolves.toEqual({ state: "consent_pending", decidedAt: null });
+  });
+
+  test("404 — пропуск неизвестен (null)", async () => {
+    const { fn } = fakeFetch(json(404, {}));
+    await expect(new EnginePassClient(CONFIG, fn).passState("p")).resolves.toBeNull();
+  });
+
+  test("сбои: 401 — unauthorized, сеть — unavailable, неизвестное состояние — bad-response", async () => {
+    expect((await errorOf(new EnginePassClient(CONFIG, fakeFetch(json(401, {})).fn).passState("p"))).reason).toBe("unauthorized");
+    expect((await errorOf(new EnginePassClient(CONFIG, fakeFetch(new Error(TOKEN)).fn).passState("p"))).reason).toBe("unavailable");
+    const odd = fakeFetch(json(200, { state: "что-то", decided_at: null })).fn;
+    expect((await errorOf(new EnginePassClient(CONFIG, odd).passState("p"))).reason).toBe("bad-response");
+  });
 });

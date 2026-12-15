@@ -1,3 +1,4 @@
+import type { ConsentOverride, DeviceConsent, OrgConsent } from "../domain/consent";
 import type { Device } from "../domain/devices";
 import type { SessionRecord } from "../domain/sessions";
 import type { VersionCount } from "../domain/settings";
@@ -106,6 +107,8 @@ export interface DirectPass {
   readonly expiresAt: number;
   /** Сеанс, который сервис открыл вместе с выдачей пропуска. */
   readonly sessionId: string;
+  /** На ПК появится окно «Разрешить / Отклонить» — подключение ждёт ответа пользователя. */
+  readonly consentRequired: boolean;
 }
 
 /** Строка журнала действий. */
@@ -184,6 +187,8 @@ export interface DeviceDetails extends Device {
   readonly agent: string;
   readonly ticket?: { readonly id: string; readonly title: string };
   readonly recent: readonly { readonly when: string; readonly engineer: string; readonly durationMin: number; readonly recorded: boolean }[];
+  /** Согласие пользователя ПК; нет — ПК не привязан к клиенту, правило не действует. */
+  readonly consent?: DeviceConsent;
 }
 
 export type RecordingEventKind = "consent" | "action" | "script" | "snapshot" | "file" | "end";
@@ -314,6 +319,12 @@ export interface RemoteApi {
   listOrganizations(): Promise<OrgRef[]>;
   createOrganization(name: string): Promise<OrgRef>;
   listGroups(organizationId: string): Promise<GroupRef[]>;
+
+  /** Клиенты и их правило «спрашивать разрешение» (менять может только админ). */
+  listOrganizationConsent(): Promise<OrgConsent[]>;
+  setOrganizationConsent(organizationId: string, askConsent: boolean): Promise<OrgConsent>;
+  /** deviceId — ID компьютера в движке, как во всех экранах. */
+  setDeviceConsent(deviceId: string, override: ConsentOverride): Promise<DeviceConsent>;
 
   listUnassigned(): Promise<UnassignedDevice[]>;
   assignDevice(id: string, assignment: Assignment): Promise<void>;

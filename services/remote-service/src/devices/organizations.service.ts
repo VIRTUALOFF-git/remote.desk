@@ -15,6 +15,7 @@ export interface OrganizationChanges {
   readonly name?: string;
   readonly archived?: boolean;
   readonly consentMode?: "always" | "unattended-servers";
+  readonly askConsent?: boolean;
 }
 
 const ORG_NOT_FOUND = "Организация не найдена";
@@ -53,16 +54,31 @@ export class OrganizationsService {
 
   async update(id: string, changes: OrganizationChanges, actor: Actor): Promise<OrganizationView> {
     const row = await this.db.transaction(async (tx) => {
+      // Блокируем строку: «было» для журнала согласия должно совпасть с тем, что меняем.
+      const [current] = await tx.select().from(organizations).where(eq(organizations.id, id)).for("update").limit(1);
+      if (current === undefined) throw new NotFoundException(ORG_NOT_FOUND);
       const [updated] = await tx.update(organizations).set(changes).where(eq(organizations.id, id)).returning();
-      if (updated === undefined) throw new NotFoundException(ORG_NOT_FOUND);
-      await appendJournal(tx, {
-        engineerId: actor.engineerId,
-        action: "organization.updated",
-        targetType: "organization",
-        targetId: id,
-        details: { ...changes },
-        ip: actor.ip,
-      });
+      const { askConsent, ...other } = changes;
+      if (Object.values(other).some((value) => value !== undefined)) {
+        await appendJournal(tx, {
+          engineerId: actor.engineerId,
+          action: "organization.updated",
+          targetType: "organization",
+          targetId: id,
+          details: { ...other },
+          ip: actor.ip,
+        });
+      }
+      if (askConsent !== undefined && askConsent !== current.askConsent) {
+        await appendJournal(tx, {
+          engineerId: actor.engineerId,
+          action: "organization.consent_changed",
+          targetType: "organization",
+          targetId: id,
+          details: { from: current.askConsent, to: askConsent },
+          ip: actor.ip,
+        });
+      }
       return updated;
     });
     const counts = await this.organizationCounts(id);

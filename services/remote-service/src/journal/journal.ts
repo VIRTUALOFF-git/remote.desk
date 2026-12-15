@@ -11,12 +11,14 @@ export type JournalAction =
   | "engineer.password_reset"
   | "organization.created"
   | "organization.updated"
+  | "organization.consent_changed"
   | "group.created"
   | "group.updated"
   | "device.created"
   | "device.updated"
   | "device.assigned"
   | "device.imported"
+  | "device.consent_changed"
   // Прямое подключение к привязанным ПК (код пропуска в журнал не пишется).
   | "device.direct_pass_issued"
   | "device.direct_pass_denied"
@@ -25,6 +27,12 @@ export type JournalAction =
   | "session.ended"
   | "session.auto_closed"
   | "session.denied"
+  // Итог запроса согласия у пользователя ПК (по ответу сервера соединения).
+  | "session.consent_allowed"
+  | "session.consent_denied"
+  | "session.consent_timeout"
+  | "session.consent_unsupported"
+  | "session.consent_cancelled"
   | "quick_code.issued"
   | "quick_code.redeemed"
   | "quick_code.redeem_failed";

@@ -5,12 +5,13 @@ export const NOW = new Date(2026, 11, 14, 12, 0).getTime();
 export const iso = (at: number) => new Date(at).toISOString();
 export const MIN = 60_000;
 
-export const ORG: ServerOrganization = { id: "o1", name: "ООО «Пример»", source: "own", consentMode: "unattended-servers", archived: false, devices: 2, online: 1 };
+export const ORG: ServerOrganization = { id: "o1", name: "ООО «Пример»", source: "own", consentMode: "unattended-servers", askConsent: false, archived: false, devices: 2, online: 1 };
 export const ORG_ALWAYS: ServerOrganization = { ...ORG, id: "o2", name: "Клиника", source: "service-desk", consentMode: "always" };
 
 export const PC: ServerDevice = {
   id: "d1", engineId: "184220517", name: "ACC-PC01", userName: "Анна", os: "Windows 11", agentVersion: "1.4.2", kind: "workstation",
   organizationId: "o1", organizationName: ORG.name, groupId: "g1", groupName: "Бухгалтерия", source: "agent", online: true, lastSeenAt: iso(NOW),
+  consentOverride: "inherit", askConsent: false,
 };
 export const SERVER: ServerDevice = { ...PC, id: "d2", engineId: "730118442", name: "SRV-1C", kind: "server", groupId: null, groupName: null, online: false, lastSeenAt: iso(NOW - 45 * MIN) };
 export const LOOSE: ServerDevice = { ...PC, id: "d3", engineId: "999000111", name: "NEW-PC", userName: null, os: null, agentVersion: null, organizationId: null, organizationName: null, groupId: null, groupName: null, lastSeenAt: null };

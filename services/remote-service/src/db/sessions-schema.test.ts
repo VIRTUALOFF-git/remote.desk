@@ -1,5 +1,5 @@
 import { createTestDb, type TestDb } from "../../test/db";
-import { devices, engineers, quickCodes, remoteSessions } from "./schema";
+import { devices, directPasses, engineers, quickCodes, remoteSessions } from "./schema";
 
 let t: TestDb;
 let engineerId: string;
@@ -43,6 +43,19 @@ test("использованный код не мешает новому с те
   await expect(
     t.db.insert(quickCodes).values({ codeHash: "h2", engineerId, expiresAt: inFuture() }),
   ).resolves.toBeDefined();
+});
+
+test("пропуск прямого подключения: по умолчанию без согласия и без итога; итог — только из списка", async () => {
+  const [session] = await t.db.insert(remoteSessions).values({ deviceId, engineerId }).returning();
+  const [row] = await t.db
+    .insert(directPasses)
+    .values({ passId: "p-1", sessionId: session.id, deviceId, engineerId })
+    .returning();
+  expect(row).toMatchObject({ consentRequired: false, consentResult: null, decidedAt: null });
+  expect(row.issuedAt).toBeInstanceOf(Date);
+  await expect(
+    t.db.insert(directPasses).values({ passId: "p-2", sessionId: session.id, deviceId, engineerId, consentResult: "expired" as never }),
+  ).rejects.toThrow();
 });
 
 test("по одному коду — не больше одного сеанса", async () => {
