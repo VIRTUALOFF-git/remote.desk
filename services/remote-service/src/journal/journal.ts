@@ -17,6 +17,9 @@ export type JournalAction =
   | "device.updated"
   | "device.assigned"
   | "device.imported"
+  // Прямое подключение к привязанным ПК (код пропуска в журнал не пишется).
+  | "device.direct_pass_issued"
+  | "device.direct_pass_denied"
   // Сеансы, коды быстрого подключения.
   | "session.started"
   | "session.ended"

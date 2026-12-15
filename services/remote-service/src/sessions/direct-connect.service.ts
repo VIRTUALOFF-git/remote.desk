@@ -1,0 +1,177 @@
+import {
+  ConflictException,
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  Logger,
+  NotFoundException,
+  ServiceUnavailableException,
+} from "@nestjs/common";
+import { eq } from "drizzle-orm";
+import type { CurrentEngineer } from "../auth/auth.service";
+import type { LoginLimiter } from "../auth/login-limiter";
+import { devices, organizations } from "../db/schema";
+import type { Clock, Db } from "../db/types";
+import {
+  type EnginePassFailure,
+  EnginePassError,
+  type EnginePassIssuer,
+} from "../devices/engine-sync/engine-pass-client";
+import { isOnline } from "../devices/views";
+import { appendJournal } from "../journal/journal";
+import type { SessionView } from "./session-view";
+import { type SessionsService, UNATTENDED_DENY_MESSAGES, unattendedDenyReason } from "./sessions.service";
+
+/** Не больше 10 пропусков в минуту на инженера. */
+export const DIRECT_PASS_LIMIT = 10;
+export const DIRECT_PASS_WINDOW_MS = 60 * 1000;
+export const DIRECT_PASS_LIMITER = Symbol("DIRECT_PASS_LIMITER");
+
+export interface DirectConnectInput {
+  readonly ticket?: string | null;
+  readonly unattended?: boolean;
+}
+
+export interface DirectConnectResult {
+  readonly engineId: string;
+  /** Пароль для веб-клиента: `invite:<код>`. Только в ответе, нигде не хранится. */
+  readonly pass: string;
+  readonly expiresAt: string;
+  readonly session: SessionView;
+}
+
+const BY_ID_AND_PASSWORD = "подключайтесь по ID и паролю";
+
+/** Отказ: причина для журнала + ответ инженеру. */
+class Denied extends Error {
+  constructor(
+    readonly reason: string,
+    readonly response: HttpException,
+  ) {
+    super(reason);
+  }
+}
+
+const denied = {
+  disabled: () => new Denied("disabled", new ServiceUnavailableException(`Прямое подключение выключено на сервере — ${BY_ID_AND_PASSWORD}`)),
+  notAssigned: () => new Denied("not-assigned", new ForbiddenException(`ПК не привязан к клиенту — ${BY_ID_AND_PASSWORD}`)),
+  archived: () =>
+    new Denied("organization-archived", new ForbiddenException(`Организация в архиве — прямое подключение недоступно, ${BY_ID_AND_PASSWORD}`)),
+  notAgent: () =>
+    new Denied("not-agent", new ConflictException(`ПК добавлен вручную, программа на нём не отмечалась — ${BY_ID_AND_PASSWORD}`)),
+  offline: () => new Denied("offline", new ConflictException("ПК не в сети — прямое подключение возможно, только когда ПК в сети")),
+  rateLimited: () =>
+    new Denied("rate-limited", new HttpException("Слишком много подключений за минуту — подождите немного", HttpStatus.TOO_MANY_REQUESTS)),
+};
+
+const ENGINE_DENIALS: Readonly<Record<EnginePassFailure, () => HttpException>> = {
+  "not-found": () => new ConflictException(`Сервер соединения не знает этот ПК — ${BY_ID_AND_PASSWORD}`),
+  conflict: () => new ConflictException(`Сервер соединения не может выдать пропуск для этого ПК — ${BY_ID_AND_PASSWORD}`),
+  "rate-limited": () => new ServiceUnavailableException("Сервер соединения временно не выдаёт пропуска — попробуйте через минуту"),
+  unauthorized: () => new ServiceUnavailableException(`Прямое подключение не настроено на сервере — ${BY_ID_AND_PASSWORD}`),
+  unavailable: () => new ServiceUnavailableException(`Сервер соединения недоступен — попробуйте позже или ${BY_ID_AND_PASSWORD}`),
+  "bad-response": () => new ServiceUnavailableException(`Сервер соединения недоступен — попробуйте позже или ${BY_ID_AND_PASSWORD}`),
+};
+
+interface DeviceForDirect {
+  readonly engineId: string;
+  readonly kind: "workstation" | "server";
+  readonly source: "agent" | "manual";
+  readonly lastSeenAt: Date | null;
+  readonly organizationId: string | null;
+  readonly archived: boolean | null;
+  readonly consentMode: "always" | "unattended-servers" | null;
+}
+
+/**
+ * Прямое подключение к привязанному ПК: проверки → пропуск у сервера соединения →
+ * в одной транзакции сеанс и запись `device.direct_pass_issued`. Нет пропуска — нет сеанса.
+ */
+export class DirectConnectService {
+  private readonly logger = new Logger("DirectConnect");
+
+  constructor(
+    private readonly db: Db,
+    private readonly clock: Clock,
+    private readonly sessions: SessionsService,
+    private readonly issuer: EnginePassIssuer | null,
+    private readonly limiter: LoginLimiter,
+  ) {}
+
+  async connect(engineer: CurrentEngineer, deviceId: string, input: DirectConnectInput, ip: string | null): Promise<DirectConnectResult> {
+    const device = await this.loadDevice(deviceId);
+    // Сервер — всегда «без присмотра»: те же правила, что у POST /sessions.
+    const unattended = input.unattended === true || device.kind === "server";
+    try {
+      const issuer = this.check(engineer, device, unattended);
+      const pass = await this.issue(issuer, device.engineId);
+      return await this.db.transaction(async (tx) => {
+        const session = await this.sessions.openInTx(tx, engineer, { deviceId, ticket: input.ticket, unattended }, ip);
+        await appendJournal(tx, {
+          engineerId: engineer.id,
+          action: "device.direct_pass_issued",
+          targetType: "device",
+          targetId: deviceId,
+          details: { sessionId: session.id, passId: pass.passId, expiresAt: pass.expiresAt.toISOString(), unattended },
+          ip,
+        });
+        return { engineId: device.engineId, pass: `invite:${pass.code}`, expiresAt: pass.expiresAt.toISOString(), session };
+      });
+    } catch (error) {
+      if (!(error instanceof Denied)) throw error;
+      await appendJournal(this.db, {
+        engineerId: engineer.id,
+        action: "device.direct_pass_denied",
+        targetType: "device",
+        targetId: deviceId,
+        details: { reason: error.reason, unattended },
+        ip,
+      });
+      throw error.response;
+    }
+  }
+
+  private async loadDevice(deviceId: string): Promise<DeviceForDirect> {
+    const [device] = await this.db
+      .select({
+        engineId: devices.engineId,
+        kind: devices.kind,
+        source: devices.source,
+        lastSeenAt: devices.lastSeenAt,
+        organizationId: devices.organizationId,
+        archived: organizations.archived,
+        consentMode: organizations.consentMode,
+      })
+      .from(devices)
+      .leftJoin(organizations, eq(organizations.id, devices.organizationId))
+      .where(eq(devices.id, deviceId))
+      .limit(1);
+    if (device === undefined) throw new NotFoundException("Устройство не найдено");
+    return device;
+  }
+
+  /** Все условия по порядку; последним занимается попытка в лимите (до похода на сервер). */
+  private check(engineer: CurrentEngineer, device: DeviceForDirect, unattended: boolean): EnginePassIssuer {
+    if (this.issuer === null) throw denied.disabled();
+    if (device.organizationId === null) throw denied.notAssigned();
+    if (device.archived === true) throw denied.archived();
+    if (device.source !== "agent") throw denied.notAgent();
+    if (!isOnline(device.lastSeenAt, this.clock.now())) throw denied.offline();
+    const reason = unattended ? unattendedDenyReason(engineer, device) : null;
+    if (reason !== null) throw new Denied(reason, new ForbiddenException(UNATTENDED_DENY_MESSAGES[reason]));
+    if (this.limiter.attempt([`engineer:${engineer.id}`]) === null) throw denied.rateLimited();
+    return this.issuer;
+  }
+
+  private async issue(issuer: EnginePassIssuer, engineId: string) {
+    try {
+      return await issuer.issuePass(engineId);
+    } catch (error) {
+      if (!(error instanceof EnginePassError)) throw error;
+      // В тексте ошибки клиента нет ни ключа, ни кода — его можно в лог.
+      if (error.reason === "unauthorized") this.logger.error(`${error.message}: проверьте ENGINE_SERVICE_TOKEN`);
+      else this.logger.warn(error.message);
+      throw new Denied(`engine-${error.reason}`, ENGINE_DENIALS[error.reason]());
+    }
+  }
+}
