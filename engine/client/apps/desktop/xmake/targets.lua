@@ -222,6 +222,16 @@ function setup_targets()
         add_includedirs("apps/desktop/src/gui/assets/localization")
         add_files("apps/desktop/tests/language_policy_test.cpp")
 
+    -- VIRTUALOFF: окно согласия на подключение — разбор сообщений и очередь запросов.
+    target("connect_consent_test")
+        set_kind("binary")
+        set_languages("c++20")
+        set_default(false)
+        add_packages("nlohmann_json")
+        add_includedirs("apps/desktop/src/gui")
+        add_files("apps/desktop/src/gui/runtime/connect_consent.cpp",
+            "apps/desktop/tests/connect_consent_test.cpp")
+
     target("single_instance")
         set_kind("object")
         add_includedirs("apps/desktop/src", {public = true})
@@ -814,6 +824,8 @@ function setup_targets()
                 "apps/desktop/src/platform/windows/gui/application/local_host_application.cpp",
                 "apps/desktop/src/platform/windows/service/local_host_channel.cpp")
             add_files("apps/desktop/src/platform/windows/unlock/windows_unlock.cpp")
+            -- VIRTUALOFF: окно согласия на подключение (пока только Windows).
+            add_files("apps/desktop/src/gui/features/consent/*.cpp")
             add_syslinks("Credui", "Crypt32", "Cfgmgr32", {public = true})
             add_syslinks("Wtsapi32", "Shell32", "Ole32", "Gdi32", "User32")
             add_links("opengl32")

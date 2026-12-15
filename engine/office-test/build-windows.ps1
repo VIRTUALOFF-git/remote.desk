@@ -32,6 +32,9 @@ function Build-Variant {
     # Тест протокола ядра (разбор сообщений, в том числе рисования) — один раз на сборку.
     Invoke-Checked xmake @("b", "-y", "virtualoff_wire_test")
     Invoke-Checked xmake @("r", "virtualoff_wire_test")
+    # Окно согласия на подключение: разбор сообщений, очередь и отсчёт.
+    Invoke-Checked xmake @("b", "-y", "connect_consent_test")
+    Invoke-Checked xmake @("r", "connect_consent_test")
   }
   if ($Portable) {
     & $pkgScript -Version $Version -Arch x64 -Portable

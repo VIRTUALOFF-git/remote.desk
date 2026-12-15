@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstring>
 
+#include "runtime/connect_consent.h"
 #include "runtime/trusted_devices.h"
 
 namespace virtualoff {
@@ -29,6 +30,10 @@ int DeviceLogin::Exchange(MiniRtcSignalExchangeStage stage, const nlohmann::json
     request_["device_key"] = {{"version", 1}, {"public_key", identity->PublicKey()}};
     request_.erase("reconnect_token");
     request_.erase("reconnect_version");
+#ifdef _WIN32
+    // VIRTUALOFF: окно «Разрешить / Отклонить» есть пока только в Windows-сборке.
+    connect_consent::AdvertiseCapability(request_);
+#endif
     phase_ = Phase::AwaitingChallenge;
     return output(request_);
   }

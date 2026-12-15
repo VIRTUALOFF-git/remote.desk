@@ -27,6 +27,7 @@
 namespace virtualoff {
 
 class UpdateChecker;
+class ConnectConsentWindow;
 class UnattendedPower;
 namespace updater { class Controller; }
 
@@ -173,6 +174,8 @@ private:
   void SyncTrustedDevices();
   void SyncFileTransferNotifications();
   void SyncClipboardNotification();
+  // VIRTUALOFF: окно «Разрешить / Отклонить» для запроса согласия на подключение.
+  void SyncConnectConsent();
   void OpenFileManager(const std::string& remote, bool expand_tasks = false);
   std::string SessionDisplayName(const std::string& remote);
   void CancelFileTransfer(uint32_t file_id);
@@ -266,6 +269,9 @@ private:
   bool OpenUrl(const std::string &url);
 
   std::unique_ptr<SlintUi> ui_;
+#ifdef _WIN32
+  std::unique_ptr<ConnectConsentWindow> consent_window_;
+#endif
   std::shared_ptr<std::function<void()>> drain_keyboard_;
   std::unique_ptr<UpdateChecker> update_checker_;
 #if VIRTUALOFF_HAS_UPDATER

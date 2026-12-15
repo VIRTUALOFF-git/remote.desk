@@ -1,0 +1,161 @@
+// VIRTUALOFF: окно «Разрешить / Отклонить» на ПК пользователя при прямом
+// подключении инженера. Цвета и шрифт — как в Service Desk (AGENTS.md),
+// не зависят от темы программы.
+
+global ConsentColors {
+    out property <color> green: #00A35E;
+    out property <color> green-dark: #00854D;
+    out property <color> green-darkest: #00663B;
+    out property <color> page: #F6F7F9;
+    out property <color> card: #FFFFFF;
+    out property <color> edge: #E8ECF2;
+    out property <color> text: #111827;
+    out property <color> muted: #525A68;
+}
+
+component ConsentButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary;
+    callback clicked;
+
+    height: 36px;
+    border-radius: 10px;
+    border-width: root.primary ? 0px : 1px;
+    border-color: ConsentColors.edge;
+    background: root.primary
+        ? (touch.pressed ? ConsentColors.green-darkest : touch.has-hover ? ConsentColors.green-dark : ConsentColors.green)
+        : (touch.pressed ? ConsentColors.edge : touch.has-hover ? ConsentColors.page : ConsentColors.card);
+    animate background { duration: 100ms; }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+
+    Text {
+        text: root.text;
+        color: root.primary ? #FFFFFF : ConsentColors.text;
+        font-size: 13px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component ConnectConsentDialog inherits Window {
+    default-font-family: "Inter";
+    title: "VIRTUALOFF Remote";
+    icon: @image-url("../../../resources/linux/virtualoff_256x256.png");
+    preferred-width: 440px;
+    preferred-height: 276px;
+    no-frame: true;
+    always-on-top: true;
+    background: ConsentColors.page;
+
+    in property <string> heading;
+    in property <string> lead;
+    in property <string> engineer;
+    in property <string> tail;
+    in property <string> hint;
+    in property <string> countdown;
+    in property <string> allow-label;
+    in property <string> deny-label;
+    in property <float> progress: 1;
+    callback allow-clicked;
+    callback deny-clicked;
+
+    // Тонкая рамка вокруг окна без системной рамки.
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        border-width: 1px;
+        border-color: ConsentColors.edge;
+    }
+
+    Rectangle {
+        x: 12px;
+        y: 12px;
+        width: parent.width - 24px;
+        height: parent.height - 24px;
+        border-radius: 14px;
+        border-width: 1px;
+        border-color: ConsentColors.edge;
+        background: ConsentColors.card;
+
+        Rectangle {
+            x: 16px; y: 20px; width: 8px; height: 8px;
+            border-radius: 4px;
+            background: ConsentColors.green;
+        }
+        Text {
+            x: 32px; y: 16px; width: parent.width - 48px; height: 16px;
+            text: root.heading;
+            color: ConsentColors.green-darkest;
+            font-size: 12px; font-weight: 600;
+            overflow: elide; vertical-alignment: center;
+        }
+        Text {
+            x: 16px; y: 44px; width: parent.width - 32px; height: 18px;
+            text: root.lead;
+            color: ConsentColors.muted;
+            font-size: 13px;
+            overflow: elide; vertical-alignment: center;
+        }
+        Text {
+            x: 16px; y: 62px; width: parent.width - 32px; height: 26px;
+            text: root.engineer;
+            color: ConsentColors.text;
+            font-size: 17px; font-weight: 700;
+            overflow: elide; vertical-alignment: center;
+        }
+        Text {
+            x: 16px; y: 92px; width: parent.width - 32px; height: 36px;
+            text: root.tail;
+            color: ConsentColors.text;
+            font-size: 13px;
+            wrap: word-wrap; overflow: elide; vertical-alignment: top;
+        }
+        Text {
+            x: 16px; y: 130px; width: parent.width - 32px; height: 32px;
+            text: root.hint;
+            color: ConsentColors.muted;
+            font-size: 12px;
+            wrap: word-wrap; overflow: elide; vertical-alignment: top;
+        }
+        Text {
+            x: 16px; y: 164px; width: parent.width - 32px; height: 16px;
+            text: root.countdown;
+            color: ConsentColors.muted;
+            font-size: 12px;
+            overflow: elide; vertical-alignment: center;
+        }
+        Rectangle {
+            x: 16px; y: 186px; width: parent.width - 32px; height: 4px;
+            border-radius: 2px;
+            background: ConsentColors.edge;
+            Rectangle {
+                x: 0px; y: 0px;
+                width: parent.width * max(0, min(1, root.progress));
+                height: parent.height;
+                border-radius: 2px;
+                background: ConsentColors.green;
+                animate width { duration: 200ms; }
+            }
+        }
+        ConsentButton {
+            x: parent.width - 16px - 2 * 128px - 8px; y: 202px; width: 128px;
+            text: root.deny-label;
+            primary: false;
+            clicked => { root.deny-clicked(); }
+        }
+        ConsentButton {
+            x: parent.width - 16px - 128px; y: 202px; width: 128px;
+            text: root.allow-label;
+            primary: true;
+            clicked => { root.allow-clicked(); }
+        }
+    }
+}

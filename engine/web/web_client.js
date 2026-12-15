@@ -724,6 +724,14 @@ const CONNECTION_TIMEOUT_MS = Math.max(
   1000,
   Number(CONFIG.connectionTimeoutMs) || 20000
 );
+// Сколько пользователь ПК может решать «Разрешить / Отклонить» (таймер на сервере).
+const CONSENT_WAIT_MS = 30000;
+// Отказы по согласию пользователя ПК: причина от сервера → текст для инженера.
+const CONSENT_FAILURES = new Map([
+  ["consent_denied", "feedback.consentDenied"],
+  ["consent_timeout", "feedback.consentTimeout"],
+  ["consent_unsupported", "feedback.consentUnsupported"],
+]);
 const ICE_DISCONNECTED_TIMEOUT_MS = Math.max(
   1000,
   Number(CONFIG.iceDisconnectedTimeoutMs) || 5000
@@ -1143,12 +1151,12 @@ function clearConnectionTimeout() {
   connectionTimeoutTimer = null;
 }
 
-function startConnectionTimeout() {
+function startConnectionTimeout(timeoutMs = CONNECTION_TIMEOUT_MS) {
   clearConnectionTimeout();
   connectionTimeoutTimer = setTimeout(() => {
     connectionTimeoutTimer = null;
     failConnection(uiText("feedback.timeout"));
-  }, CONNECTION_TIMEOUT_MS);
+  }, timeoutMs);
 }
 
 function clearIceDisconnectedTimeout() {
@@ -1245,9 +1253,15 @@ function handleSignalingMessage(message) {
       break;
     case "join_delivery":
       if (!isCurrentSessionMessage(message) || message.request_id !== String(connectionSession.id)) break;
+      if (message.status === "waiting_consent") {
+        // Пользователь ПК решает до 30 с: не обрываем вход раньше сервера.
+        startConnectionTimeout(CONSENT_WAIT_MS + CONNECTION_TIMEOUT_MS);
+        setConnectionFeedback(uiText("feedback.waitingConsent"), "info");
+      }
       if (elements.connectingMessageText)
         elements.connectingMessageText.textContent = message.status === "checking"
-          ? uiText("feedback.peerConfirming") : uiText("feedback.peerAccepted");
+          ? uiText("feedback.peerConfirming")
+          : message.status === "waiting_consent" ? uiText("feedback.waitingConsent") : uiText("feedback.peerAccepted");
       break;
     case "user_join_transmission":
       if (message.request_id !== undefined && message.request_id !== String(connectionSession?.id)) break;
@@ -1262,6 +1276,8 @@ function handleSignalingMessage(message) {
           errorMessage = uiText("feedback.noDevice");
         } else if (message.reason === "Incorrect password") {
           errorMessage = uiText("feedback.wrongPassword");
+        } else if (CONSENT_FAILURES.has(message.reason)) {
+          errorMessage = uiText(CONSENT_FAILURES.get(message.reason));
         }
         failConnection(errorMessage);
       }

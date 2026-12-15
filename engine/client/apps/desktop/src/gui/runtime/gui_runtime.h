@@ -40,6 +40,7 @@ namespace virtualoff::unlock { struct HostExchange; }
 #include "runtime/disconnect_lock_policy.h"
 #include "runtime/display_resolution_restoration.h"
 #include "runtime/announcement_inbox.h"
+#include "runtime/connect_consent.h"
 #include "runtime/peer_event_handler.h"
 #include "runtime/peer_transport.h"
 #include "runtime/privacy_session_policy.h"
@@ -110,6 +111,11 @@ class GuiRuntime : protected gui_detail::GuiState {
   } cloud_invite_;
   std::atomic<bool> refresh_cloud_invite_{true};
   void ReceiveCloudInvite(const nlohmann::json& message);
+  // VIRTUALOFF: запросы согласия пользователя ПК на подключение. Очередь
+  // заполняет поток соединения, окно читает её в потоке интерфейса.
+  connect_consent::Queue connect_consent_;
+  void ReceiveConnectConsent(const nlohmann::json& message);
+  void ReplyConnectConsent(const std::string& request_id, connect_consent::Decision decision);
   std::shared_ptr<lan::Session> lan_connecting_;
   bool lan_stopping_ = false;
   bool stopping_ = false;

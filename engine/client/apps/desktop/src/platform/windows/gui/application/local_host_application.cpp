@@ -503,8 +503,12 @@ void GuiApplication::TickLocalHost() {
           const auto type = request.is_object() ? request.value("type", Json{}) : Json{};
           // Authentication, credential changes and connection ownership stay
           // exclusively in the persistent host's own signaling exchange.
+          // VIRTUALOFF: ответ пользователя на запрос согласия (окно в его сеансе).
+          const bool consent_reply = type == connect_consent::kMessageType &&
+              request.value("action", Json{}) == "reply";
           if (IdConnectionsAllowed() && HasRegistration() &&
-              (type == "recent_connections_presence" || type == "announcements_list" || type == "device_invite"))
+              (type == "recent_connections_presence" || type == "announcements_list" ||
+               type == "device_invite" || consent_reply))
             SendRegistrationMessage(text.data(), text.size());
         } else if (op == "password") {
           if (!IdConnectionsAllowed()) continue;

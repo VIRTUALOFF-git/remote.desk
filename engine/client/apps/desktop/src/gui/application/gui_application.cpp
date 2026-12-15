@@ -43,6 +43,9 @@
 #include "virtualoff_ui.h"
 #include "fa_solid_900.h"
 #include "features/about/about_catalog.h"
+#ifdef _WIN32
+#include "features/consent/connect_consent_window.h"
+#endif
 #include "features/feedback/diagnostic_export.h"
 #include "features/file_transfer/transfer_notification_layout.h"
 #include "features/file_transfer/transfer_notification_state.h"
@@ -4297,6 +4300,7 @@ void GuiApplication::Tick() {
     }
   }
   SyncClipboardNotification();
+  SyncConnectConsent();
   SyncFileTransferNotifications();
 #if defined(__APPLE__)
   // Native hide/show may complete after its callback. Re-evaluate after all
@@ -7274,6 +7278,25 @@ void GuiApplication::SyncClipboardNotification() {
 #endif
 #if _WIN32
   configure();
+#endif
+}
+
+void GuiApplication::SyncConnectConsent() {
+#ifdef _WIN32
+  using Clock = connect_consent::Queue::Clock;
+  auto view = connect_consent_.Current(Clock::now());
+  if (!view && !consent_window_) return;
+  if (!consent_window_) {
+    consent_window_ = std::make_unique<ConnectConsentWindow>(
+        [this](const std::string& id, connect_consent::Decision decision) {
+          // Отвечаем один раз и только пока запрос жив: по нулю решает сервер.
+          if (connect_consent_.Decide(id, decision, Clock::now()))
+            ReplyConnectConsent(id, decision);
+        });
+  }
+  const bool english = localization::RestrictLanguage(localization_language_index_) ==
+                       localization::kEnglishLanguage;
+  consent_window_->Sync(view, english);
 #endif
 }
 
@@ -10919,6 +10942,9 @@ void GuiApplication::Cleanup() {
   ui_->transfer_notifications.clear();
   if (ui_->clipboard_notification) (*ui_->clipboard_notification)->hide();
   ui_->clipboard_notification.reset();
+#ifdef _WIN32
+  consent_window_.reset();
+#endif
   ui_->timer.stop();
   ui_->video_timer.stop();
 #if _WIN32 && VIRTUALOFF_PORTABLE

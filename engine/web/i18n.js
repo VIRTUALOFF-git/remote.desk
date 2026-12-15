@@ -71,6 +71,11 @@
     "feedback.invalidConfig": { ru: "Настройки подключения неверны или устарели, повторите", en: "Connection settings are invalid or expired, please try again" },
     "feedback.checkConfig": { ru: "Не удалось подключиться. Проверьте настройки подключения и повторите", en: "Connection failed. Check the connection settings and try again" },
     "feedback.checkNetwork": { ru: "Не удалось подключиться. Проверьте сеть и повторите", en: "Connection failed. Check the network and try again" },
+    // Согласие пользователя ПК на прямое подключение (docs/specs/2026-12-16-connect-consent.md).
+    "feedback.waitingConsent": { ru: "Ждём разрешения пользователя ПК…", en: "Waiting for the PC user to allow the connection…" },
+    "feedback.consentDenied": { ru: "Пользователь отклонил подключение", en: "The user declined the connection" },
+    "feedback.consentTimeout": { ru: "Пользователь не ответил за 30 секунд", en: "The user did not respond within 30 seconds" },
+    "feedback.consentUnsupported": { ru: "Программа на ПК не умеет спрашивать разрешение — обновите её или подключитесь по ID и паролю", en: "The program on the PC cannot ask for permission — update it or connect with ID and password" },
     "feedback.serverLost": { ru: "Связь с сервером прервалась, повторите позже", en: "Server connection lost, please try again later" },
 
     // Video overlay

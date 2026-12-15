@@ -212,6 +212,11 @@ void PeerEventHandler::OnSignalMessage(const char* message, size_t size,
     return;
   }
   std::string type = j["type"].get<std::string>();
+  if (type == connect_consent::kMessageType) {
+    // Запрос согласия приходит только по соединению самого ПК, не по сеансам просмотра.
+    if (handler->viewer_target_.empty()) runtime->ReceiveConnectConsent(j);
+    return;
+  }
 #ifdef _WIN32
   if (runtime->unattended_host_ && runtime->local_host_ &&
       (type == "presence" || type == "presence_update" ||
