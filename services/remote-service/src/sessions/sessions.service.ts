@@ -3,7 +3,7 @@ import { and, eq, isNull, lt } from "drizzle-orm";
 import type { CurrentEngineer } from "../auth/auth.service";
 import { can } from "../auth/roles";
 import { devices, organizations, remoteSessions } from "../db/schema";
-import { CLOCK, type Clock, DB, type Db } from "../db/types";
+import { CLOCK, type Clock, DB, type Db, type DbOrTx } from "../db/types";
 import { appendJournal } from "../journal/journal";
 import { type SessionFilter, type SessionView, selectSession, selectSessions } from "./session-view";
 
@@ -21,21 +21,21 @@ export interface EndSessionInput {
   readonly note?: string;
 }
 
-type DenyReason = "no-permission" | "not-server" | "organization-policy";
+export type UnattendedDenyReason = "no-permission" | "not-server" | "organization-policy";
 
-const DENY_MESSAGES: Readonly<Record<DenyReason, string>> = {
+export const UNATTENDED_DENY_MESSAGES: Readonly<Record<UnattendedDenyReason, string>> = {
   "no-permission": "Подключение без присмотра доступно только старшему инженеру и администратору",
   "not-server": "Без присмотра можно подключаться только к серверам",
   "organization-policy": "Для этой организации подключение без присмотра не разрешено",
 };
 
-interface DeviceForConnect {
+export interface DeviceForConnect {
   readonly kind: "workstation" | "server";
   readonly consentMode: "always" | "unattended-servers" | null;
 }
 
 /** Почему нельзя подключиться без присмотра; null — можно. */
-function unattendedDenyReason(engineer: CurrentEngineer, device: DeviceForConnect): DenyReason | null {
+export function unattendedDenyReason(engineer: CurrentEngineer, device: DeviceForConnect): UnattendedDenyReason | null {
   if (!can(engineer.role, "connect-unattended")) return "no-permission";
   if (device.kind !== "server") return "not-server";
   if (device.consentMode !== "unattended-servers") return "organization-policy";
@@ -69,30 +69,36 @@ export class SessionsService {
         details: { reason },
         ip,
       });
-      throw new ForbiddenException(DENY_MESSAGES[reason]);
+      throw new ForbiddenException(UNATTENDED_DENY_MESSAGES[reason]);
     }
 
-    return this.db.transaction(async (tx) => {
-      const [row] = await tx
-        .insert(remoteSessions)
-        .values({
-          deviceId: input.deviceId,
-          engineerId: engineer.id,
-          kind: "agent",
-          ticket: input.ticket ?? null,
-          startedAt: this.clock.now(),
-        })
-        .returning({ id: remoteSessions.id });
-      await appendJournal(tx, {
+    return this.db.transaction((tx) => this.openInTx(tx, engineer, { ...input, unattended }, ip));
+  }
+
+  /**
+   * Открыть сеанс внутри чужой транзакции (проверки — на вызывающем).
+   * Нужна прямому подключению: сеанс и запись о пропуске — в одной транзакции.
+   */
+  async openInTx(tx: DbOrTx, engineer: CurrentEngineer, input: StartSessionInput, ip: string | null): Promise<SessionView> {
+    const [row] = await tx
+      .insert(remoteSessions)
+      .values({
+        deviceId: input.deviceId,
         engineerId: engineer.id,
-        action: "session.started",
-        targetType: "session",
-        targetId: row.id,
-        details: { deviceId: input.deviceId, unattended },
-        ip,
-      });
-      return selectSession(tx, row.id);
+        kind: "agent",
+        ticket: input.ticket ?? null,
+        startedAt: this.clock.now(),
+      })
+      .returning({ id: remoteSessions.id });
+    await appendJournal(tx, {
+      engineerId: engineer.id,
+      action: "session.started",
+      targetType: "session",
+      targetId: row.id,
+      details: { deviceId: input.deviceId, unattended: input.unattended === true },
+      ip,
     });
+    return selectSession(tx, row.id);
   }
 
   /** Закончить может начавший или админ; второй раз — 409 (условное обновление, без гонок). */

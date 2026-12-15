@@ -1,0 +1,290 @@
+import { ConflictException, ForbiddenException, HttpException, Logger, NotFoundException } from "@nestjs/common";
+import { desc, eq } from "drizzle-orm";
+import { createTestDb, type TestDb } from "../../test/db";
+import { addDevice, addEngineer, addOrganization, testClock } from "../../test/fixtures";
+import type { CurrentEngineer } from "../auth/auth.service";
+import { LoginLimiter } from "../auth/login-limiter";
+import { devices, journal, organizations, remoteSessions } from "../db/schema";
+import {
+  type EnginePass,
+  type EnginePassFailure,
+  EnginePassError,
+  type EnginePassIssuer,
+} from "../devices/engine-sync/engine-pass-client";
+import { DIRECT_PASS_LIMIT, DIRECT_PASS_WINDOW_MS, DirectConnectService } from "./direct-connect.service";
+import { SessionsService } from "./sessions.service";
+
+const NOW = new Date("2026-12-15T10:00:00Z");
+const clock = testClock(NOW);
+const CODE = "Xy7Kp2Qz";
+
+/** Подделка сервера соединения: выдаёт пропуск или падает с заданной причиной. */
+class FakeIssuer implements EnginePassIssuer {
+  calls: string[] = [];
+  failure: EnginePassFailure | null = null;
+
+  async issuePass(engineId: string): Promise<EnginePass> {
+    this.calls.push(engineId);
+    if (this.failure !== null) throw new EnginePassError(this.failure, `сбой ${this.failure}`);
+    return { code: CODE, expiresAt: new Date(NOW.getTime() + 120_000), passId: `pass-${this.calls.length}` };
+  }
+}
+
+let t: TestDb;
+let issuer: FakeIssuer;
+let sessions: SessionsService;
+let worker: CurrentEngineer;
+let senior: CurrentEngineer;
+let pc: string;
+let server: string;
+let serverStrict: string;
+let unassigned: string;
+let manual: string;
+let offline: string;
+let archivedPc: string;
+
+function service(withIssuer: EnginePassIssuer | null = issuer, limiter = new LoginLimiter(() => clock.now().getTime(), DIRECT_PASS_LIMIT, DIRECT_PASS_WINDOW_MS)) {
+  return new DirectConnectService(t.db, clock, sessions, withIssuer, limiter);
+}
+
+async function seen(deviceId: string, at: Date | null = NOW): Promise<void> {
+  await t.db.update(devices).set({ lastSeenAt: at }).where(eq(devices.id, deviceId));
+}
+
+async function lastJournal() {
+  const [row] = await t.db.select().from(journal).orderBy(desc(journal.id)).limit(1);
+  return row;
+}
+
+async function sessionCount(): Promise<number> {
+  return (await t.db.select().from(remoteSessions)).length;
+}
+
+async function rejected(promise: Promise<unknown>): Promise<HttpException> {
+  const error = await promise.then(
+    () => null,
+    (e: unknown) => e,
+  );
+  expect(error).toBeInstanceOf(HttpException);
+  return error as HttpException;
+}
+
+beforeAll(async () => {
+  t = await createTestDb();
+  sessions = new SessionsService(t.db, clock);
+  worker = await addEngineer(t.db, "worker", "Иван Рабочий");
+  senior = await addEngineer(t.db, "senior", "Старший", "senior");
+  const open = await addOrganization(t.db, "ООО Ромашка", "unattended-servers");
+  const strict = await addOrganization(t.db, "ООО Строгая", "always");
+  const archived = await addOrganization(t.db, "ООО Закрытая");
+  await t.db.update(organizations).set({ archived: true }).where(eq(organizations.id, archived));
+
+  pc = await addDevice(t.db, "100100100", "БУХ-01", open);
+  server = await addDevice(t.db, "200200200", "SRV-01", open, "server");
+  serverStrict = await addDevice(t.db, "300300300", "SRV-02", strict, "server");
+  unassigned = await addDevice(t.db, "400400400", "Новый ПК", null);
+  manual = await addDevice(t.db, "500500500", "Ручной", open);
+  await t.db.update(devices).set({ source: "manual" }).where(eq(devices.id, manual));
+  offline = await addDevice(t.db, "600600600", "Спящий", open);
+  archivedPc = await addDevice(t.db, "700700700", "Старый", archived);
+  for (const id of [pc, server, serverStrict, unassigned, manual, archivedPc]) await seen(id);
+  await seen(offline, new Date(NOW.getTime() - 2 * 60_000 - 1));
+});
+afterAll(() => t.close());
+
+beforeEach(() => {
+  issuer = new FakeIssuer();
+  clock.set(NOW);
+});
+
+describe("выдача пропуска", () => {
+  test("пропуск, сеанс и запись в журнал — без кода", async () => {
+    const before = await sessionCount();
+    const result = await service().connect(worker, pc, { ticket: "SD-9" }, "192.0.2.1");
+
+    expect(issuer.calls).toEqual(["100100100"]);
+    expect(result).toMatchObject({
+      engineId: "100100100",
+      pass: `invite:${CODE}`,
+      expiresAt: new Date(NOW.getTime() + 120_000).toISOString(),
+      session: { deviceId: pc, engineerId: worker.id, ticket: "SD-9", kind: "agent", startedAt: NOW.toISOString() },
+    });
+    expect(await sessionCount()).toBe(before + 1);
+
+    const entry = await lastJournal();
+    expect(entry).toMatchObject({
+      action: "device.direct_pass_issued",
+      engineerId: worker.id,
+      targetType: "device",
+      targetId: pc,
+      ip: "192.0.2.1",
+      details: { sessionId: result.session.id, passId: "pass-1", unattended: false, reused: false },
+    });
+    expect(JSON.stringify(entry)).not.toContain(CODE);
+    const [started] = await t.db.select().from(journal).where(eq(journal.targetId, result.session.id));
+    expect(started.action).toBe("session.started");
+  });
+
+  test("сервер: старший при правиле организации — можно, сеанс без присмотра", async () => {
+    const result = await service().connect(senior, server, {}, null);
+    expect(result.engineId).toBe("200200200");
+    expect((await lastJournal()).details).toMatchObject({ unattended: true });
+  });
+
+  test("свой незакрытый сеанс с этим ПК — новый пропуск в него, второго сеанса нет", async () => {
+    const org = await addOrganization(t.db, "ООО Повтор");
+    const device = await addDevice(t.db, "800800800", "ПОВТОР-01", org);
+    await seen(device);
+    const first = await service().connect(worker, device, { ticket: "SD-1" }, null);
+    const before = await sessionCount();
+
+    const second = await service().connect(worker, device, { ticket: "SD-2" }, null);
+    expect(await sessionCount()).toBe(before);
+    expect(second.session).toEqual(first.session);
+    expect(second.pass).toBe(`invite:${CODE}`);
+    expect(issuer.calls).toHaveLength(2);
+    expect((await lastJournal()).details).toMatchObject({ sessionId: first.session.id, passId: "pass-2", reused: true });
+
+    // Чужой незакрытый сеанс не подхватывается.
+    const other = await service().connect(senior, device, {}, null);
+    expect(other.session.id).not.toBe(first.session.id);
+    expect((await lastJournal()).details).toMatchObject({ reused: false });
+
+    // Закрытый сеанс — снова новый.
+    await sessions.end(worker, first.session.id, {}, null);
+    const fresh = await service().connect(worker, device, {}, null);
+    expect(fresh.session.id).not.toBe(first.session.id);
+    expect((await lastJournal()).details).toMatchObject({ sessionId: fresh.session.id, reused: false });
+  });
+
+  test("повтор тоже под проверками: ПК ушёл из сети — 409, пропуск не просится", async () => {
+    const org = await addOrganization(t.db, "ООО Повтор-2");
+    const device = await addDevice(t.db, "800800801", "ПОВТОР-02", org);
+    await seen(device);
+    await service().connect(worker, device, {}, null);
+    await seen(device, null);
+    const error = await rejected(service().connect(worker, device, {}, null));
+    expect(error.getStatus()).toBe(409);
+    expect(issuer.calls).toHaveLength(1);
+  });
+
+  test("повтор считается в лимите 10 в минуту", async () => {
+    const org = await addOrganization(t.db, "ООО Повтор-3");
+    const device = await addDevice(t.db, "800800802", "ПОВТОР-03", org);
+    await seen(device);
+    const limited = service();
+    for (let i = 0; i < DIRECT_PASS_LIMIT; i += 1) await limited.connect(worker, device, {}, null);
+    const error = await rejected(limited.connect(worker, device, {}, null));
+    expect(error.getStatus()).toBe(429);
+  });
+
+  test("устройства нет — 404", async () => {
+    const error = await rejected(service().connect(worker, "00000000-0000-4000-8000-000000000000", {}, null));
+    expect(error).toBeInstanceOf(NotFoundException);
+  });
+});
+
+describe("отказы: журнал с причиной, пропуск не просится, сеанс не открывается", () => {
+  async function expectDenied(
+    run: Promise<unknown>,
+    status: number,
+    reason: string,
+    text: string | RegExp,
+  ): Promise<void> {
+    const before = await sessionCount();
+    const error = await rejected(run);
+    expect(error.getStatus()).toBe(status);
+    expect(error.message).toMatch(text);
+    expect(await sessionCount()).toBe(before);
+    const entry = await lastJournal();
+    expect(entry.action).toBe("device.direct_pass_denied");
+    expect(entry.details).toMatchObject({ reason });
+  }
+
+  test("не привязан к клиенту — 403", async () => {
+    await expectDenied(
+      service().connect(worker, unassigned, {}, null),
+      403,
+      "not-assigned",
+      "ПК не привязан к клиенту — подключайтесь по ID и паролю",
+    );
+    expect(issuer.calls).toEqual([]);
+  });
+
+  test("организация в архиве — 403", async () => {
+    await expectDenied(service().connect(worker, archivedPc, {}, null), 403, "organization-archived", /архив/);
+  });
+
+  test("добавлен вручную — 409", async () => {
+    await expectDenied(service().connect(worker, manual, {}, null), 409, "not-agent", /ID и паролю/);
+  });
+
+  test("не в сети (больше 2 минут) — 409", async () => {
+    await expectDenied(service().connect(worker, offline, {}, null), 409, "offline", /не в сети/);
+  });
+
+  test("сервер: инженер без права — 403", async () => {
+    await expectDenied(service().connect(worker, server, {}, null), 403, "no-permission", /старшему/);
+  });
+
+  test("сервер: организация не разрешает — 403", async () => {
+    await expectDenied(service().connect(senior, serverStrict, {}, null), 403, "organization-policy", /не разрешено/);
+  });
+
+  test("без присмотра к рабочей станции — 403", async () => {
+    await expectDenied(service().connect(senior, pc, { unattended: true }, null), 403, "not-server", /серверам/);
+  });
+
+  test("выключено на сервере — 503", async () => {
+    await expectDenied(service(null).connect(worker, pc, {}, null), 503, "disabled", /выключено на сервере/);
+  });
+
+  test("больше 10 выдач в минуту на инженера — 429, через минуту снова можно", async () => {
+    const limited = service();
+    for (let i = 0; i < DIRECT_PASS_LIMIT; i += 1) await limited.connect(worker, pc, {}, null);
+    await expectDenied(limited.connect(worker, pc, {}, null), 429, "rate-limited", /подождите/);
+    expect(issuer.calls).toHaveLength(DIRECT_PASS_LIMIT);
+    // Другого инженера лимит не касается.
+    await limited.connect(senior, pc, {}, null);
+    clock.advance(DIRECT_PASS_WINDOW_MS + 1);
+    await seen(pc, clock.now());
+    await limited.connect(worker, pc, {}, null);
+    await seen(pc);
+  });
+
+  describe("сервер соединения не выдал пропуск", () => {
+    let warn: ReturnType<typeof vi.spyOn>;
+    let error: ReturnType<typeof vi.spyOn>;
+    beforeEach(() => {
+      warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+      error = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    test.each([
+      ["not-found", 409, /не знает этот ПК/],
+      ["conflict", 409, /не может выдать пропуск/],
+      ["rate-limited", 503, /через минуту/],
+      ["unauthorized", 503, /не настроено/],
+      ["unavailable", 503, /недоступен/],
+      ["bad-response", 503, /недоступен/],
+    ] as const)("%s — %i", async (failure, status, text) => {
+      issuer.failure = failure;
+      await expectDenied(service().connect(worker, pc, {}, null), status, `engine-${failure}`, text);
+      expect(issuer.calls).toEqual(["100100100"]);
+      expect(warn.mock.calls.length + error.mock.calls.length).toBe(1);
+    });
+
+    test("чужая ошибка подделки не глотается", async () => {
+      const broken: EnginePassIssuer = { issuePass: () => Promise.reject(new Error("неожиданно")) };
+      const before = await sessionCount();
+      await expect(service(broken).connect(worker, pc, {}, null)).rejects.toThrow("неожиданно");
+      expect(await sessionCount()).toBe(before);
+    });
+  });
+
+  test("классы исключений — стандартные Nest", async () => {
+    expect(await rejected(service().connect(worker, unassigned, {}, null))).toBeInstanceOf(ForbiddenException);
+    expect(await rejected(service().connect(worker, offline, {}, null))).toBeInstanceOf(ConflictException);
+  });
+});

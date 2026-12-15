@@ -224,6 +224,7 @@ services:
       # Та же учётка, что у панели сервера соединения: один пароль, не две копии.
       ENGINE_ADMIN_USERNAME: "${ADMIN_USERNAME:-}"
       ENGINE_ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
+      ENGINE_SERVICE_TOKEN: "${SERVICE_PASS_TOKEN:-}"
       # Секрет HMAC для кодов быстрого подключения (не короче 32 символов).
       QUICK_CODE_SECRET: "${QUICK_CODE_SECRET:?Set QUICK_CODE_SECRET in .env}"
     mem_limit: 384m
