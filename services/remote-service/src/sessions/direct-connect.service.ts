@@ -7,10 +7,10 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from "@nestjs/common";
-import { eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import type { CurrentEngineer } from "../auth/auth.service";
 import type { LoginLimiter } from "../auth/login-limiter";
-import { devices, organizations } from "../db/schema";
+import { devices, organizations, remoteSessions } from "../db/schema";
 import type { Clock, Db } from "../db/types";
 import {
   type EnginePassFailure,
@@ -19,7 +19,7 @@ import {
 } from "../devices/engine-sync/engine-pass-client";
 import { isOnline } from "../devices/views";
 import { appendJournal } from "../journal/journal";
-import type { SessionView } from "./session-view";
+import { type SessionView, selectSession } from "./session-view";
 import { type SessionsService, UNATTENDED_DENY_MESSAGES, unattendedDenyReason } from "./sessions.service";
 
 /** Не больше 10 пропусков в минуту на инженера. */
@@ -106,13 +106,25 @@ export class DirectConnectService {
       const issuer = this.check(engineer, device, unattended);
       const pass = await this.issue(issuer, device.engineId);
       return await this.db.transaction(async (tx) => {
-        const session = await this.sessions.openInTx(tx, engineer, { deviceId, ticket: input.ticket, unattended }, ip);
+        // Свой незакрытый сеанс с этим ПК — новый пропуск в него, второй сеанс не открываем.
+        const [open] = await tx
+          .select({ id: remoteSessions.id })
+          .from(remoteSessions)
+          .where(
+            and(eq(remoteSessions.engineerId, engineer.id), eq(remoteSessions.deviceId, deviceId), isNull(remoteSessions.endedAt)),
+          )
+          .orderBy(desc(remoteSessions.startedAt))
+          .limit(1);
+        const reused = open !== undefined;
+        const session = reused
+          ? await selectSession(tx, open.id)
+          : await this.sessions.openInTx(tx, engineer, { deviceId, ticket: input.ticket, unattended }, ip);
         await appendJournal(tx, {
           engineerId: engineer.id,
           action: "device.direct_pass_issued",
           targetType: "device",
           targetId: deviceId,
-          details: { sessionId: session.id, passId: pass.passId, expiresAt: pass.expiresAt.toISOString(), unattended },
+          details: { sessionId: session.id, passId: pass.passId, expiresAt: pass.expiresAt.toISOString(), unattended, reused },
           ip,
         });
         return { engineId: device.engineId, pass: `invite:${pass.code}`, expiresAt: pass.expiresAt.toISOString(), session };

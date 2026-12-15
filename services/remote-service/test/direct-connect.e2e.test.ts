@@ -81,8 +81,18 @@ test("привязанный ПК: пропуск и сеанс, код толь
   expect(JSON.stringify(entries)).not.toContain(CODE);
 });
 
-test("тело можно не присылать", async () => {
-  await request(app.getHttpServer()).post(`/api/devices/${bound}/connect`).set("Cookie", cookie).expect(201);
+test("тело можно не присылать; повтор при незакрытом сеансе — тот же сеанс, reused в журнале", async () => {
+  const server = app.getHttpServer();
+  const first = await request(server).post(`/api/devices/${bound}/connect`).set("Cookie", cookie).expect(201);
+  const again = await request(server).post(`/api/devices/${bound}/connect`).set("Cookie", cookie).send({}).expect(201);
+  expect(again.body.data.session.id).toBe(first.body.data.session.id);
+  expect(again.body.data.pass).toBe(`invite:${CODE}`);
+  const [entry] = await t.db.select().from(journal).where(eq(journal.targetId, bound)).orderBy(desc(journal.id)).limit(1);
+  expect(entry).toMatchObject({ action: "device.direct_pass_issued", details: { sessionId: first.body.data.session.id, reused: true } });
+
+  await request(server).post(`/api/sessions/${first.body.data.session.id}/end`).set("Cookie", cookie).expect(200);
+  const fresh = await request(server).post(`/api/devices/${bound}/connect`).set("Cookie", cookie).expect(201);
+  expect(fresh.body.data.session.id).not.toBe(first.body.data.session.id);
 });
 
 test("не привязан — 403 с понятным текстом", async () => {

@@ -118,7 +118,7 @@ describe("выдача пропуска", () => {
       targetType: "device",
       targetId: pc,
       ip: "192.0.2.1",
-      details: { sessionId: result.session.id, passId: "pass-1", unattended: false },
+      details: { sessionId: result.session.id, passId: "pass-1", unattended: false, reused: false },
     });
     expect(JSON.stringify(entry)).not.toContain(CODE);
     const [started] = await t.db.select().from(journal).where(eq(journal.targetId, result.session.id));
@@ -129,6 +129,53 @@ describe("выдача пропуска", () => {
     const result = await service().connect(senior, server, {}, null);
     expect(result.engineId).toBe("200200200");
     expect((await lastJournal()).details).toMatchObject({ unattended: true });
+  });
+
+  test("свой незакрытый сеанс с этим ПК — новый пропуск в него, второго сеанса нет", async () => {
+    const org = await addOrganization(t.db, "ООО Повтор");
+    const device = await addDevice(t.db, "800800800", "ПОВТОР-01", org);
+    await seen(device);
+    const first = await service().connect(worker, device, { ticket: "SD-1" }, null);
+    const before = await sessionCount();
+
+    const second = await service().connect(worker, device, { ticket: "SD-2" }, null);
+    expect(await sessionCount()).toBe(before);
+    expect(second.session).toEqual(first.session);
+    expect(second.pass).toBe(`invite:${CODE}`);
+    expect(issuer.calls).toHaveLength(2);
+    expect((await lastJournal()).details).toMatchObject({ sessionId: first.session.id, passId: "pass-2", reused: true });
+
+    // Чужой незакрытый сеанс не подхватывается.
+    const other = await service().connect(senior, device, {}, null);
+    expect(other.session.id).not.toBe(first.session.id);
+    expect((await lastJournal()).details).toMatchObject({ reused: false });
+
+    // Закрытый сеанс — снова новый.
+    await sessions.end(worker, first.session.id, {}, null);
+    const fresh = await service().connect(worker, device, {}, null);
+    expect(fresh.session.id).not.toBe(first.session.id);
+    expect((await lastJournal()).details).toMatchObject({ sessionId: fresh.session.id, reused: false });
+  });
+
+  test("повтор тоже под проверками: ПК ушёл из сети — 409, пропуск не просится", async () => {
+    const org = await addOrganization(t.db, "ООО Повтор-2");
+    const device = await addDevice(t.db, "800800801", "ПОВТОР-02", org);
+    await seen(device);
+    await service().connect(worker, device, {}, null);
+    await seen(device, null);
+    const error = await rejected(service().connect(worker, device, {}, null));
+    expect(error.getStatus()).toBe(409);
+    expect(issuer.calls).toHaveLength(1);
+  });
+
+  test("повтор считается в лимите 10 в минуту", async () => {
+    const org = await addOrganization(t.db, "ООО Повтор-3");
+    const device = await addDevice(t.db, "800800802", "ПОВТОР-03", org);
+    await seen(device);
+    const limited = service();
+    for (let i = 0; i < DIRECT_PASS_LIMIT; i += 1) await limited.connect(worker, device, {}, null);
+    const error = await rejected(limited.connect(worker, device, {}, null));
+    expect(error.getStatus()).toBe(429);
   });
 
   test("устройства нет — 404", async () => {
