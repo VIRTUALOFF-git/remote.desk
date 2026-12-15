@@ -1893,6 +1893,8 @@ void SignalServer::ScheduleCredentialPump() {
                   }
                 });
               });
+              // Срок ожидания согласия пользователя ПК (30 с) — по этому же таймеру.
+              signal_negotiation_->TickConsents();
               const auto now = Clock::now();
               if (now >= next_credential_diagnostics_) {
                 LogCredentialDiagnostics();
@@ -1997,6 +1999,9 @@ void SignalServer::ProcessMessage(
         break;
       case "client_info"_H:
         valid = signal_negotiation_->client_info(hdl, j);
+        break;
+      case "connect_consent"_H:
+        valid = signal_negotiation_->connect_consent(hdl, j);
         break;
       case "recent_connections_presence"_H: {
         const std::string user_id = transmission_manager_->GetUserId(hdl);

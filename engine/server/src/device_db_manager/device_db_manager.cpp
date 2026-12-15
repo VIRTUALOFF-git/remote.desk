@@ -181,13 +181,13 @@ void EnsureIntegerColumn(sqlite3* db, const std::string& table,
 }
 
 void EnsureTextColumn(sqlite3* db, const std::string& table,
-                      const std::string& column) {
+                      const std::string& column, const char* fallback = "''") {
   if (ColumnExists(db, table, column)) {
     return;
   }
 
   std::string sql = "ALTER TABLE " + table + " ADD COLUMN " + column +
-                    " TEXT NOT NULL DEFAULT '';";
+                    " TEXT NOT NULL DEFAULT " + fallback + ";";
   char* err_msg = nullptr;
   if (sqlite3_exec(db, sql.c_str(), nullptr, nullptr, &err_msg) != SQLITE_OK) {
     std::string error = SqliteExecError(db, err_msg);
@@ -380,9 +380,25 @@ void DeviceDBManager::InitDB() {
       "CREATE INDEX IF NOT EXISTS service_passes_device "
       "ON service_passes(device_id, expires_at);"
       "CREATE TRIGGER IF NOT EXISTS delete_service_passes AFTER DELETE ON devices "
-      "BEGIN DELETE FROM service_passes WHERE device_id=OLD.device_id; END;"
-      "DELETE FROM service_passes WHERE expires_at<=unixepoch() OR used_at IS NOT NULL;",
+      "BEGIN DELETE FROM service_passes WHERE device_id=OLD.device_id; END;",
       "initialize service passes");
+  // Согласие пользователя ПК: поля добавляются и к таблице прежнего вида.
+  EnsureIntegerColumn(db_, "service_passes", "consent_required",
+                      "CHECK(consent_required IN (0,1))");
+  EnsureTextColumn(db_, "service_passes", "engineer");
+  EnsureTextColumn(db_, "service_passes", "state", "'issued'");
+  EnsureIntegerColumn(db_, "service_passes", "decided_at");
+  ExecuteSchemaStatement(db_,
+      // Погашенные пропуска прежнего вида получают состояние used.
+      "UPDATE service_passes SET state='used',decided_at=used_at "
+      "WHERE state='issued' AND used_at IS NOT NULL;"
+      // Ожидание согласия не переживает перезапуск: ответа уже не будет.
+      "UPDATE service_passes SET state='consent_timeout',used_at=unixepoch(),"
+      "decided_at=unixepoch() WHERE state='consent_pending';"
+      // Итоги хранятся не меньше 15 минут (их забирает remote-service).
+      "DELETE FROM service_passes WHERE "
+      "max(expires_at,COALESCE(used_at,0),decided_at)+900<=unixepoch();",
+      "update service pass states");
   ExecuteSchemaStatement(db_,
       "CREATE TRIGGER IF NOT EXISTS exhaust_device_invite AFTER UPDATE OF remaining_uses "
       "ON device_invites WHEN NEW.mode='once' AND NEW.remaining_uses=0 "

@@ -72,9 +72,6 @@ bool ShouldTrackClientInfo(const std::string& user_id) {
          user_id.rfind("C-", 0) != 0;
 }
 
-// Служебный пропуск remote-service внутри общего пути приглашений.
-constexpr char kServicePassMode[] = "service";
-
 // Проверяет код по приглашению пользователя и служебным пропускам ПК.
 // Без кандидатов всё равно выполняет один расчёт хеша (одинаковое время ответа).
 std::optional<DevicePasswordRecord> MatchTemporary(
@@ -272,7 +269,8 @@ void SignalNegotiation::AuthenticateDevice(
     for (auto& pass : device_db_manager_->ReadServicePasses(
              device_id, DeviceDBManager::kMaxActiveServicePasses))
       candidates.push_back({std::move(pass.id), kServicePassMode, pass.expires_at,
-                            std::move(pass.verifier), -1});
+                            std::move(pass.verifier), -1, pass.consent_required,
+                            std::move(pass.engineer)});
   }
   const auto record = temporary ? std::nullopt : device_db_manager_->ReadPassword(device_id);
   const bool has_record = temporary ? !candidates.empty() : record.has_value();
@@ -449,11 +447,13 @@ void SignalNegotiation::AddLoginCapabilities(websocketpp::connection_hdl hdl,
     receipt_hosts_.insert(hdl);
     reply["join_delivery_version"] = 1;
   }
+  RememberCapabilities(hdl, request);
 }
 
 void SignalNegotiation::ForgetSignalingHandle(websocketpp::connection_hdl hdl) {
   receipt_hosts_.erase(hdl);
   invite_requests_.erase(hdl);
+  ForgetConsents(hdl);
 }
 
 bool SignalNegotiation::CompleteLogin(websocketpp::connection_hdl hdl,
@@ -813,93 +813,110 @@ bool SignalNegotiation::join_transmission(websocketpp::connection_hdl hdl,
   // clients use the original transmission_id format.
   const bool temporary = password.rfind("invite:", 0) == 0;
   if (temporary) password.erase(0, 7);
+  if (temporary && ResumeConsentWait(hdl, transmission_id, request_id)) return true;
   AuthenticateDevice(
       hdl, source_address, transmission_id, password, failure,
       DeviceAuthLimiter::Operation::RemoteConnection, dispatch,
-      [this, hdl, transmission_id, user_id, request_id, temporary, failure](const auto& invite) mutable {
-        std::string host_id =
-            transmission_manager_->GetHostIdOfTransmission(transmission_id);
-        websocketpp::connection_hdl host_hdl =
-            transmission_manager_->GetWsHandle(host_id);
-
-        if (host_id.empty() || host_hdl.expired()) {
-          LOG_WARN("Remote [{}] is unavailable, cannot join transmission",
-                   transmission_id.c_str());
-          json message = {{"type", "user_join_transmission"},
-                          {"transmission_id", transmission_id},
-                          {"status", "failed"}};
-          if (!request_id.empty()) message["request_id"] = request_id;
-          SetFailure(message, "REMOTE_UNAVAILABLE", "Remote unavailable");
-          send_msg_(hdl, message);
+      [this, hdl, transmission_id, user_id, request_id, temporary, failure](const auto& invite) {
+        // Служебный пропуск с согласием: сначала спросить пользователя ПК.
+        if (temporary && invite && invite->mode == kServicePassMode && invite->consent_required) {
+          AskConsent(hdl, transmission_id, user_id, request_id, *invite, failure);
           return;
         }
-
-        // Check the invitation at admission, after socket and room validation.
-        // The generation guard rejects a concurrent use, replacement or revocation.
-        const DeliveryKey key{transmission_id, user_id};
-        // A duplicate can finish hashing after the first copy has already joined.
-        if (AlreadyDelivered(key, hdl, request_id)) return;
-        std::optional<int> remaining;
-        const auto authorize = [&] {
-          if (!temporary) return true;
-          if (!invite) return false;
-          if (invite->mode == kServicePassMode) {
-            // Служебный пропуск гасится атомарно; ПК об этом не уведомляем
-            // (пользователь служебные пропуска не видит).
-            if (!device_db_manager_->UseServicePass(transmission_id, invite->id)) return false;
-            LOG_INFO("Service pass [{}] used to join device [{}] by [{}]",
-                     invite->id, transmission_id, user_id);
-            return true;
-          }
-          InviteRequests* history = nullptr;
-          if (invite->remaining_uses > 0 && !request_id.empty()) {
-            history = &invite_requests_[hdl][transmission_id];
-            if (history->generation != invite->id) *history = InviteRequests{invite->id, {}};
-            if (history->admitted.count(request_id)) return false;
-          }
-          remaining = device_db_manager_->UseInvite(transmission_id, *invite);
-          if (history && remaining) {
-            if (*remaining == 0) invite_requests_[hdl].erase(transmission_id);
-            else history->admitted.insert(request_id);
-          }
-          return remaining.has_value();
-        };
-        if (!transmission_manager_->BindGuestToTransmission(
-                user_id, transmission_id, hdl, authorize)) {
-          SetFailure(failure, "AUTHENTICATION_FAILED", "Authentication failed");
-          send_msg_(hdl, failure);
-          return;
-        }
-
-        // Also confirm an existing legacy routing entry restored at startup;
-        // binding that entry does not emit a new session callback.
-        std::string generation;
-        device_db_manager_->StartRemoteControlSession(transmission_id, host_id,
-                                                      user_id, &generation);
-
-        json message = {{"type", "user_join_transmission"},
-                        {"transmission_id", transmission_id},
-                        {"user_id", user_id},
-                        {"status", "success"}};
-
-        deliveries_.erase(key);
-        if (!request_id.empty()) {
-          const auto id = std::to_string(++delivery_sequence_);
-          deliveries_.emplace(key, Delivery{hdl, host_hdl, request_id, id,
-                                             std::chrono::steady_clock::now()});
-          message["delivery_id"] = id;
-          message["diagnostic_request_id"] = request_id;
-        }
-        if (!generation.empty()) message["route_generation"] = generation;
-        if (recovery_) recovery_->Issue(transmission_id, host_id, user_id, hdl);
-        AddConnectionIceConfig(message, host_id);
-        if (remaining && *remaining >= 0)
-          send_msg_(host_hdl, {{"type", "device_invite"}, {"action", *remaining == 0 ? "used" : "usage"},
-                               {"remaining_uses", *remaining}, {"invite_id", invite->id}, {"user_id", transmission_id}});
-        send_msg_(host_hdl, message);
+        AdmitGuest(hdl, transmission_id, user_id, request_id, temporary, failure, invite, false);
       }, "", temporary);
 
   return true;
+}
+
+void SignalNegotiation::AdmitGuest(websocketpp::connection_hdl hdl,
+                                   const std::string& transmission_id,
+                                   const std::string& user_id, const std::string& request_id,
+                                   bool temporary, json failure,
+                                   const std::optional<DeviceDBManager::Invite>& invite,
+                                   bool pass_consumed) {
+  std::string host_id =
+      transmission_manager_->GetHostIdOfTransmission(transmission_id);
+  websocketpp::connection_hdl host_hdl =
+      transmission_manager_->GetWsHandle(host_id);
+
+  if (host_id.empty() || host_hdl.expired()) {
+    LOG_WARN("Remote [{}] is unavailable, cannot join transmission",
+             transmission_id.c_str());
+    json message = {{"type", "user_join_transmission"},
+                    {"transmission_id", transmission_id},
+                    {"status", "failed"}};
+    if (!request_id.empty()) message["request_id"] = request_id;
+    SetFailure(message, "REMOTE_UNAVAILABLE", "Remote unavailable");
+    send_msg_(hdl, message);
+    return;
+  }
+
+  // Check the invitation at admission, after socket and room validation.
+  // The generation guard rejects a concurrent use, replacement or revocation.
+  const DeliveryKey key{transmission_id, user_id};
+  // A duplicate can finish hashing after the first copy has already joined.
+  if (AlreadyDelivered(key, hdl, request_id)) return;
+  std::optional<int> remaining;
+  const auto authorize = [&] {
+    if (!temporary) return true;
+    if (!invite) return false;
+    if (invite->mode == kServicePassMode) {
+      // Служебный пропуск гасится атомарно; ПК об этом не уведомляем
+      // (пользователь служебные пропуска не видит). После согласия пропуск
+      // уже погашен вместе с записью решения.
+      if (!pass_consumed &&
+          !device_db_manager_->UseServicePass(transmission_id, invite->id)) return false;
+      LOG_INFO("Service pass [{}] used to join device [{}] by [{}]",
+               invite->id, transmission_id, user_id);
+      return true;
+    }
+    InviteRequests* history = nullptr;
+    if (invite->remaining_uses > 0 && !request_id.empty()) {
+      history = &invite_requests_[hdl][transmission_id];
+      if (history->generation != invite->id) *history = InviteRequests{invite->id, {}};
+      if (history->admitted.count(request_id)) return false;
+    }
+    remaining = device_db_manager_->UseInvite(transmission_id, *invite);
+    if (history && remaining) {
+      if (*remaining == 0) invite_requests_[hdl].erase(transmission_id);
+      else history->admitted.insert(request_id);
+    }
+    return remaining.has_value();
+  };
+  if (!transmission_manager_->BindGuestToTransmission(
+          user_id, transmission_id, hdl, authorize)) {
+    SetFailure(failure, "AUTHENTICATION_FAILED", "Authentication failed");
+    send_msg_(hdl, failure);
+    return;
+  }
+
+  // Also confirm an existing legacy routing entry restored at startup;
+  // binding that entry does not emit a new session callback.
+  std::string generation;
+  device_db_manager_->StartRemoteControlSession(transmission_id, host_id,
+                                                user_id, &generation);
+
+  json message = {{"type", "user_join_transmission"},
+                  {"transmission_id", transmission_id},
+                  {"user_id", user_id},
+                  {"status", "success"}};
+
+  deliveries_.erase(key);
+  if (!request_id.empty()) {
+    const auto id = std::to_string(++delivery_sequence_);
+    deliveries_.emplace(key, Delivery{hdl, host_hdl, request_id, id,
+                                       std::chrono::steady_clock::now()});
+    message["delivery_id"] = id;
+    message["diagnostic_request_id"] = request_id;
+  }
+  if (!generation.empty()) message["route_generation"] = generation;
+  if (recovery_) recovery_->Issue(transmission_id, host_id, user_id, hdl);
+  AddConnectionIceConfig(message, host_id);
+  if (remaining && *remaining >= 0)
+    send_msg_(host_hdl, {{"type", "device_invite"}, {"action", *remaining == 0 ? "used" : "usage"},
+                         {"remaining_uses", *remaining}, {"invite_id", invite->id}, {"user_id", transmission_id}});
+  send_msg_(host_hdl, message);
 }
 
 bool SignalNegotiation::AlreadyDelivered(const DeliveryKey& key,

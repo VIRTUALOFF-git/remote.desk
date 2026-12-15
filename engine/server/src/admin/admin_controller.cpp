@@ -43,6 +43,8 @@ constexpr char kServicePassSuffix[] = "/pass";
 constexpr int kServicePassDefaultTtl = 120;
 constexpr int kServicePassMinTtl = 30;
 constexpr int kServicePassMaxTtl = 300;
+constexpr char kServicePassesPrefix[] = "/api/service/passes/";
+constexpr size_t kMaxPassIdLength = 64;
 
 std::string ResourcePath(const std::string& resource) {
   size_t query_pos = resource.find('?');
@@ -351,6 +353,36 @@ std::string ServicePassDeviceId(const std::string& path) {
   return id;
 }
 
+// ID пропуска из /api/service/passes/{pass_id}; пусто — путь не наш.
+std::string ServicePassStateId(const std::string& path) {
+  const std::string prefix = kServicePassesPrefix;
+  if (path.size() <= prefix.size() || path.rfind(prefix, 0) != 0) return "";
+  auto id = path.substr(prefix.size());
+  if (id.size() > kMaxPassIdLength) return "";
+  for (unsigned char ch : id)
+    if (!std::isxdigit(ch)) return "";
+  return id;
+}
+
+// Необязательное поле consent: {"required": bool, "engineer": "имя"}.
+// false — поле задано неверно.
+bool ParseConsent(const json& body, bool& required, std::string& engineer) {
+  required = false;
+  engineer.clear();
+  const auto consent = body.find("consent");
+  if (consent == body.end() || consent->is_null()) return true;
+  if (!consent->is_object()) return false;
+  const auto flag = consent->find("required");
+  if (flag == consent->end() || !flag->is_boolean()) return false;
+  const auto name = consent->find("engineer");
+  if (name != consent->end() && !name->is_null()) {
+    if (!name->is_string()) return false;
+    engineer = DeviceDBManager::CleanEngineerName(name->get<std::string>());
+  }
+  required = flag->get<bool>();
+  return true;
+}
+
 std::array<unsigned char, SHA256_DIGEST_LENGTH> Sha256(const std::string& text) {
   std::array<unsigned char, SHA256_DIGEST_LENGTH> digest{};
   SHA256(reinterpret_cast<const unsigned char*>(text.data()), text.size(), digest.data());
@@ -425,7 +457,7 @@ AdminHttpResponse AdminController::Handle(const AdminHttpRequest& request) {
     return HandleAdminAsset(request);
   }
   // Служебный API не зависит от панели администратора: свой токен, без cookie.
-  if (IsServiceRoute(path)) return HandleServicePass(request);
+  if (IsServiceRoute(path)) return HandleService(request);
 
   if (!auth_ || !auth_->IsEnabled()) {
     return ErrorResponse(503, "admin_disabled");
@@ -1195,18 +1227,41 @@ AdminHttpResponse AdminController::RateLimitedResponse(int retry_after) const {
   return response;
 }
 
-// POST /api/service/devices/{id}/pass — служебный одноразовый пропуск для
-// remote-service. Код возвращается один раз, в базе остаётся только хеш.
-AdminHttpResponse AdminController::HandleServicePass(const AdminHttpRequest& request) {
+// Служебный API remote-service: один токен и один предел неверных токенов
+// на все пути /api/service/.
+AdminHttpResponse AdminController::HandleService(const AdminHttpRequest& request) {
   if (service_token_.size() < kMinServiceTokenLength)
     return ErrorResponse(503, "service_api_disabled");
   if (const int token = AdmitServiceToken(request); token != 0)
     return token > 0 ? RateLimitedResponse(token) : ErrorResponse(401, "unauthorized");
+  const auto path = ResourcePath(request.resource);
+  if (path.rfind(kServicePassesPrefix, 0) == 0) return HandleServicePassState(request);
+  return HandleServicePass(request);
+}
+
+// GET /api/service/passes/{pass_id} — состояние пропуска (итог согласия).
+AdminHttpResponse AdminController::HandleServicePassState(const AdminHttpRequest& request) {
+  const auto id = ServicePassStateId(ResourcePath(request.resource));
+  if (id.empty()) return ErrorResponse(404, "not_found");
+  if (request.method != "GET") return ErrorResponse(405, "method_not_allowed");
+  if (!db_) return ErrorResponse(503, "service_unavailable");
+  const auto state = db_->ReadServicePassState(id);
+  if (!state) return ErrorResponse(404, "pass_not_found");
+  return JsonResponse(200, {{"state", state->state},
+                            {"decided_at", state->decided_at > 0 ? json(state->decided_at)
+                                                                  : json(nullptr)}});
+}
+
+// POST /api/service/devices/{id}/pass — служебный одноразовый пропуск для
+// remote-service. Код возвращается один раз, в базе остаётся только хеш.
+AdminHttpResponse AdminController::HandleServicePass(const AdminHttpRequest& request) {
   const auto device = ServicePassDeviceId(ResourcePath(request.resource));
   if (device.empty()) return ErrorResponse(404, "not_found");
   if (request.method != "POST") return ErrorResponse(405, "method_not_allowed");
 
   int ttl = kServicePassDefaultTtl;
+  bool consent_required = false;
+  std::string engineer;
   if (!request.body.empty()) {
     const auto body = json::parse(request.body, nullptr, false);
     if (!body.is_object()) return ErrorResponse(400, "invalid_body");
@@ -1216,6 +1271,8 @@ AdminHttpResponse AdminController::HandleServicePass(const AdminHttpRequest& req
         return ErrorResponse(400, "invalid_ttl");
       ttl = value.get<int>();
     }
+    if (!ParseConsent(body, consent_required, engineer))
+      return ErrorResponse(400, "invalid_consent");
   }
   if (!db_ || !transmission_) return ErrorResponse(503, "service_unavailable");
   if (IsTemporaryControllerId(device)) return ErrorResponse(404, "device_not_found");
@@ -1239,7 +1296,7 @@ AdminHttpResponse AdminController::HandleServicePass(const AdminHttpRequest& req
   if (!verifier || id.empty()) return ErrorResponse(503, "service_unavailable");
   const auto expires_at = std::chrono::duration_cast<std::chrono::seconds>(
       std::chrono::system_clock::now().time_since_epoch()).count() + ttl;
-  switch (db_->StoreServicePass(device, {id, expires_at, *verifier},
+  switch (db_->StoreServicePass(device, {id, expires_at, *verifier, consent_required, engineer},
                                DeviceDBManager::kMaxActiveServicePasses)) {
     case DeviceDBManager::ServicePassStore::Stored:
       break;
@@ -1251,6 +1308,8 @@ AdminHttpResponse AdminController::HandleServicePass(const AdminHttpRequest& req
       return ErrorResponse(503, "service_unavailable");
   }
   // В журнал — ПК, пропуск и срок; код не пишем.
-  LOG_INFO("Service pass [{}] issued for device [{}], expires_at={}", id, device, expires_at);
-  return JsonResponse(200, {{"code", code}, {"expires_at", expires_at}, {"pass_id", id}});
+  LOG_INFO("Service pass [{}] issued for device [{}], expires_at={}, consent_required={}", id,
+           device, expires_at, consent_required);
+  return JsonResponse(200, {{"code", code}, {"expires_at", expires_at}, {"pass_id", id},
+                            {"consent_required", consent_required}});
 }

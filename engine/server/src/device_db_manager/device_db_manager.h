@@ -115,6 +115,9 @@ class DeviceDBManager {
     int64_t expires_at;
     DevicePasswordRecord verifier;
     int remaining_uses = -1;
+    // Только для служебного пропуска: спрашивать ли согласие у пользователя ПК.
+    bool consent_required = false;
+    std::string engineer;
   };
   bool StoreInvite(const std::string& device, const Invite& invite);
   std::optional<Invite> ReadInvite(const std::string& device);
@@ -126,7 +129,22 @@ class DeviceDBManager {
     std::string id;
     int64_t expires_at = 0;
     DevicePasswordRecord verifier;
+    bool consent_required = false;  // Спросить разрешение у пользователя ПК.
+    std::string engineer;           // Имя инженера для окна на ПК (уже очищено).
   };
+  // Состояние пропуска для remote-service: issued, used, expired,
+  // consent_pending, consent_allowed, consent_denied, consent_timeout,
+  // consent_unsupported. decided_at — 0, если итога нет.
+  struct ServicePassState {
+    std::string state;
+    int64_t decided_at = 0;
+  };
+  // Итоги пропусков хранятся не меньше 15 минут после срока или решения.
+  static constexpr int64_t kServicePassResultSeconds = 900;
+  static constexpr size_t kMaxEngineerNameLength = 64;  // Символов, не байт.
+  // Убирает управляющие символы (и знаки смены направления текста),
+  // обрезает до kMaxEngineerNameLength символов по границе UTF-8.
+  static std::string CleanEngineerName(const std::string& name);
   // Предел живых пропусков на один ПК — общий для выдачи и проверки при входе:
   // каждый живой пропуск — ещё одна проверка Argon2 при входе на этот ПК.
   static constexpr int kMaxActiveServicePasses = 10;
@@ -139,7 +157,17 @@ class DeviceDBManager {
   // Гасит пропуск одной командой UPDATE: из двух одновременных входов
   // успех получает только один.
   bool UseServicePass(const std::string& device, const std::string& id);
-  // Удаляет истёкшие пропуска (в том числе погашенные); возвращает число удалённых или -1.
+  // Пропуск с согласием: выданный пропуск переходит в consent_pending (одной
+  // командой; повторно предъявить его уже нельзя). false — уже не действует.
+  bool ClaimServicePassForConsent(const std::string& device, const std::string& id);
+  // Итог по пропуску: из issued (consent_unsupported) или из consent_pending
+  // (consent_allowed/denied/timeout, expired — подключающийся ушёл). Пропуск
+  // гасится в любом случае. false — пропуск уже не в нужном состоянии.
+  bool FinishServicePass(const std::string& device, const std::string& id,
+                         const std::string& from_state, const std::string& to_state);
+  std::optional<ServicePassState> ReadServicePassState(const std::string& id);
+  // Удаляет пропуска, чьи срок и итог старше kServicePassResultSeconds;
+  // возвращает число удалённых или -1.
   int CleanupServicePasses();
   std::optional<DevicePasswordRecord> ReadPassword(
       const std::string& device_id);

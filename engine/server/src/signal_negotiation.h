@@ -7,6 +7,7 @@
 #ifndef _SIGNAL_NEGOTIATION_H_
 #define _SIGNAL_NEGOTIATION_H_
 
+#include <chrono>
 #include <deque>
 #include <map>
 #include <mutex>
@@ -28,6 +29,8 @@ class SessionRecovery;
 
 class SignalNegotiation {
  public:
+  // Служебный пропуск remote-service внутри общего пути приглашений.
+  static constexpr const char* kServicePassMode = "service";
   // Run computation on a credential worker; run its returned continuation on
   // the application worker after checking that the connection is still alive.
   using CredentialWork = std::function<std::function<void()>()>;
@@ -88,6 +91,10 @@ class SignalNegotiation {
                        const CredentialDispatch& dispatch = {});
   bool turn_credentials(websocketpp::connection_hdl hdl, const json& j);
   bool client_info(websocketpp::connection_hdl hdl, const json& j);
+  // Ответ пользователя ПК на запрос согласия (только reply от этого ПК).
+  bool connect_consent(websocketpp::connection_hdl hdl, const json& j);
+  // Истёкшие ожидания согласия: отказ consent_timeout и cancel ПК.
+  void TickConsents(std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now());
   bool revoke_reconnect_credential(websocketpp::connection_hdl hdl);
   void OnTemporaryControllerDisconnect(const std::string& user_id);
   void ForgetPasswordChangeResults(const std::string& device_id);
@@ -189,6 +196,32 @@ class SignalNegotiation {
   bool ConfirmDelivery(const DeliveryKey& key, websocketpp::connection_hdl host,
                        const std::string& delivery_id);
   SessionRecovery* recovery_ = nullptr;
+
+  // Согласие пользователя ПК на вход по служебному пропуску (connect_consent.cpp).
+  // Всё — только на рабочем потоке приложения.
+  struct ConsentRequest {
+    std::string device, pass_id, guest_id, join_request_id;
+    websocketpp::connection_hdl guest, host;
+    json failure;  // Заготовка отказа user_join_transmission для инженера.
+    std::chrono::steady_clock::time_point deadline;
+  };
+  std::map<std::string, ConsentRequest> consent_requests_;  // request_id → ожидание.
+  // Соединения ПК, сообщившие при входе capabilities: ["connect_consent"].
+  std::set<websocketpp::connection_hdl, std::owner_less<websocketpp::connection_hdl>> consent_hosts_;
+  void RememberCapabilities(websocketpp::connection_hdl hdl, const json& request);
+  bool ResumeConsentWait(websocketpp::connection_hdl guest, const std::string& device,
+                         const std::string& join_request_id);
+  void AskConsent(websocketpp::connection_hdl guest, const std::string& device,
+                  const std::string& guest_id, const std::string& join_request_id,
+                  const DeviceDBManager::Invite& pass, json failure);
+  void ForgetConsents(websocketpp::connection_hdl hdl);
+  void SendConsentFailure(const ConsentRequest& request, const char* reason);
+  // Допуск инженера в комнату ПК после проверки кода (или после согласия:
+  // тогда пропуск уже погашен и pass_consumed = true).
+  void AdmitGuest(websocketpp::connection_hdl hdl, const std::string& transmission_id,
+                  const std::string& user_id, const std::string& request_id, bool temporary,
+                  json failure, const std::optional<DeviceDBManager::Invite>& invite,
+                  bool pass_consumed);
 };
 
 #endif

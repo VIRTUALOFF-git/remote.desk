@@ -108,7 +108,9 @@ class AdminController {
   AdminHttpResponse HandleRuntimeSettings(const AdminHttpRequest& request, bool preview);
   AdminHttpResponse HandleCapacity(const AdminHttpRequest& request);
   AdminHttpResponse HandleRiskControl(const AdminHttpRequest& request);
+  AdminHttpResponse HandleService(const AdminHttpRequest& request);
   AdminHttpResponse HandleServicePass(const AdminHttpRequest& request);
+  AdminHttpResponse HandleServicePassState(const AdminHttpRequest& request);
   bool IsServiceAuthorized(const AdminHttpRequest& request) const;
   int AdmitServicePass();  // 0 — можно, иначе через сколько секунд повторить.
   // 0 — токен верный; -1 — неверный (неудача учтена); >0 — предел неудач
