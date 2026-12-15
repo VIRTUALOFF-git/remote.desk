@@ -405,6 +405,11 @@ body {
   gap: 6px;
 }
 
+/* Поле пароля при подключении по служебному пропуску скрыто. */
+.connection-panel .option[hidden] {
+  display: none;
+}
+
 .connection-panel .option + .option {
   margin-top: 18px;
 }

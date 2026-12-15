@@ -912,20 +912,30 @@ function getNormalizedTransmissionId() {
   return elements.transmissionIdInput?.value.replace(/\s+/g, "") || "";
 }
 
+// Служебный пропуск для прямого подключения приходит из консоли (prefill.js)
+// и уходит серверу целиком; пароль, введённый вручную, — 6 символов.
+const DIRECT_PASS_PATTERN = /^invite:[2-9A-HJ-NP-Z]{8}$/;
+
 function getNormalizedTransmissionPwd() {
-  return elements.transmissionPwdInput?.value.trim().slice(0, 6) || "";
+  const value = elements.transmissionPwdInput?.value.trim() || "";
+  return DIRECT_PASS_PATTERN.test(value) ? value : value.slice(0, 6);
+}
+
+function isTransmissionPwdValid() {
+  const pwd = getNormalizedTransmissionPwd();
+  return pwd.length === 6 || DIRECT_PASS_PATTERN.test(pwd);
 }
 
 function isConnectionFormValid() {
   return (
     getNormalizedTransmissionId().length > 0 &&
-    getNormalizedTransmissionPwd().length === 6
+    isTransmissionPwdValid()
   );
 }
 
 function validateConnectionForm(showFeedback = true) {
   const hasTransmissionId = getNormalizedTransmissionId().length > 0;
-  const hasValidPassword = getNormalizedTransmissionPwd().length === 6;
+  const hasValidPassword = isTransmissionPwdValid();
 
   elements.transmissionIdInput?.setAttribute(
     "aria-invalid",
@@ -1974,7 +1984,7 @@ if (elements.transmissionIdInput && elements.transmissionPwdInput) {
     setConnectionFeedback(uiText("feedback.enterId"), "error");
   });
   elements.transmissionPwdInput.addEventListener("blur", () => {
-    if (getNormalizedTransmissionPwd().length === 6) return;
+    if (isTransmissionPwdValid()) return;
     elements.transmissionPwdInput.setAttribute("aria-invalid", "true");
     setConnectionFeedback(uiText("feedback.enterPwd"), "error");
   });

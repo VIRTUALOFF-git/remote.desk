@@ -7,6 +7,8 @@
 (function (root) {
   const ID_PATTERN = /^\d{6,12}$/;
   const PWD_PATTERN = /^\S{6}$/;
+  // Служебный пропуск для прямого подключения к привязанному ПК (выдаёт сервис).
+  const PASS_PATTERN = /^invite:[2-9A-HJ-NP-Z]{8}$/;
   const HANDOFF_KEY = "vo.connect.handoff";
   const HANDOFF_TTL_MS = 60_000;
   const CONNECT_WAIT_MS = 20_000;
@@ -40,7 +42,8 @@
       return "";
     }
     const fresh = typeof data?.at === "number" && now - data.at >= 0 && now - data.at <= HANDOFF_TTL_MS;
-    if (!fresh || data.id !== id || !PWD_PATTERN.test(String(data.pwd || ""))) return "";
+    const pwd = String(data?.pwd || "");
+    if (!fresh || data.id !== id || !(PWD_PATTERN.test(pwd) || PASS_PATTERN.test(pwd))) return "";
     return data.pwd;
   }
 
@@ -66,6 +69,13 @@
     observer.observe(button, { attributes: true, attributeFilter: ["disabled"] });
   }
 
+  /** Пропуск инженеру не показываем и браузеру не даём его запомнить. */
+  function hidePassField(pwdInput) {
+    pwdInput.setAttribute?.("autocomplete", "off");
+    const row = pwdInput.closest?.(".option");
+    if (row) row.hidden = true;
+  }
+
   function applyPrefill(search, idInput, pwdInput, makeEvent, { storage = null, now = 0, connect = null } = {}) {
     const id = readPrefillId(search);
     if (!id || !idInput) return false;
@@ -74,6 +84,7 @@
     idInput.dispatchEvent(makeEvent("input"));
     const pwd = readHandoff(storage, id, now);
     if (pwd && pwdInput) {
+      if (PASS_PATTERN.test(pwd)) hidePassField(pwdInput);
       pwdInput.value = pwd;
       pwdInput.dispatchEvent?.(makeEvent("input"));
       connect?.();
