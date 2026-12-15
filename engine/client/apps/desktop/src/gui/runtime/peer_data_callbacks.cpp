@@ -2,6 +2,7 @@
 
 #include "runtime/peer_event_handler.h"
 
+#include <annotation_message.h>
 #include <app_version.h>
 #include <remote_action.h>
 #include <stream_names.h>
@@ -206,6 +207,21 @@ void PeerEventHandler::OnReceiveDataBuffer(
       }
       return;
     }
+  }
+  AnnotationMessage annotation;
+  // Рисование инженера поверх экрана: только от допущенного контроллера по каналу управления.
+  if (!viewer && LooksLikeAnnotation(json_str) &&
+      (source_id == runtime->control_data_label_ || source_id == kWebControlStream) &&
+      runtime->IsAuthorizedController(remote_id) && ParseAnnotationMessage(json_str, &annotation)) {
+    const bool supported = runtime->HandleAnnotation(remote_id, annotation);
+    // Отвечаем только на hello — без лишнего трафика на каждую линию.
+    if (annotation.op == AnnotationOp::hello) {
+      const auto status = AnnotationStatusJson(supported);
+      PeerSendReliableDataFrameToPeer(bound_peer, status.data(), status.size(),
+                                      runtime->control_data_label_.c_str(),
+                                      wire_id.data(), wire_id.size());
+    }
+    return;
   }
   if (json_str.find("\"automation\"") != std::string::npos) {
     const auto request = nlohmann::json::parse(json_str, nullptr, false);
@@ -476,7 +492,8 @@ void PeerEventHandler::OnReceiveDataBuffer(
   }
   if (remote_action.type == ControlType::privacy_command) {
     if (runtime->unattended_host_) return;
-    if (source_id == runtime->control_data_label_)
+    // The browser multiplexes its control actions on the data-stream channel.
+    if (source_id == runtime->control_data_label_ || source_id == kWebControlStream)
       runtime->QueuePrivacyCommand(remote_id, remote_action.pc);
     return;
   }
@@ -736,6 +753,10 @@ void PeerEventHandler::OnReceiveDataBuffer(
             remote_id, remote_action.i.supports_privacy_screen);
         runtime->ReceiveDisplayResolutionStartup(remote_id, handler,
             std::move(remote_action.preferred_display_resolutions));
+      } else if (source_id == kWebControlStream) {
+        // Browser viewers declare privacy support in every host_info they send.
+        runtime->SetControllerPrivacySupport(
+            remote_id, remote_action.i.supports_privacy_screen);
       }
       FreeRemoteAction(remote_action);
     }

@@ -1592,6 +1592,8 @@ function createDisplayResolutionSession(peer) {
 }
 
 function bindDataChannel(channel, peer) {
+  // A new control channel may belong to another PC: forget privacy/drawing state.
+  window.VirtualoffSessionTools?.reset();
   if (peer.virtualoffDisplayResolutions?.channel && peer.virtualoffDisplayResolutions.channel !== channel) {
     peer.virtualoffDisplayResolutions.close();
     peer.virtualoffDisplayResolutions = createDisplayResolutionSession(peer);
@@ -1611,6 +1613,7 @@ function bindDataChannel(channel, peer) {
       if (peer !== pc || channel !== control.dataChannel || typeof data !== "string" || data.length > 65536) return;
       const message = JSON.parse(data);
       if (message?.type === 8) control.receiveCursorState(message.cursor_state);
+      else if (window.VirtualoffSessionTools?.receive(message)) { /* privacy, service, drawing */ }
       else peer.virtualoffVideoSettings.receive(message);
     } catch (_) { /* Ignore unrelated or malformed control messages. */ }
   });
@@ -1641,6 +1644,7 @@ function bindDataChannel(channel, peer) {
     if (peer !== pc || control.dataChannel !== channel) return;
     enableDataChannelUi(false);
     control.setDataChannel(null);
+    window.VirtualoffSessionTools?.reset();
   });
 
 }

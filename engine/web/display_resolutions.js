@@ -98,6 +98,8 @@
       // preferences once and applies them before allowing screen capture.
       this.advertised = this.send({ type: 3, host_info: {
         host_name: window.I18N ? window.I18N.t("host.webBrowser") : "Web browser", display_num: 0, displays: [], platform: "unknown",
+        // Browser viewers can control the privacy screen (session window button).
+        supports_privacy_screen: true,
         preferred_display_resolutions: this.store.load(),
       } });
     }

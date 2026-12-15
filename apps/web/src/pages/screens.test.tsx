@@ -86,19 +86,67 @@ describe("session window", () => {
     expect(screen.getByLabelText("Состояние соединения")).not.toHaveTextContent("38 мс");
   });
 
-  it("opens in view-only mode and toggles drawing and the black screen", async () => {
+  it("opens in view-only mode and switches to control", async () => {
     const user = userEvent.setup();
     renderSession("/session/730%20118%20442?mode=view");
     expect(await screen.findByText(/Только просмотр/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /Рисовать/ }));
-    expect(screen.getByText(/Режим рисования/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /Чёрный экран/ }));
-    expect(screen.getByText(/Идут технические работы/)).toBeInTheDocument();
     const frame = viewerReports({ viewOnly: true });
     const post = vi.spyOn(frame.contentWindow as Window, "postMessage");
     await user.click(screen.getByRole("button", { name: /Просмотр/ }));
     expect(screen.queryByText(/Только просмотр/)).not.toBeInTheDocument();
     expect(post).toHaveBeenCalledWith({ source: "vo-console", command: "viewOnly", value: false }, window.location.origin);
+  });
+
+  it("keeps drawing and the black screen off until the PC is connected", async () => {
+    renderSession("/session/730%20118%20442");
+    await screen.findByRole("heading", { name: /SRV-1C/ });
+    expect(screen.getByRole("button", { name: /Рисовать/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Чёрный экран/ })).toBeDisabled();
+  });
+
+  it("turns the black screen on through the viewer and shows what the PC reports", async () => {
+    const user = userEvent.setup();
+    renderSession("/session/730%20118%20442");
+    await screen.findByRole("heading", { name: /SRV-1C/ });
+    const frame = viewerReports({ privacy: { supported: true, state: "off" } });
+    const post = vi.spyOn(frame.contentWindow as Window, "postMessage");
+    await user.click(screen.getByRole("button", { name: /Чёрный экран/ }));
+    expect(post).toHaveBeenCalledWith({ source: "vo-console", command: "privacy", value: true }, window.location.origin);
+    expect(screen.queryByText(/экран затемнён/)).not.toBeInTheDocument();
+    viewerReports({ privacy: { supported: true, state: "on" } });
+    expect(screen.getByText(/экран затемнён/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Чёрный экран/ })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("explains why the black screen is unavailable on an old PC program", async () => {
+    renderSession("/session/730%20118%20442");
+    await screen.findByRole("heading", { name: /SRV-1C/ });
+    viewerReports({});
+    expect(screen.getByRole("button", { name: /Чёрный экран/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Чёрный экран/ })).toHaveAttribute("title", expect.stringMatching(/недоступен/));
+  });
+
+  it("starts drawing through the viewer and shows the drawing banner", async () => {
+    const user = userEvent.setup();
+    renderSession("/session/730%20118%20442");
+    await screen.findByRole("heading", { name: /SRV-1C/ });
+    const frame = viewerReports({});
+    const post = vi.spyOn(frame.contentWindow as Window, "postMessage");
+    await user.click(screen.getByRole("button", { name: /Рисовать/ }));
+    expect(post).toHaveBeenCalledWith({ source: "vo-console", command: "draw", value: true }, window.location.origin);
+    viewerReports({ drawing: { active: true, supported: true } });
+    expect(screen.getByText(/Режим рисования/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Рисовать/ }));
+    expect(post).toHaveBeenCalledWith({ source: "vo-console", command: "draw", value: false }, window.location.origin);
+  });
+
+  it("turns Ctrl+Alt+Del off when the PC has no Windows service", async () => {
+    renderSession("/session/730%20118%20442");
+    await screen.findByRole("heading", { name: /SRV-1C/ });
+    viewerReports({ service: false });
+    expect(screen.getByRole("button", { name: /Ctrl\+Alt\+Del/ })).toBeDisabled();
+    viewerReports({ service: true });
+    expect(screen.getByRole("button", { name: /Ctrl\+Alt\+Del/ })).toBeEnabled();
   });
 
   it("opens the embedded viewer already in view-only mode", async () => {

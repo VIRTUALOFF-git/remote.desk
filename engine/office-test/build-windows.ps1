@@ -29,6 +29,11 @@ function Build-Variant {
     "--VIRTUALOFF_VERSION=$Version", "--VIRTUALOFF_PORTABLE=$portableFlag", "--USE_CUDA=false", "-y")
   Invoke-Checked xmake @("b", "-y", "virtualoff")
   if ($Portable) {
+    # Тест протокола ядра (разбор сообщений, в том числе рисования) — один раз на сборку.
+    Invoke-Checked xmake @("b", "-y", "virtualoff_wire_test")
+    Invoke-Checked xmake @("r", "virtualoff_wire_test")
+  }
+  if ($Portable) {
     & $pkgScript -Version $Version -Arch x64 -Portable
   } else {
     & $pkgScript -Version $Version -Arch x64

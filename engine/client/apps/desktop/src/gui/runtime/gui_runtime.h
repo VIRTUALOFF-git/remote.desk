@@ -8,19 +8,23 @@
 #define _GUI_RUNTIME_H_
 
 #include <atomic>
+#include <chrono>
 #include <functional>
 #include <cstdint>
 #include <condition_variable>
 #include <deque>
 #include <future>
 #include <memory>
+#include <mutex>
 #include <string>
+#include <unordered_set>
 
 #if defined(_WIN32) || (defined(__linux__) && !defined(__OHOS__))
 namespace virtualoff::unlock { struct HostExchange; }
 #endif
 
 #include "desktop_automation.h"
+#include "features/annotation/annotation_overlay.h"
 #include "features/clipboard/clipboard_controller.h"
 #include "features/devices/session_device_manager.h"
 #include "features/devices/microphone_capture.h"
@@ -463,6 +467,15 @@ class GuiRuntime : protected gui_detail::GuiState {
   }
   AnnouncementInbox announcements_;
   PrivacySessionPolicy privacy_sessions_;
+  // Пометки инженера поверх экрана (кнопка «Рисовать»). Окно создаётся при первой линии.
+  // Возвращает, умеет ли эта программа рисовать (ответ браузеру).
+  bool HandleAnnotation(const std::string& remote_id, const AnnotationMessage& message);
+  void ForgetAnnotations(const std::string& remote_id);
+  std::mutex annotation_mutex_;
+  std::unique_ptr<AnnotationOverlay> annotation_overlay_;  // annotation_mutex_
+  bool annotation_overlay_tried_ = false;                 // annotation_mutex_
+  std::chrono::steady_clock::time_point annotation_overlay_attempt_;  // annotation_mutex_
+  std::unordered_set<std::string> annotation_authors_;    // annotation_mutex_
   DisconnectLockPolicy disconnect_lock_;
   struct PendingDisconnectLock {
     std::string id;

@@ -15,6 +15,20 @@ export interface ViewerChannel {
   readonly mbps: number;
 }
 
+export type PrivacyState = "unsupported" | "off" | "starting" | "on" | "stopping" | "failed";
+
+/** «Чёрный экран» на ПК клиента: есть ли поддержка и в каком он состоянии. */
+export interface ViewerPrivacy {
+  readonly supported: boolean;
+  readonly state: PrivacyState;
+}
+
+/** «Рисовать»: supported = null — ПК ещё не спрашивали. */
+export interface ViewerDrawing {
+  readonly active: boolean;
+  readonly supported: boolean | null;
+}
+
 export interface ViewerState {
   readonly phase: ViewerPhase;
   /** Подсказка стартового экрана просмотрщика: «Неверный пароль», «Подключаемся к серверу…». */
@@ -25,6 +39,10 @@ export interface ViewerState {
   readonly displays: readonly number[];
   readonly display: number;
   readonly viewOnly: boolean;
+  readonly privacy: ViewerPrivacy;
+  readonly drawing: ViewerDrawing;
+  /** Служба Windows на ПК (нужна для Ctrl+Alt+Del); null — ПК о ней не сообщал. */
+  readonly service: boolean | null;
 }
 
 export type ViewerCommand =
@@ -33,10 +51,13 @@ export type ViewerCommand =
   | { readonly command: "display"; readonly value: number }
   | { readonly command: "ctrlAltDel" }
   | { readonly command: "disconnect" }
-  | { readonly command: "closePanel" };
+  | { readonly command: "closePanel" }
+  | { readonly command: "privacy"; readonly value: boolean }
+  | { readonly command: "draw"; readonly value: boolean };
 
 const PHASES: readonly string[] = ["form", "connecting", "connected"];
 const ROUTES: readonly string[] = ["direct", "relay", "pending"];
+const PRIVACY_STATES: readonly string[] = ["unsupported", "off", "starting", "on", "stopping", "failed"];
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 const isCount = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0;
@@ -50,6 +71,21 @@ function parseChannel(value: unknown): ViewerChannel | null | undefined {
   return { route: route as ViewerRoute, rttMs, fps, resolution, mbps };
 }
 
+// Старый просмотрщик (из кэша браузера) этих полей не шлёт — тогда кнопки просто недоступны.
+function parsePrivacy(value: unknown): ViewerPrivacy {
+  if (!isRecord(value) || typeof value.state !== "string" || !PRIVACY_STATES.includes(value.state))
+    return { supported: false, state: "unsupported" };
+  return { supported: value.supported === true, state: value.state as PrivacyState };
+}
+
+function parseDrawing(value: unknown): ViewerDrawing {
+  if (!isRecord(value)) return { active: false, supported: null };
+  return {
+    active: value.active === true,
+    supported: typeof value.supported === "boolean" ? value.supported : null,
+  };
+}
+
 /** Сводка от просмотрщика или null, если сообщение чужое или испорчено. */
 export function parseViewerMessage(data: unknown): ViewerState | null {
   if (!isRecord(data) || data.source !== "vo-viewer" || data.type !== "state" || !isRecord(data.state)) return null;
@@ -60,7 +96,19 @@ export function parseViewerMessage(data: unknown): ViewerState | null {
   if (!Number.isInteger(display) || typeof viewOnly !== "boolean") return null;
   const parsed = parseChannel(channel);
   if (parsed === undefined) return null;
-  return { phase: phase as ViewerPhase, message, tone, channel: parsed, displays: displays as number[], display: display as number, viewOnly };
+  const { privacy, drawing, service } = data.state;
+  return {
+    phase: phase as ViewerPhase,
+    message,
+    tone,
+    channel: parsed,
+    displays: displays as number[],
+    display: display as number,
+    viewOnly,
+    privacy: parsePrivacy(privacy),
+    drawing: parseDrawing(drawing),
+    service: typeof service === "boolean" ? service : null,
+  };
 }
 
 export function toViewerMessage(command: ViewerCommand): { source: "vo-console" } & ViewerCommand {
@@ -81,4 +129,59 @@ export function describeChannel(channel: ViewerChannel) {
     video: [channel.resolution, `${channel.fps} к/с`].filter(Boolean).join(" · "),
     speed: `${channel.mbps.toLocaleString("ru-RU")} Мбит/с`,
   };
+}
+
+/** Подсказка на кнопках, которые работают только с подключённым ПК и в режиме управления. */
+export const NEEDS_CONTROL = "Доступно, когда компьютер подключён и включено управление";
+const NEEDS_CONNECTION = "Доступно, когда компьютер подключён";
+const PRIVACY_UNAVAILABLE =
+  "Чёрный экран недоступен: нужна новая версия программы на ПК, не работает при подключении «без присмотра»";
+const PRIVACY_BUSY = "Компьютер переключает чёрный экран — подождите пару секунд";
+const DRAW_UNAVAILABLE = "Рисование недоступно: нужно обновить программу на ПК клиента (работает только на Windows)";
+const SAS_UNAVAILABLE = "Ctrl+Alt+Del работает только при установленной службе программы на ПК";
+
+export interface ToolState {
+  readonly disabled: boolean;
+  readonly pressed: boolean;
+  /** Что отправить по нажатию: включить (true) или выключить (false). */
+  readonly enable: boolean;
+  readonly hint: string;
+}
+
+/** Состояние кнопок «Чёрный экран», «Рисовать» и Ctrl+Alt+Del по сводке просмотрщика. */
+export interface SessionTools {
+  readonly privacy: ToolState;
+  readonly draw: ToolState;
+  readonly sas: ToolState;
+}
+
+export function describeTools(state: ViewerState | null, canControl: boolean): SessionTools {
+  const live = state?.phase === "connected" ? state : null;
+  const connected = live !== null;
+  const privacyOn = live?.privacy.state === "on" || live?.privacy.state === "starting";
+  // Пока шторка включается или выключается, вторую команду не шлём.
+  const privacyBusy = live?.privacy.state === "starting" || live?.privacy.state === "stopping";
+  const privacyUsable = live !== null && !privacyBusy && (live.privacy.supported || privacyOn);
+  const drawingOn = live?.drawing.active === true;
+  const drawUsable = live !== null && live.drawing.supported !== false;
+  const sasUsable = live !== null && canControl && live.service !== false;
+  const privacy: ToolState = {
+    disabled: !privacyUsable,
+    pressed: privacyOn,
+    enable: !privacyOn,
+    hint: !connected ? NEEDS_CONNECTION : privacyBusy ? PRIVACY_BUSY : PRIVACY_UNAVAILABLE,
+  };
+  const draw: ToolState = {
+    disabled: !drawUsable,
+    pressed: drawingOn,
+    enable: !drawingOn,
+    hint: connected ? DRAW_UNAVAILABLE : NEEDS_CONNECTION,
+  };
+  const sas: ToolState = {
+    disabled: !sasUsable,
+    pressed: false,
+    enable: true,
+    hint: connected && canControl ? SAS_UNAVAILABLE : NEEDS_CONTROL,
+  };
+  return { privacy, draw, sas };
 }

@@ -4,6 +4,7 @@ import { useApi } from "../../api/ApiContext";
 import { ApiError } from "../../api/http";
 import type { SessionWindow } from "../../api/types";
 import { deviceIdFrom } from "../../domain/connect";
+import { NEEDS_CONTROL, describeTools } from "../../domain/viewerBridge";
 import { billableMinutes, formatClock } from "../../domain/liveSession";
 import { Modal } from "../../ui/Modal";
 import { Button } from "../../ui/Button";
@@ -23,9 +24,6 @@ const ICONS: Record<string, ReactNode> = {
   reboot: <path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5" />,
   scripts: <path d="M4 17l6-6-6-6M12 19h8" />,
 };
-
-/** Подсказка на кнопках, которые работают только с подключённым ПК и в режиме управления. */
-const NEEDS_CONTROL = "Доступно, когда компьютер подключён и включено управление";
 
 interface ToolButtonProps {
   readonly icon: string;
@@ -185,8 +183,6 @@ function SessionView({ data, viewOnly, clock, adHoc }: SessionViewProps) {
   const viewer = useViewer();
   const { send } = viewer;
   const [control, setControl] = useState(!viewOnly);
-  const [drawing, setDrawing] = useState(false);
-  const [privacy, setPrivacy] = useState(false);
   const [tab, setTab] = useState<SideTab>("ticket");
   const [ending, setEnding] = useState(false);
   const [note, setNote] = useState("");
@@ -196,6 +192,7 @@ function SessionView({ data, viewOnly, clock, adHoc }: SessionViewProps) {
   const viewerViewOnly = viewer.state?.viewOnly;
   // Кнопки управления — только когда и консоль, и сам просмотрщик в режиме управления.
   const canControl = connected && control && viewerViewOnly === false;
+  const tools = describeTools(viewer.state, canControl);
 
   // Режим просмотра/управления задаёт консоль; просмотрщик догоняет его после каждого подключения.
   useEffect(() => {
@@ -226,9 +223,9 @@ function SessionView({ data, viewOnly, clock, adHoc }: SessionViewProps) {
         <ToolButton icon="control" label={control ? "Управление" : "Просмотр"} pressed={control} onClick={() => setControl((c) => !c)} />
         <ToolButton icon="clipboard" label="Буфер" disabled={!canControl} hint={NEEDS_CONTROL} onClick={() => send({ command: "page", value: "clipboard" })} />
         <ToolButton icon="files" label="Файлы" disabled={!canControl} hint={NEEDS_CONTROL} onClick={() => send({ command: "page", value: "files" })} />
-        <ToolButton icon="keys" label="Ctrl+Alt+Del" disabled={!canControl} hint={NEEDS_CONTROL} onClick={() => send({ command: "ctrlAltDel" })} />
-        <ToolButton icon="draw" label="Рисовать" pressed={drawing} onClick={() => setDrawing((d) => !d)} />
-        <ToolButton icon="privacy" label="Чёрный экран" pressed={privacy} onClick={() => setPrivacy((p) => !p)} />
+        <ToolButton icon="keys" label="Ctrl+Alt+Del" disabled={tools.sas.disabled} hint={tools.sas.hint} onClick={() => send({ command: "ctrlAltDel" })} />
+        <ToolButton icon="draw" label="Рисовать" pressed={tools.draw.pressed} disabled={tools.draw.disabled} hint={tools.draw.hint} onClick={() => send({ command: "draw", value: tools.draw.enable })} />
+        <ToolButton icon="privacy" label="Чёрный экран" pressed={tools.privacy.pressed} disabled={tools.privacy.disabled} hint={tools.privacy.hint} onClick={() => send({ command: "privacy", value: tools.privacy.enable })} />
         {!adHoc && <ToolButton icon="snapshot" label="Снимок в заявку" disabled />}
         <ToolButton icon="reboot" label="Перезагрузка с возвратом" disabled />
         {!adHoc && <ToolButton icon="scripts" label="Скрипты" pressed={tab === "scripts"} onClick={() => setTab("scripts")} />}
@@ -256,8 +253,8 @@ function SessionView({ data, viewOnly, clock, adHoc }: SessionViewProps) {
             <RemoteScreen viewer={viewer} deviceId={data.deviceId} name={data.name} viewOnly={!control} />
             <div className="pointer-events-none absolute right-4 top-4 flex flex-col items-end gap-2 text-xs">
               {!control && <span className="rounded-lg bg-gray-900/90 px-3 py-2 text-white">Только просмотр — мышь и клавиатура не передаются</span>}
-              {drawing && <span className="rounded-lg bg-amber-500 px-3 py-2 font-semibold text-gray-900">Режим рисования: клиент видит ваши пометки</span>}
-              {privacy && <span className="rounded-lg bg-gray-900/90 px-3 py-2 text-white">У клиента экран затемнён: «Идут технические работы»</span>}
+              {tools.draw.pressed && <span className="rounded-lg bg-amber-500 px-3 py-2 font-semibold text-gray-900">Режим рисования: клиент видит ваши пометки, мышь и клавиатура не передаются (Esc — выйти)</span>}
+              {tools.privacy.pressed && <span className="rounded-lg bg-gray-900/90 px-3 py-2 text-white">У клиента экран затемнён — он не видит, что вы делаете</span>}
             </div>
           </div>
           <div className="flex flex-wrap gap-4 text-xs text-gray-400" aria-label="Состояние соединения">

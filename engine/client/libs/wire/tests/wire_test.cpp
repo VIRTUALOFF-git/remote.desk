@@ -4,6 +4,7 @@
 #include <limits>
 #include <string>
 
+#include <annotation_message.h>
 #include <display_stream_id.h>
 #include <file_transfer_format.h>
 #include <remote_action.h>
@@ -365,5 +366,53 @@ int main() {
                    virtualoff::ResolveDisplayStreamId("invalid", 3, 1) ==
                        "Display2",
                "display stream fallback changed");
+
+  // Рисование поверх экрана клиента (docs/specs/2026-12-15-session-tools.md).
+  {
+    using virtualoff::AnnotationMessage;
+    using virtualoff::AnnotationOp;
+    using virtualoff::ParseAnnotationMessage;
+    AnnotationMessage message;
+    ok &= Expect(ParseAnnotationMessage(
+                     R"({"type":"annotation","version":1,"op":"stroke","id":7,"display":1,)"
+                     R"("color":"#00A35E","width":6,"done":true,"points":[[0,0],[0.5,0.25],[1,1]]})",
+                     &message) &&
+                     message.op == AnnotationOp::stroke && message.id == 7 &&
+                     message.display == 1 && message.color == 0x00A35E &&
+                     message.width == 6 && message.done &&
+                     message.points.size() == 3 && message.points[1].x == 0.5f &&
+                     message.points[1].y == 0.25f,
+                 "annotation stroke should parse");
+    ok &= Expect(ParseAnnotationMessage(R"({"type":"annotation","version":1,"op":"hello"})", &message) &&
+                     message.op == AnnotationOp::hello,
+                 "annotation hello should parse");
+    ok &= Expect(ParseAnnotationMessage(R"({"type":"annotation","version":1,"op":"clear"})", &message) &&
+                     message.op == AnnotationOp::clear,
+                 "annotation clear should parse");
+    const char* rejected[] = {
+        "not json",
+        R"({"type":"web_qos","version":1,"op":"clear"})",
+        R"({"type":"annotation","version":2,"op":"clear"})",
+        R"({"type":"annotation","version":1,"op":"erase"})",
+        R"({"type":"annotation","version":1,"op":"stroke","id":1,"display":0,"color":"red","width":4,"points":[[0,0]]})",
+        R"({"type":"annotation","version":1,"op":"stroke","id":1,"display":0,"color":"#FF0000","width":40,"points":[[0,0]]})",
+        R"({"type":"annotation","version":1,"op":"stroke","id":1,"display":99,"color":"#FF0000","width":4,"points":[[0,0]]})",
+        R"({"type":"annotation","version":1,"op":"stroke","id":1,"display":0,"color":"#FF0000","width":4,"points":[[1.5,0]]})",
+        R"({"type":"annotation","version":1,"op":"stroke","id":1,"display":0,"color":"#FF0000","width":4,"points":[[0]]})",
+        R"({"type":"annotation","version":1,"op":"stroke","id":1,"display":0,"color":"#FF0000","width":4,"points":[]})",
+    };
+    for (const char* json : rejected)
+      ok &= Expect(!ParseAnnotationMessage(json, &message), json);
+    std::string many = R"({"type":"annotation","version":1,"op":"stroke","id":1,"display":0,"color":"#FF0000","width":4,"points":[)";
+    for (int i = 0; i < 257; ++i) many += (i ? ",[0,0]" : "[0,0]");
+    many += "]}";
+    ok &= Expect(!ParseAnnotationMessage(many, &message), "too many annotation points should be rejected");
+    ok &= Expect(virtualoff::LooksLikeAnnotation(R"({"type":"annotation"})") &&
+                     !virtualoff::LooksLikeAnnotation(R"({"type":8})"),
+                 "annotation quick check changed");
+    ok &= Expect(virtualoff::AnnotationStatusJson(true) ==
+                     R"({"supported":true,"type":"annotation_status","version":1})",
+                 "annotation status format changed");
+  }
   return ok ? 0 : 1;
 }

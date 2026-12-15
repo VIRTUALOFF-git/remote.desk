@@ -1,4 +1,4 @@
-import { describeChannel, parseViewerMessage, toViewerMessage } from "./viewerBridge";
+import { describeChannel, describeTools, parseViewerMessage, toViewerMessage, type ViewerState } from "./viewerBridge";
 
 const STATE = {
   phase: "connected",
@@ -8,6 +8,9 @@ const STATE = {
   displays: [0, 1],
   display: 1,
   viewOnly: false,
+  privacy: { supported: true, state: "off" },
+  drawing: { active: false, supported: null },
+  service: true,
 };
 
 describe("messages from the embedded viewer", () => {
@@ -44,5 +47,73 @@ describe("connection line under the screen", () => {
     expect(describeChannel(STATE.channel as never)).toEqual({ route: "Через ретранслятор", latency: "38 мс", video: "1920×1080 · 30 к/с", speed: "4,3 Мбит/с" });
     expect(describeChannel({ route: "direct", rttMs: 12, fps: 60, resolution: "", mbps: 10 }).route).toBe("Напрямую (P2P)");
     expect(describeChannel({ route: "pending", rttMs: 0, fps: 0, resolution: "", mbps: 0 })).toEqual({ route: "Подбираем маршрут", latency: "—", video: "0 к/с", speed: "0 Мбит/с" });
+  });
+});
+
+describe("session tools reported by the viewer", () => {
+  it("falls back to 'unavailable' when an older viewer sends no tool state", () => {
+    const { privacy: _p, drawing: _d, service: _s, ...old } = STATE;
+    expect(parseViewerMessage({ source: "vo-viewer", type: "state", state: old })).toEqual({
+      ...old,
+      privacy: { supported: false, state: "unsupported" },
+      drawing: { active: false, supported: null },
+      service: null,
+    });
+  });
+
+  it("does not trust malformed tool state", () => {
+    const state = { ...STATE, privacy: { supported: "yes", state: "hacked" }, drawing: { active: 1 }, service: "no" };
+    expect(parseViewerMessage({ source: "vo-viewer", type: "state", state })).toMatchObject({
+      privacy: { supported: false, state: "unsupported" },
+      drawing: { active: false, supported: null },
+      service: null,
+    });
+  });
+
+  it("sends privacy and drawing switches", () => {
+    expect(toViewerMessage({ command: "privacy", value: true })).toEqual({ source: "vo-console", command: "privacy", value: true });
+    expect(toViewerMessage({ command: "draw", value: false })).toEqual({ source: "vo-console", command: "draw", value: false });
+  });
+});
+
+describe("toolbar buttons", () => {
+  const connected = STATE as ViewerState;
+
+  it("all three are off until the PC is connected", () => {
+    const tools = describeTools(null, false);
+    expect(tools.privacy.disabled).toBe(true);
+    expect(tools.draw.disabled).toBe(true);
+    expect(tools.sas.disabled).toBe(true);
+  });
+
+  it("black screen follows the state reported by the PC", () => {
+    expect(describeTools(connected, true).privacy).toMatchObject({ disabled: false, pressed: false });
+    const on = { ...connected, privacy: { supported: true, state: "on" as const } };
+    expect(describeTools(on, true).privacy).toMatchObject({ disabled: false, pressed: true, enable: false });
+    const starting = { ...connected, privacy: { supported: true, state: "starting" as const } };
+    expect(describeTools(starting, true).privacy).toMatchObject({ pressed: true, disabled: true });
+    const stopping = { ...connected, privacy: { supported: true, state: "stopping" as const } };
+    expect(describeTools(stopping, true).privacy.disabled).toBe(true);
+    const unsupported = { ...connected, privacy: { supported: false, state: "unsupported" as const } };
+    expect(describeTools(unsupported, true).privacy).toMatchObject({ disabled: true });
+    expect(describeTools(unsupported, true).privacy.hint).toMatch(/Чёрный экран недоступен/);
+  });
+
+  it("drawing is offered until the PC says it cannot draw", () => {
+    expect(describeTools(connected, true).draw).toMatchObject({ disabled: false, pressed: false, enable: true });
+    const active = { ...connected, drawing: { active: true, supported: true } };
+    expect(describeTools(active, true).draw).toMatchObject({ pressed: true, enable: false });
+    const unsupported = { ...connected, drawing: { active: false, supported: false } };
+    expect(describeTools(unsupported, true).draw.disabled).toBe(true);
+    expect(describeTools(unsupported, true).draw.hint).toMatch(/обновить программу/);
+  });
+
+  it("Ctrl+Alt+Del needs control mode and the Windows service", () => {
+    expect(describeTools(connected, true).sas.disabled).toBe(false);
+    expect(describeTools(connected, false).sas.disabled).toBe(true);
+    const noService = { ...connected, service: false };
+    expect(describeTools(noService, true).sas.disabled).toBe(true);
+    expect(describeTools(noService, true).sas.hint).toMatch(/служб/);
+    expect(describeTools({ ...connected, service: null }, true).sas.disabled).toBe(false);
   });
 });

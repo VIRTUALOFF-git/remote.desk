@@ -340,6 +340,7 @@ void GuiRuntime::HandleServerControllerDisconnected(
     events->ClipboardText().Forget(remote_id);
     transfers_.Cancel(events.get(), remote_id);
   }
+  ForgetAnnotations(remote_id);
   {
     std::lock_guard lock(display_resolution_commands_mutex_);
     initial_display_resolutions_.erase(remote_id);

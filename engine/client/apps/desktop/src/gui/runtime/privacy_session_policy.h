@@ -17,7 +17,8 @@ namespace virtualoff {
 // displays, so every connected controller must explicitly support its controls.
 class PrivacySessionPolicy {
  public:
-  // Web controllers render through the browser and expose no privacy UI.
+  // Web controllers render through the browser. They never trigger automatic
+  // privacy, but may control it once they explicitly declare support.
   static bool IsWebController(const std::string& remote_id) {
     return remote_id.find("web") != std::string::npos;
   }
@@ -52,7 +53,7 @@ class PrivacySessionPolicy {
   bool SetSupported(const std::string& remote_id, bool supported) {
     const auto entry = controllers_.find(remote_id);
     if (entry == controllers_.end()) return false;
-    entry->second = supported && !IsWebController(remote_id);
+    entry->second = supported;
     if (automatic_controller_ != remote_id) return false;
     automatic_controller_.clear();
     return CanEnable();
