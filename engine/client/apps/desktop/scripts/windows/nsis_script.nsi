@@ -186,7 +186,26 @@ installApp:
         ${IfNot} ${RunningX64}
     !endif
         SetOutPath "$SYSDIR"
-        File "${APP_BUILD_DIR}\virtualoff_unlock.dll"
+        ; LogonUI keeps the installed DLL loaded, so it cannot be overwritten in
+        ; place. Unpack the new copy beside it; a loaded DLL can still be renamed,
+        ; so move the old one aside and delete it on the next reboot.
+        File "/oname=virtualoff_unlock.dll.new" "${APP_BUILD_DIR}\virtualoff_unlock.dll"
+        ClearErrors
+        Delete "$SYSDIR\virtualoff_unlock.dll"
+        ${If} ${Errors}
+            Delete /REBOOTOK "$SYSDIR\virtualoff_unlock.dll.old"
+            ClearErrors
+            Rename "$SYSDIR\virtualoff_unlock.dll" "$SYSDIR\virtualoff_unlock.dll.old"
+            ${IfNot} ${Errors}
+                Delete /REBOOTOK "$SYSDIR\virtualoff_unlock.dll.old"
+            ${EndIf}
+        ${EndIf}
+        ClearErrors
+        Rename "$SYSDIR\virtualoff_unlock.dll.new" "$SYSDIR\virtualoff_unlock.dll"
+        ${If} ${Errors}
+            ; Last resort: Windows swaps the file during the next reboot.
+            Rename /REBOOTOK "$SYSDIR\virtualoff_unlock.dll.new" "$SYSDIR\virtualoff_unlock.dll"
+        ${EndIf}
         WriteRegStr HKLM "${UNLOCK_COM}\InprocServer32" "" "$SYSDIR\virtualoff_unlock.dll"
         WriteRegStr HKLM "${UNLOCK_COM}\InprocServer32" "ThreadingModel" "Apartment"
         WriteRegStr HKLM "${UNLOCK_PROVIDER}" "" "Virtualoff"
@@ -281,6 +300,8 @@ uninstallApp:
         DeleteRegKey HKLM "${UNLOCK_PROVIDER}"
         DeleteRegKey HKLM "${UNLOCK_COM}"
         Delete /REBOOTOK "$SYSDIR\virtualoff_unlock.dll"
+        Delete /REBOOTOK "$SYSDIR\virtualoff_unlock.dll.old"
+        Delete /REBOOTOK "$SYSDIR\virtualoff_unlock.dll.new"
     !if "${TARGET_ARCH}" == "x64"
         ${EnableX64FSRedirection}
         SetRegView 32
