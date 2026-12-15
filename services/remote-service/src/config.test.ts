@@ -1,4 +1,4 @@
-import { engineAdmin, loadConfig, migrationUrl } from "./config";
+import { engineAdmin, enginePass, loadConfig, migrationUrl } from "./config";
 
 const URL = "postgres://u:p@localhost:5432/remote";
 const OWNER_URL = "postgres://owner:p@localhost:5432/remote";
@@ -81,6 +81,36 @@ describe("служебный API сервера соединения", () => {
 
   test("неверный адрес — ошибка при старте", () => {
     expect(() => loadConfig({ ...BASE, ...ENGINE, ENGINE_ADMIN_URL: "не-адрес" })).toThrow();
+  });
+});
+
+describe("служебный пропуск для прямого подключения", () => {
+  const TOKEN = "t".repeat(32);
+  const URL_ENGINE = "https://engine.example.test:9100";
+
+  test("токен не задан — прямое подключение выключено", () => {
+    const config = loadConfig({ ...BASE, ENGINE_ADMIN_URL: URL_ENGINE, ENGINE_SERVICE_TOKEN: "" });
+    expect(config).not.toHaveProperty("ENGINE_SERVICE_TOKEN");
+    expect(enginePass(config)).toBeNull();
+  });
+
+  test("токен короче 32 символов — ошибка при старте", () => {
+    expect(() => loadConfig({ ...BASE, ENGINE_SERVICE_TOKEN: "t".repeat(31) })).toThrow(/ENGINE_SERVICE_TOKEN/);
+  });
+
+  test("токен и адрес заданы — включено, косая черта в конце убирается", () => {
+    const config = loadConfig({ ...BASE, ENGINE_ADMIN_URL: `${URL_ENGINE}/`, ENGINE_SERVICE_TOKEN: TOKEN });
+    expect(enginePass(config)).toEqual({ url: URL_ENGINE, token: TOKEN });
+  });
+
+  test("токен есть, а адреса нет — выключено", () => {
+    expect(enginePass(loadConfig({ ...BASE, ENGINE_SERVICE_TOKEN: TOKEN }))).toBeNull();
+  });
+
+  test("учётка администратора для пропуска не нужна", () => {
+    const config = loadConfig({ ...BASE, ENGINE_ADMIN_URL: URL_ENGINE, ENGINE_SERVICE_TOKEN: TOKEN });
+    expect(engineAdmin(config)).toBeNull();
+    expect(enginePass(config)).not.toBeNull();
   });
 });
 

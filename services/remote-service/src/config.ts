@@ -19,6 +19,11 @@ const configSchema = z.object({
   ENGINE_ADMIN_USERNAME: optional(z.string()),
   ENGINE_ADMIN_PASSWORD: optional(z.string()),
   /**
+   * Служебный ключ сервера соединения для выдачи пропусков прямого подключения
+   * (тот же адрес, что ENGINE_ADMIN_URL). Не задан — прямое подключение выключено.
+   */
+  ENGINE_SERVICE_TOKEN: optional(z.string().min(32, "ENGINE_SERVICE_TOKEN: нужно не меньше 32 символов")),
+  /**
    * Секрет HMAC для кодов быстрого подключения. Код — всего 6 цифр (миллион вариантов),
    * поэтому простой sha256 из утёкшей таблицы перебирается за доли секунды;
    * без секрета, который лежит только в .env, хеш перебрать нельзя.
@@ -53,4 +58,16 @@ export function engineAdmin(config: AppConfig): EngineAdminConfig | null {
   const { ENGINE_ADMIN_URL: url, ENGINE_ADMIN_USERNAME: username, ENGINE_ADMIN_PASSWORD: password } = config;
   if (url === undefined || username === undefined || password === undefined) return null;
   return { url: url.replace(/\/+$/, ""), username, password };
+}
+
+export interface EnginePassConfig {
+  readonly url: string;
+  readonly token: string;
+}
+
+/** Куда и с каким ключом просить пропуск прямого подключения; null — выключено. */
+export function enginePass(config: AppConfig): EnginePassConfig | null {
+  const { ENGINE_ADMIN_URL: url, ENGINE_SERVICE_TOKEN: token } = config;
+  if (url === undefined || token === undefined) return null;
+  return { url: url.replace(/\/+$/, ""), token };
 }
