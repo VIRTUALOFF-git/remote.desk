@@ -23,6 +23,9 @@ struct DevicePasswordRecord {
 namespace DevicePassword {
 void CheckSupport();
 std::string Generate();
+// Одноразовый код приглашения или служебного пропуска: 8 символов из алфавита
+// без похожих знаков (0/O, 1/I). Пустая строка — нет источника случайности.
+std::string GenerateInviteCode();
 std::optional<DevicePasswordRecord> Hash(const std::string& password);
 // One Argon2id calculation for current, legacy, missing and malformed records.
 // A successful legacy check returns a replacement record for atomic migration.

@@ -53,6 +53,10 @@ services:
       VO_REGISTRATION_ALLOWED_NETWORKS: "${REGISTRATION_ALLOWED_NETWORKS:?Set REGISTRATION_ALLOWED_NETWORKS in .env}"
       ADMIN_USERNAME: "${ADMIN_USERNAME:-}"
       ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
+      # Служебный пропуск на подключение к ПК (POST /api/service/devices/{id}/pass на
+      # служебном порту). Тот же токен получает remote-service. Пусто или короче
+      # 32 символов — путь выключен (ответ 503). См. README.md «Служебный пропуск».
+      VIRTUALOFF_SERVICE_TOKEN: "${SERVICE_PASS_TOKEN:-}"
     volumes:
       - ./data:/var/lib/virtualoff
       - ./log:/var/log/virtualoff

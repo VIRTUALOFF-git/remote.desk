@@ -370,6 +370,19 @@ void DeviceDBManager::InitDB() {
       "initialize temporary device passwords");
   EnsureIntegerColumn(db_, "device_invites", "remaining_uses",
                       "CHECK(remaining_uses BETWEEN 0 AND 9999)");
+  // Служебные пропуска remote-service: своя таблица, приглашения пользователя
+  // (device_invites) не затрагиваются. Удаление ПК удаляет и его пропуска.
+  ExecuteSchemaStatement(db_,
+      "CREATE TABLE IF NOT EXISTS service_passes("
+      "id TEXT PRIMARY KEY, device_id TEXT NOT NULL,"
+      "expires_at INTEGER NOT NULL, salt TEXT NOT NULL, hash TEXT NOT NULL,"
+      "used_at INTEGER, created_at INTEGER NOT NULL);"
+      "CREATE INDEX IF NOT EXISTS service_passes_device "
+      "ON service_passes(device_id, expires_at);"
+      "CREATE TRIGGER IF NOT EXISTS delete_service_passes AFTER DELETE ON devices "
+      "BEGIN DELETE FROM service_passes WHERE device_id=OLD.device_id; END;"
+      "DELETE FROM service_passes WHERE expires_at<=unixepoch() OR used_at IS NOT NULL;",
+      "initialize service passes");
   ExecuteSchemaStatement(db_,
       "CREATE TRIGGER IF NOT EXISTS exhaust_device_invite AFTER UPDATE OF remaining_uses "
       "ON device_invites WHEN NEW.mode='once' AND NEW.remaining_uses=0 "

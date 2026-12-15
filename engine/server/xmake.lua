@@ -159,3 +159,18 @@ target("admin_controller_test")
     add_deps("admin", "transmission", "device_db_manager", "presence")
     add_files("tests/admin_controller_test.cpp")
     add_includedirs("src", "src/admin", "src/device_db_manager", "src/log")
+
+-- VIRTUALOFF: служебные одноразовые пропуска remote-service.
+target("service_pass_test")
+    set_kind("binary")
+    set_default(false)
+    add_deps("negotiation")
+    add_files("tests/service_pass_test.cpp")
+    add_includedirs("src", "src/device_db_manager", "src/log")
+
+target("service_pass_api_test")
+    set_kind("binary")
+    set_default(false)
+    add_deps("admin", "transmission", "device_db_manager", "presence")
+    add_files("tests/service_pass_api_test.cpp")
+    add_includedirs("src", "src/admin", "src/device_db_manager", "src/log")

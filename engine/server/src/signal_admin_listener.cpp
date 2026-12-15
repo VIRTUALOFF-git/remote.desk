@@ -140,7 +140,9 @@ void SignalServer::OnAdminHttp(Hdl hdl) {
   auto& listener = *admin_listener_;
   auto& client = listener.clients.at(hdl);
   auto& con = client.connection;
-  if (!AdminController::IsAdminRoute(con->get_resource())) {
+  // Служебный API remote-service (/api/service/...) — только на этом порту.
+  if (!AdminController::IsAdminRoute(con->get_resource()) &&
+      !AdminController::IsServiceRoute(con->get_resource())) {
     con->set_status(websocketpp::http::status_code::not_found);
     return;
   }

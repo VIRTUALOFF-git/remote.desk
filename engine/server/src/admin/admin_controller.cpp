@@ -2,8 +2,14 @@
 #include "session_recovery.h"
 #include "notification_service.h"
 #include "log.h"
+#include "controller_identity.h"
+
+#include <openssl/crypto.h>
+#include <openssl/rand.h>
+#include <openssl/sha.h>
 
 #include <algorithm>
+#include <array>
 #include <asio/ip/address.hpp>
 #include <cctype>
 #include <cstdlib>
@@ -32,6 +38,13 @@ constexpr size_t kDefaultPageLimit = 50;
 constexpr size_t kMaxPageLimit = 200;
 constexpr char kAdminAssetPrefix[] = "/admin/assets/";
 constexpr char kServerVersionPlaceholder[] = "{{SERVER_VERSION}}";
+constexpr char kServiceDevicesPrefix[] = "/api/service/devices/";
+constexpr char kServicePassSuffix[] = "/pass";
+constexpr int kServicePassDefaultTtl = 120;
+constexpr int kServicePassMinTtl = 30;
+constexpr int kServicePassMaxTtl = 300;
+// Каждый действующий пропуск — ещё одна проверка Argon2 при входе на этот ПК.
+constexpr int kMaxActiveServicePasses = 10;
 
 std::string ResourcePath(const std::string& resource) {
   size_t query_pos = resource.find('?');
@@ -327,6 +340,37 @@ std::string AdminDisabledHtml() {
 
 std::string JsonContentType() { return "application/json; charset=utf-8"; }
 
+// ID устройства из /api/service/devices/{id}/pass; пусто — путь не наш.
+std::string ServicePassDeviceId(const std::string& path) {
+  const std::string prefix = kServiceDevicesPrefix, suffix = kServicePassSuffix;
+  if (path.size() <= prefix.size() + suffix.size() || path.rfind(prefix, 0) != 0 ||
+      path.compare(path.size() - suffix.size(), suffix.size(), suffix) != 0)
+    return "";
+  auto id = path.substr(prefix.size(), path.size() - prefix.size() - suffix.size());
+  if (id.size() > 128) return "";
+  for (unsigned char ch : id)
+    if (!std::isalnum(ch) && ch != '-' && ch != '_') return "";
+  return id;
+}
+
+std::array<unsigned char, SHA256_DIGEST_LENGTH> Sha256(const std::string& text) {
+  std::array<unsigned char, SHA256_DIGEST_LENGTH> digest{};
+  SHA256(reinterpret_cast<const unsigned char*>(text.data()), text.size(), digest.data());
+  return digest;
+}
+
+std::string RandomHex(size_t bytes) {
+  std::vector<unsigned char> random(bytes);
+  if (RAND_bytes(random.data(), static_cast<int>(random.size())) != 1) return "";
+  constexpr char digits[] = "0123456789abcdef";
+  std::string result;
+  for (auto byte : random) {
+    result += digits[byte >> 4];
+    result += digits[byte & 15];
+  }
+  return result;
+}
+
 }  // namespace
 
 AdminController::AdminController(
@@ -347,6 +391,10 @@ bool AdminController::IsAdminRoute(const std::string& resource) {
   std::string path = ResourcePath(resource);
   return IsAdminPagePath(path) || path.rfind(kAdminAssetPrefix, 0) == 0 ||
          path == "/api/admin" || path.rfind("/api/admin/", 0) == 0;
+}
+
+bool AdminController::IsServiceRoute(const std::string& resource) {
+  return ResourcePath(resource).rfind("/api/service/", 0) == 0;
 }
 
 std::string AdminController::ExtractDisconnectTransmissionId(
@@ -378,6 +426,8 @@ AdminHttpResponse AdminController::Handle(const AdminHttpRequest& request) {
   if (path.rfind(kAdminAssetPrefix, 0) == 0) {
     return HandleAdminAsset(request);
   }
+  // Служебный API не зависит от панели администратора: свой токен, без cookie.
+  if (IsServiceRoute(path)) return HandleServicePass(request);
 
   if (!auth_ || !auth_->IsEnabled()) {
     return ErrorResponse(503, "admin_disabled");
@@ -1095,4 +1145,91 @@ AdminHttpResponse AdminController::HtmlResponse(
 AdminHttpResponse AdminController::ErrorResponse(
     int status, const std::string& error) const {
   return JsonResponse(status, {{"ok", false}, {"error", error}});
+}
+
+bool AdminController::IsServiceAuthorized(const AdminHttpRequest& request) const {
+  constexpr char kBearer[] = "Bearer ";
+  const auto& header = request.authorization;
+  const size_t prefix = sizeof(kBearer) - 1;
+  const bool has_bearer = header.size() > prefix && header.compare(0, prefix, kBearer) == 0;
+  // Сравниваем хеши одинаковой длины за постоянное время: ни длина, ни
+  // совпавшее начало токена не влияют на время ответа.
+  const auto expected = Sha256(service_token_);
+  const auto actual = Sha256(has_bearer ? header.substr(prefix) : std::string());
+  return CRYPTO_memcmp(expected.data(), actual.data(), expected.size()) == 0 && has_bearer;
+}
+
+int AdminController::AdmitServicePass() {
+  const auto now = std::chrono::steady_clock::now();
+  std::lock_guard<std::mutex> lock(service_rate_mutex_);
+  while (!service_issues_.empty() && now - service_issues_.front() >= std::chrono::minutes(1))
+    service_issues_.pop_front();
+  if (service_issues_.size() >= static_cast<size_t>(kServicePassesPerMinute)) {
+    const auto wait = std::chrono::minutes(1) - (now - service_issues_.front());
+    return std::max<int>(1, static_cast<int>(
+        std::chrono::ceil<std::chrono::seconds>(wait).count()));
+  }
+  service_issues_.push_back(now);
+  return 0;
+}
+
+// POST /api/service/devices/{id}/pass — служебный одноразовый пропуск для
+// remote-service. Код возвращается один раз, в базе остаётся только хеш.
+AdminHttpResponse AdminController::HandleServicePass(const AdminHttpRequest& request) {
+  if (service_token_.size() < kMinServiceTokenLength)
+    return ErrorResponse(503, "service_api_disabled");
+  if (!IsServiceAuthorized(request)) return ErrorResponse(401, "unauthorized");
+  const auto device = ServicePassDeviceId(ResourcePath(request.resource));
+  if (device.empty()) return ErrorResponse(404, "not_found");
+  if (request.method != "POST") return ErrorResponse(405, "method_not_allowed");
+
+  int ttl = kServicePassDefaultTtl;
+  if (!request.body.empty()) {
+    const auto body = json::parse(request.body, nullptr, false);
+    if (!body.is_object()) return ErrorResponse(400, "invalid_body");
+    if (body.contains("ttl_seconds")) {
+      const auto& value = body.at("ttl_seconds");
+      if (!value.is_number_integer() || value < kServicePassMinTtl || value > kServicePassMaxTtl)
+        return ErrorResponse(400, "invalid_ttl");
+      ttl = value.get<int>();
+    }
+  }
+  if (const int retry = AdmitServicePass(); retry > 0) {
+    auto response = ErrorResponse(429, "rate_limited");
+    response.headers.emplace_back("Retry-After", std::to_string(retry));
+    return response;
+  }
+  if (!db_ || !transmission_) return ErrorResponse(503, "service_unavailable");
+  if (IsTemporaryControllerId(device)) return ErrorResponse(404, "device_not_found");
+
+  // В сети — ПК держит свою комнату и живое соединение (как проверяет вход).
+  const auto host = transmission_->GetHostIdOfTransmission(device);
+  const bool online = host == device && !transmission_->GetWsHandle(host).expired();
+  if (!online) {
+    bool missing = false;
+    if (!db_->ReadLoginPublicKey(device, &missing) && !missing)
+      return ErrorResponse(503, "service_unavailable");
+    return missing ? ErrorResponse(404, "device_not_found")
+                   : ErrorResponse(409, "device_offline");
+  }
+
+  const auto code = DevicePassword::GenerateInviteCode();
+  const auto verifier = code.empty() ? std::nullopt : DevicePassword::Hash(code);
+  const auto id = RandomHex(16);
+  if (!verifier || id.empty()) return ErrorResponse(503, "service_unavailable");
+  const auto expires_at = std::chrono::duration_cast<std::chrono::seconds>(
+      std::chrono::system_clock::now().time_since_epoch()).count() + ttl;
+  switch (db_->StoreServicePass(device, {id, expires_at, *verifier}, kMaxActiveServicePasses)) {
+    case DeviceDBManager::ServicePassStore::Stored:
+      break;
+    case DeviceDBManager::ServicePassStore::UnknownDevice:
+      return ErrorResponse(404, "device_not_found");
+    case DeviceDBManager::ServicePassStore::TooMany:
+      return ErrorResponse(429, "too_many_passes");
+    default:
+      return ErrorResponse(503, "service_unavailable");
+  }
+  // В журнал — ПК, пропуск и срок; код не пишем.
+  LOG_INFO("Service pass [{}] issued for device [{}], expires_at={}", id, device, expires_at);
+  return JsonResponse(200, {{"code", code}, {"expires_at", expires_at}, {"pass_id", id}});
 }

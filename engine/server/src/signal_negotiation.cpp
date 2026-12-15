@@ -72,6 +72,30 @@ bool ShouldTrackClientInfo(const std::string& user_id) {
          user_id.rfind("C-", 0) != 0;
 }
 
+// Служебный пропуск remote-service внутри общего пути приглашений.
+constexpr char kServicePassMode[] = "service";
+// Каждый действующий пропуск — отдельная проверка Argon2 при входе.
+constexpr int kMaxActiveServicePasses = 10;
+
+// Проверяет код по приглашению пользователя и служебным пропускам ПК.
+// Без кандидатов всё равно выполняет один расчёт хеша (одинаковое время ответа).
+std::optional<DevicePasswordRecord> MatchTemporary(
+    const std::vector<DeviceDBManager::Invite>& candidates,
+    const std::string& password,
+    std::optional<DeviceDBManager::Invite>& matched) {
+  if (candidates.empty()) {
+    DevicePassword::Verify(std::nullopt, password);
+    return std::nullopt;
+  }
+  for (const auto& candidate : candidates) {
+    if (auto verified = DevicePassword::Verify(candidate.verifier, password)) {
+      matched = candidate;
+      return verified;
+    }
+  }
+  return std::nullopt;
+}
+
 std::string PasswordFingerprint(const std::string& password) {
   unsigned char digest[SHA256_DIGEST_LENGTH];
   SHA256(reinterpret_cast<const unsigned char*>(password.data()),
@@ -241,24 +265,36 @@ void SignalNegotiation::AuthenticateDevice(
     return;
   }
   const auto identity = transmission_manager_->GetUserId(hdl);
-  const auto invite = temporary ? device_db_manager_->ReadInvite(device_id) : std::nullopt;
-  const auto record = temporary ? (invite ? std::optional(invite->verifier) : std::nullopt)
-                                : device_db_manager_->ReadPassword(device_id);
+  // Разовый код: сначала приглашение пользователя ПК, затем служебные пропуска
+  // remote-service. Ограничение попыток общее — один вызов limiter на попытку.
+  std::vector<DeviceDBManager::Invite> candidates;
+  if (temporary) {
+    if (auto invite = device_db_manager_->ReadInvite(device_id))
+      candidates.push_back(std::move(*invite));
+    for (auto& pass : device_db_manager_->ReadServicePasses(device_id, kMaxActiveServicePasses))
+      candidates.push_back({std::move(pass.id), kServicePassMode, pass.expires_at,
+                            std::move(pass.verifier), -1});
+  }
+  const auto record = temporary ? std::nullopt : device_db_manager_->ReadPassword(device_id);
+  const bool has_record = temporary ? !candidates.empty() : record.has_value();
   RunCredentialWork(
       hdl, source_address, failure,
-      [this, hdl, source_address, device_id, password, record, identity,
-       controller, source_key, pair_key, failure, bind_login_key, operation, temporary, invite,
+      [this, hdl, source_address, device_id, password, record, has_record, identity,
+       controller, source_key, pair_key, failure, bind_login_key, operation, temporary,
+       candidates = std::move(candidates),
        on_verified = std::move(on_verified)]() -> std::function<void()> {
         std::optional<DevicePasswordRecord> verified;
+        std::optional<DeviceDBManager::Invite> invite;
         const auto manual = device_db_manager_->PasswordRiskDelay(source_address, controller);
         DeviceAuthLimiter::Result result{false, manual.value_or(1)};
         if (manual && *manual == 0)
           result = device_auth_limiter_->Verify(source_key, pair_key, [&] {
-              verified = DevicePassword::Verify(record, password);
+              verified = temporary ? MatchTemporary(candidates, password, invite)
+                                   : DevicePassword::Verify(record, password);
               return verified.has_value();
             }, operation);
-        return [this, hdl, source_address, device_id, controller, record, identity, verified, result,
-                unavailable = !manual,
+        return [this, hdl, source_address, device_id, controller, record, has_record, identity,
+                verified, result, unavailable = !manual,
                 failure = failure, on_verified, bind_login_key, temporary, invite]() mutable {
           if (hdl.expired() ||
               transmission_manager_->GetUserId(hdl) != identity)
@@ -276,8 +312,8 @@ void SignalNegotiation::AuthenticateDevice(
                        unavailable ? "Credential service busy" : "Too many authentication attempts");
             failure["retry_after"] = result.retry_after;
             SendFailure(hdl, failure, unavailable ? "risk_rules_unavailable" : "authentication_throttled");
-          } else if (!result.authenticated || !record || !verified) {
-            SendFailure(hdl, failure, record ? "password_verification_failed" : "password_record_unavailable");
+          } else if (!result.authenticated || !has_record || !verified) {
+            SendFailure(hdl, failure, has_record ? "password_verification_failed" : "password_record_unavailable");
           } else if (!temporary && !device_db_manager_->CommitPassword(device_id, *record, *verified)) {
             SendFailure(hdl, failure, "password_commit_failed");
           } else if (!bind_login_key.empty() &&
@@ -808,6 +844,14 @@ bool SignalNegotiation::join_transmission(websocketpp::connection_hdl hdl,
         const auto authorize = [&] {
           if (!temporary) return true;
           if (!invite) return false;
+          if (invite->mode == kServicePassMode) {
+            // Служебный пропуск гасится атомарно; ПК об этом не уведомляем
+            // (пользователь служебные пропуска не видит).
+            if (!device_db_manager_->UseServicePass(transmission_id, invite->id)) return false;
+            LOG_INFO("Service pass [{}] used to join device [{}] by [{}]",
+                     invite->id, transmission_id, user_id);
+            return true;
+          }
           InviteRequests* history = nullptr;
           if (invite->remaining_uses > 0 && !request_id.empty()) {
             history = &invite_requests_[hdl][transmission_id];
@@ -1361,12 +1405,7 @@ bool SignalNegotiation::ManageInvite(websocketpp::connection_hdl hdl, const json
     return true;
   }
   RunCredentialWork(hdl, source, reply, [this, hdl, reply, mode, minutes, uses, device]() mutable {
-    constexpr char alphabet[] = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
-    static_assert(sizeof(alphabet) == 33);
-    unsigned char bytes[8];
-    std::string code;
-    if (RAND_priv_bytes(bytes, sizeof(bytes)) == 1)
-      for (auto byte : bytes) code += alphabet[byte & 31];
+    std::string code = DevicePassword::GenerateInviteCode();
     const auto verifier = code.empty() ? std::nullopt : DevicePassword::Hash(code);
     return [this, hdl, reply, device, mode, minutes, uses, code = std::move(code), verifier]() mutable {
       if (hdl.expired() || transmission_manager_->GetVerifiedDeviceId(hdl) != device ||

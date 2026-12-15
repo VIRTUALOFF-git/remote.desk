@@ -120,6 +120,24 @@ class DeviceDBManager {
   std::optional<Invite> ReadInvite(const std::string& device);
   std::optional<int> UseInvite(const std::string& device, const Invite& invite);
   bool RevokeInvite(const std::string& device, const std::string& id);
+  // Служебные пропуска для remote-service: отдельная таблица, несколько на ПК,
+  // хранится только хеш кода. Пользователь ПК их не видит и не может отозвать.
+  struct ServicePass {
+    std::string id;
+    int64_t expires_at = 0;
+    DevicePasswordRecord verifier;
+  };
+  enum class ServicePassStore { Stored, UnknownDevice, TooMany, Failed };
+  ServicePassStore StoreServicePass(const std::string& device,
+                                    const ServicePass& pass, int max_active);
+  // Только действующие (не истёкшие и не погашенные), новые первыми.
+  std::vector<ServicePass> ReadServicePasses(const std::string& device,
+                                             int limit);
+  // Гасит пропуск одной командой UPDATE: из двух одновременных входов
+  // успех получает только один.
+  bool UseServicePass(const std::string& device, const std::string& id);
+  // Удаляет истёкшие пропуска (в том числе погашенные); возвращает число удалённых или -1.
+  int CleanupServicePasses();
   std::optional<DevicePasswordRecord> ReadPassword(
       const std::string& device_id);
   bool CommitPassword(const std::string& device_id,
