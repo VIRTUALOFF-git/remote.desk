@@ -303,10 +303,6 @@ function handOverToViewer(target: { id: string; password: string }): void {
   }
 }
 
-/**
- * Открывает сеанс в сервисе. Без журнала пускаем только к ПК, которого в системе нет (404):
- * при любой другой ошибке (нет входа, сервис недоступен) окно не открываем — иначе сеанс прошёл бы мимо журнала.
- */
 /** Пароль или пропуск уже ждёт просмотрщика (передан из карточки «Подключиться»). */
 function viewerHasHandoff(deviceId: string): boolean {
   try {
@@ -316,6 +312,10 @@ function viewerHasHandoff(deviceId: string): boolean {
   }
 }
 
+/**
+ * Открывает сеанс в сервисе. Без журнала пускаем только к ПК, которого в системе нет (404):
+ * при любой другой ошибке (нет входа, сервис недоступен) окно не открываем — иначе сеанс прошёл бы мимо журнала.
+ */
 function useSessionWindow(deviceId: string, isValid: boolean): WindowLoad {
   const api = useApi();
   const [state, setState] = useState<WindowLoad>({ status: "loading" });

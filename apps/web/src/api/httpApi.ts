@@ -93,8 +93,9 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
   };
 
   /**
-   * Привязанный ПК открываем по пропуску (он же открывает сеанс). Отказ 403 или старый сервис
-   * без прямого подключения (404) — обычный сеанс, инженер вводит пароль.
+   * Привязанный ПК открываем по пропуску (он же открывает сеанс). Отказ 403, 503 или 409 по причине
+   * не «не в сети» — обычный сеанс с плашкой «введите пароль»; старый сервис без прямого
+   * подключения (404) — обычный сеанс без плашки. «Не в сети» и 429 — окно ошибки.
    */
   const startDirect = async (
     device: ServerDevice,
@@ -106,8 +107,11 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
       const issued = await issuePass(device.id, { unattended });
       return { session: issued.session, directPass: issued.pass };
     } catch (error) {
-      if (!(error instanceof ApiError) || (error.status !== 403 && error.status !== 404)) throw error;
-      return error.status === 403 ? { session: existing ?? (await startSession(device.id, unattended)), notice: error.message } : null;
+      if (!(error instanceof ApiError)) throw error;
+      if (error.status === 404) return null;
+      // Нет права, сервер соединения не готов или не знает ПК — обычный сеанс, инженер вводит пароль.
+      if (!describeDirectFailure(error).askPassword) throw error;
+      return { session: existing ?? (await startSession(device.id, unattended)), notice: error.message };
     }
   };
 

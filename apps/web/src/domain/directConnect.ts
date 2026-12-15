@@ -32,6 +32,28 @@ const DEFAULT_TEXT: Record<number, string> = {
   503: "Сервер соединения не отвечает. Попробуйте через минуту.",
 };
 
+/** 409 с причиной не «не в сети»: сервер соединения не знает ПК или не выдал пропуск. */
+const NO_PASS_TEXT = "Сервер соединения не пускает к этому компьютеру без пароля";
+
+/** Причина отказа сервиса «ПК не в сети» — тут пароль не поможет. */
+const OFFLINE = "offline";
+
+/**
+ * Когда предложить пароль: 403 (нет права или не привязан), 503 (сервер соединения не готов)
+ * и 409 с причиной, кроме «не в сети». 409 без причины (старый сервис) и 429 — нет.
+ */
+function shouldAskPassword(status: number, code: unknown): boolean {
+  if (status === 403 || status === 503) return true;
+  return status === 409 && typeof code === "string" && code !== "" && code !== OFFLINE;
+}
+
+function withAskPassword(status: number, own: string | null): string {
+  if (own?.endsWith(ASK_PASSWORD)) return own;
+  if (own) return `${sentence(own)} ${ASK_PASSWORD}`;
+  if (status === 403) return DEFAULT_TEXT[403];
+  return `${sentence(status === 409 ? NO_PASS_TEXT : DEFAULT_TEXT[status])} ${ASK_PASSWORD}`;
+}
+
 const sentence = (text: string): string => `${text.trim().replace(/[.!]+$/, "")}.`;
 
 /** Свой текст сервиса — если он не совпадает с общим текстом по коду ответа. */
@@ -42,13 +64,10 @@ function serviceText(status: number, message: string): string | null {
 /** Ошибка сервиса при выдаче пропуска → понятный текст и нужно ли предложить пароль. */
 export function describeDirectFailure(error: unknown): DirectFailure {
   if (!(error instanceof Error)) return { message: "Не удалось подключиться. Попробуйте ещё раз.", askPassword: false };
-  const status = (error as { status?: unknown }).status;
+  const { status, code } = error as { status?: unknown; code?: unknown };
   if (typeof status !== "number" || !(status in DEFAULT_TEXT)) return { message: error.message, askPassword: false };
-  const own = status === 403 || status === 409 ? serviceText(status, error.message) : null;
-  if (status === 403) {
-    const message = !own || own.endsWith(ASK_PASSWORD) ? own ?? DEFAULT_TEXT[403] : `${sentence(own)} ${ASK_PASSWORD}`;
-    return { message, askPassword: true };
-  }
+  const own = status === 429 ? null : serviceText(status, error.message);
+  if (shouldAskPassword(status, code)) return { message: withAskPassword(status, own), askPassword: true };
   return { message: own ? sentence(own) : DEFAULT_TEXT[status], askPassword: false };
 }
 

@@ -10,7 +10,7 @@ interface Call {
   readonly body: unknown;
 }
 
-type Handler = (call: Call) => { status?: number; data?: unknown; error?: unknown };
+type Handler = (call: Call) => { status?: number; data?: unknown; error?: unknown; code?: string };
 
 /** Подменённый сервер: «МЕТОД путь» (без строки запроса) → ответ. */
 function fakeServer(routes: Record<string, Handler | unknown>) {
@@ -24,7 +24,8 @@ function fakeServer(routes: Record<string, Handler | unknown>) {
     const reply = typeof route === "function" ? (route as Handler)(call) : { data: route };
     const status = reply.status ?? 200;
     const ok = status < 400;
-    return new Response(JSON.stringify({ success: ok, data: ok ? (reply.data ?? null) : null, error: reply.error ?? null }), { status });
+    const body = { success: ok, data: ok ? (reply.data ?? null) : null, error: reply.error ?? null };
+    return new Response(JSON.stringify(reply.code ? { ...body, code: reply.code } : body), { status });
   });
   const onUnauthorized = vi.fn();
   const api = createHttpApi({ fetch: fetchMock as unknown as typeof fetch, onUnauthorized, clock: () => NOW });
@@ -338,8 +339,40 @@ describe("httpApi: прямое подключение к привязанном
     expect(window.notice).toBeUndefined();
   });
 
-  it("ПК не в сети или занят (409) — окно не открывается, текст понятный", async () => {
-    const { api, calls } = fakeServer({ ...BASE, "GET /sessions": [], "POST /devices/d1/connect": () => ({ status: 409, error: "Компьютер не в сети" }) });
+  it.each([
+    [503, "engine-unavailable", "Сервер соединения недоступен"],
+    [409, "engine-not-found", "Сервер соединения не знает этот ПК"],
+    [409, "engine-conflict", "Сервер соединения не может выдать пропуск"],
+    [409, "not-agent", "ПК добавлен вручную"],
+  ])("отказ %i (%s) — обычный сеанс и подсказка ввести пароль", async (status, code, error) => {
+    const { api, calls } = fakeServer({
+      ...BASE,
+      "GET /sessions": [],
+      "POST /devices/d1/connect": () => ({ status, error, code }),
+      "POST /sessions": () => ({ status: 201, data: LIVE }),
+    });
+    const window = await api.getSessionWindow("184 220 517");
+    expect(window.directPass).toBeUndefined();
+    expect(window.notice).toMatch(new RegExp(`^${error}.*Введите пароль`));
+    expect(posts(calls)).toEqual(["/api/devices/d1/connect", "/api/sessions"]);
+  });
+
+  it("слишком часто (429) — окно не открывается, сеанс не заводим", async () => {
+    const { api, calls } = fakeServer({
+      ...BASE,
+      "GET /sessions": [],
+      "POST /devices/d1/connect": () => ({ status: 429, error: "Слишком часто — подождите минуту или введите пароль", code: "rate-limited-device" }),
+    });
+    await expect(api.getSessionWindow("184 220 517")).rejects.toMatchObject({ status: 429 });
+    expect(posts(calls)).toEqual(["/api/devices/d1/connect"]);
+  });
+
+  it("ПК не в сети (409 offline) — окно не открывается, текст понятный", async () => {
+    const { api, calls } = fakeServer({
+      ...BASE,
+      "GET /sessions": [],
+      "POST /devices/d1/connect": () => ({ status: 409, error: "Компьютер не в сети", code: "offline" }),
+    });
     await expect(api.getSessionWindow("184 220 517")).rejects.toMatchObject({ status: 409, message: "Компьютер не в сети." });
     expect(posts(calls)).toEqual(["/api/devices/d1/connect"]);
   });

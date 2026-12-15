@@ -1,6 +1,6 @@
 import { describeDirectFailure, isDirectPass, isLinkedDevice, takeDirectPass } from "./directConnect";
 
-const failure = (status: number, message: string) => Object.assign(new Error(message), { status });
+const failure = (status: number, message: string, code?: string) => Object.assign(new Error(message), { status, code });
 
 describe("прямое подключение: служебный пропуск", () => {
   it("узнаёт пропуск invite:<8 символов из алфавита кода>", () => {
@@ -39,11 +39,31 @@ describe("прямое подключение: понятные ошибки", (
     expect(result.message).toMatch(/не привязан к клиенту или у вас нет права/);
   });
 
-  it("409, 429, 503 — пароль не предлагает", () => {
+  it("«не в сети» и 429 — пароль не предлагает", () => {
+    expect(describeDirectFailure(failure(409, "Компьютер не в сети!", "offline"))).toEqual({ message: "Компьютер не в сети.", askPassword: false });
     expect(describeDirectFailure(failure(409, "Компьютер не в сети!"))).toEqual({ message: "Компьютер не в сети.", askPassword: false });
     expect(describeDirectFailure(failure(409, "Конфликт: данные уже изменились или такая запись есть")).message).toMatch(/не в сети или занят/);
     expect(describeDirectFailure(failure(429, "что угодно")).message).toMatch(/Подождите минуту/);
-    expect(describeDirectFailure(failure(503, "что угодно")).message).toMatch(/Сервер соединения не отвечает/);
+    expect(describeDirectFailure(failure(429, "что угодно", "rate-limited-device")).askPassword).toBe(false);
+  });
+
+  it("сервер соединения не знает ПК (409 с причиной) — предлагает пароль", () => {
+    expect(describeDirectFailure(failure(409, "Сервер соединения не знает этот ПК — подключайтесь по ID и паролю", "engine-not-found"))).toEqual({
+      message: "Сервер соединения не знает этот ПК — подключайтесь по ID и паролю. Введите пароль — он показан в программе на компьютере клиента.",
+      askPassword: true,
+    });
+    expect(describeDirectFailure(failure(409, "Конфликт: данные уже изменились или такая запись есть", "engine-conflict"))).toEqual({
+      message: expect.stringMatching(/без пароля.*Введите пароль/),
+      askPassword: true,
+    });
+  });
+
+  it("503 — предлагает пароль, текст сервиса сохраняется", () => {
+    expect(describeDirectFailure(failure(503, "Сервер соединения недоступен", "engine-unavailable"))).toEqual({
+      message: "Сервер соединения недоступен. Введите пароль — он показан в программе на компьютере клиента.",
+      askPassword: true,
+    });
+    expect(describeDirectFailure(failure(503, "Сервис временно недоступен, попробуйте позже")).message).toMatch(/Сервер соединения не отвечает.*Введите пароль/);
   });
 
   it("сервис не ответил или что-то другое — текст ошибки как есть", () => {

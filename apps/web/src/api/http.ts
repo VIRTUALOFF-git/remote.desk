@@ -50,6 +50,8 @@ interface Envelope {
   readonly success?: boolean;
   readonly data?: unknown;
   readonly error?: unknown;
+  /** Машинная причина отказа рядом с текстом ошибки (например, у прямого подключения). */
+  readonly code?: unknown;
 }
 
 function withQuery(path: string, query?: Query): string {
@@ -73,15 +75,16 @@ async function readEnvelope(response: Response): Promise<Envelope | null> {
   }
 }
 
-/** Сервис присылает ошибку строкой или объектом { code, message }. */
-function toError(status: number, error: unknown): ApiError {
+/** Сервис присылает ошибку строкой (с причиной в поле code конверта) или объектом { code, message }. */
+function toError(status: number, error: unknown, envelopeCode?: unknown): ApiError {
   const fallback = errorText(status === 200 ? 500 : status);
-  if (typeof error === "string" && error.trim()) return new ApiError(status, error);
+  const reason = typeof envelopeCode === "string" && envelopeCode ? envelopeCode : undefined;
+  if (typeof error === "string" && error.trim()) return new ApiError(status, error, reason);
   if (error && typeof error === "object") {
     const { message, code } = error as { message?: unknown; code?: unknown };
     return new ApiError(status, typeof message === "string" && message.trim() ? message : fallback, typeof code === "string" ? code : undefined);
   }
-  return new ApiError(status, fallback);
+  return new ApiError(status, fallback, reason);
 }
 
 export function createHttp({ baseUrl = "/api", fetch: send = globalThis.fetch.bind(globalThis), onUnauthorized }: HttpOptions = {}): Http {
@@ -99,7 +102,7 @@ export function createHttp({ baseUrl = "/api", fetch: send = globalThis.fetch.bi
     }
     const envelope = await readEnvelope(response);
     if (response.status === 401) onUnauthorized?.();
-    if (!response.ok || envelope?.success === false) throw toError(response.status, envelope?.error);
+    if (!response.ok || envelope?.success === false) throw toError(response.status, envelope?.error, envelope?.code);
     if (envelope === null && response.status === 204) return null as T;
     // Ответ не от сервиса (например, страница вместо API) — не выдаём его за данные.
     if (envelope?.success !== true) throw new ApiError(502, errorText(502));

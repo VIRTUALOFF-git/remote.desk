@@ -58,6 +58,11 @@ describe("http client", () => {
     await expect(http.post("/organizations", {})).rejects.toMatchObject({ status: 400, code: "VALIDATION", message: "Имя не заполнено" });
   });
 
+  it("reads the machine reason from the envelope's code field next to a text error", async () => {
+    const { http } = setup(reply(409, { success: false, data: null, error: "ПК не в сети", code: "offline" }));
+    await expect(http.post("/devices/d1/connect", {})).rejects.toMatchObject({ status: 409, code: "offline", message: "ПК не в сети" });
+  });
+
   it("falls back to a plain Russian text when the service gave none", async () => {
     const { http } = setup(new Response("<html>Bad gateway</html>", { status: 502 }));
     await expect(http.get("/devices")).rejects.toMatchObject({ status: 502, message: errorText(502) });
