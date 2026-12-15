@@ -1,4 +1,4 @@
-import { HANDOFF_KEY, embeddedViewerUrl, isDevicePassword, launchViewer, parseConnectTarget, sessionWindowUrl, viewerUrl } from "./connect";
+import { HANDOFF_KEY, embeddedViewerUrl, isDevicePassword, launchViewer, parseConnectTarget, sessionWindowUrl, viewerUrl, writeHandoff } from "./connect";
 
 describe("what the engineer typed in the connect field", () => {
   it("recognises a device ID with or without spaces and dashes", () => {
@@ -95,5 +95,11 @@ describe("opening the session window with a password", () => {
     launchViewer({ id: "184220517", password: "ab12cd" }, { storage, open: () => null, assign, now: 0 });
     expect(assign).toHaveBeenCalledWith("/session/184220517");
     expect(storage.map.has(HANDOFF_KEY)).toBe(true);
+  });
+
+  it("passes a direct-connect pass to the viewer of the current tab as is", () => {
+    const storage = fakeStorage();
+    writeHandoff(storage, { id: "184220517", password: "invite:AB23CD45" }, 7_000);
+    expect(JSON.parse(storage.map.get(HANDOFF_KEY) ?? "")).toEqual({ id: "184220517", pwd: "invite:AB23CD45", at: 7_000 });
   });
 });

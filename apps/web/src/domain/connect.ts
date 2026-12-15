@@ -79,13 +79,18 @@ export interface LaunchDeps {
   readonly now: number;
 }
 
+/** Кладёт пароль (или служебный пропуск) для просмотрщика этой вкладки. */
+export function writeHandoff(storage: HandoffStorage, { id, password }: { id: string; password: string }, now: number): void {
+  storage.setItem(HANDOFF_KEY, JSON.stringify({ id, pwd: password.trim(), at: now }));
+}
+
 /**
  * Открывает окно сеанса и передаёт пароль мимо адресной строки.
  * Встроенный в окно просмотрщик живёт на том же адресе и забирает пароль из того же хранилища вкладки.
  */
 export function launchViewer({ id, password }: { id: string; password: string }, deps: LaunchDeps): void {
   const url = sessionWindowUrl(id);
-  deps.storage.setItem(HANDOFF_KEY, JSON.stringify({ id, pwd: password.trim(), at: deps.now }));
+  writeHandoff(deps.storage, { id, password }, deps.now);
   const tab = deps.open(url);
   if (!tab) {
     // Новые вкладки заблокированы — открываем здесь же, запись нужна этой вкладке.

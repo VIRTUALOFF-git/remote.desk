@@ -80,3 +80,23 @@ describe("mockApi: codes and journal", () => {
     expect((await api().listJournal()).length).toBeGreaterThan(0);
   });
 });
+
+describe("mockApi: прямое подключение", () => {
+  it("находит привязанный ПК по ID и выдаёт пропуск", async () => {
+    const mock = api();
+    const id = await mock.findLinkedDevice("184220517");
+    expect(id).not.toBeNull();
+    const pass = await mock.connectDirect(id ?? "");
+    expect(pass.engineId).toBe("184220517");
+    expect(pass.pass).toMatch(/^invite:[2-9A-HJ-NP-Z]{8}$/);
+    expect(pass.expiresAt).toBe(NOW + 2 * 60_000);
+  });
+
+  it("незнакомый ID — не привязан; ПК не в сети — 409; чужой id — 404", async () => {
+    const mock = api();
+    await expect(mock.findLinkedDevice("555 666 777")).resolves.toBeNull();
+    const offline = await mock.findLinkedDevice("184 220 902");
+    await expect(mock.connectDirect(offline ?? "")).rejects.toMatchObject({ status: 409 });
+    await expect(mock.connectDirect("нет-такого")).rejects.toMatchObject({ status: 404 });
+  });
+});

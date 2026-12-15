@@ -196,6 +196,30 @@ describe("session window", () => {
   });
 });
 
+describe("session window: прямое подключение", () => {
+  const PASS = "invite:AB23CD45";
+  const withWindow = (extra: Record<string, string>) => {
+    const api = createMockApi(() => FIXED_NOW);
+    return { ...api, getSessionWindow: async (id: string) => ({ ...(await api.getSessionWindow(id)), ...extra }) };
+  };
+
+  afterEach(() => window.sessionStorage.clear());
+
+  it("передаёт пропуск просмотрщику через хранилище вкладки и нигде его не показывает", async () => {
+    const { container } = renderSession("/session/730%20118%20442", withWindow({ directPass: PASS }));
+    expect(await screen.findByRole("heading", { name: /SRV-1C/ })).toBeInTheDocument();
+    expect(JSON.parse(window.sessionStorage.getItem("vo.connect.handoff") ?? "")).toMatchObject({ id: "730118442", pwd: PASS });
+    expect(container.innerHTML).not.toContain("invite:");
+    expect(screen.getByTitle(/Экран удалённого компьютера/).getAttribute("src")).not.toContain("invite");
+  });
+
+  it("если сервис отказал в пропуске — объясняет, что нужен пароль", async () => {
+    renderSession("/session/730%20118%20442", withWindow({ notice: "Компьютер не привязан. Введите пароль — он показан в программе на компьютере клиента." }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Компьютер не привязан. Введите пароль");
+    expect(window.sessionStorage.getItem("vo.connect.handoff")).toBeNull();
+  });
+});
+
 describe("wall", () => {
   it("shows tiles, selects them and switches to the problem group", async () => {
     const user = userEvent.setup();

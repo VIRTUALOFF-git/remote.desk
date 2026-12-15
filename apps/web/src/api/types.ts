@@ -91,6 +91,23 @@ export interface IssuedCode {
   readonly expiresAt: number;
 }
 
+/** Что сервис даёт для прямого подключения к привязанному ПК. */
+export interface DirectConnectOptions {
+  readonly ticket?: string;
+  readonly unattended?: boolean;
+}
+
+/** Служебный пропуск: одноразовый, живёт 2 минуты; инженеру не показывается. */
+export interface DirectPass {
+  /** ID компьютера в движке соединения, только цифры. */
+  readonly engineId: string;
+  /** «invite:<8 символов>» — уходит просмотрщику через sessionStorage. */
+  readonly pass: string;
+  readonly expiresAt: number;
+  /** Сеанс, который сервис открыл вместе с выдачей пропуска. */
+  readonly sessionId: string;
+}
+
 /** Строка журнала действий. */
 export interface JournalRecord {
   readonly id: string;
@@ -210,6 +227,10 @@ export interface SessionWindow {
   readonly system: readonly { readonly label: string; readonly value: string; readonly warn?: boolean }[];
   readonly chat: readonly ChatMessage[];
   readonly scripts: readonly { readonly name: string; readonly shell: string }[];
+  /** Служебный пропуск для прямого подключения: страница сразу передаёт его просмотрщику и убирает. */
+  readonly directPass?: string;
+  /** Почему подключение идёт по паролю, хотя ПК в системе (например, сервис отказал в пропуске). */
+  readonly notice?: string;
 }
 
 export interface EndSessionOptions {
@@ -298,5 +319,10 @@ export interface RemoteApi {
   addDevice(device: NewDevice): Promise<void>;
 
   createQuickCode(ticket?: string): Promise<IssuedCode>;
+
+  /** id устройства в сервисе, если ПК с таким ID в движке привязан к организации; иначе null. */
+  findLinkedDevice(engineId: string): Promise<string | null>;
+  /** Пропуск для прямого подключения (deviceId — id устройства в сервисе). */
+  connectDirect(deviceId: string, options?: DirectConnectOptions): Promise<DirectPass>;
   listJournal(): Promise<JournalRecord[]>;
 }

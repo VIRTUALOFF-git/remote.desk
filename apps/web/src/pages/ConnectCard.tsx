@@ -1,6 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
+import { useApi } from "../api/ApiContext";
+import type { RemoteApi } from "../api/types";
 import { isDevicePassword, launchViewer, parseConnectTarget, type ConnectTarget } from "../domain/connect";
+import { describeDirectFailure } from "../domain/directConnect";
 import { Button } from "../ui/Button";
 import { NEEDS_SERVICE } from "./common";
 
@@ -19,7 +22,28 @@ const openInNewTab: OpenViewer = (target) => {
 const PASSWORD_HINT = {
   missing: "Введите пароль — он показан в программе на компьютере клиента.",
   invalid: "Пароль — 6 символов без пробелов, как в программе у клиента.",
+  notLinked: "Этот компьютер не привязан к клиенту — введите пароль, он показан в программе на компьютере клиента.",
+  lookupFailed: "Не удалось проверить компьютер в системе — введите пароль, он показан в программе на компьютере клиента.",
 };
+
+type DirectResult = { readonly pass: string } | { readonly hint: string; readonly askPassword: boolean };
+
+/** Привязанный ПК — пропуск от сервиса вместо пароля; иначе — подсказка, что делать. */
+async function tryDirect(api: RemoteApi, engineId: string): Promise<DirectResult> {
+  let deviceId: string | null;
+  try {
+    deviceId = await api.findLinkedDevice(engineId);
+  } catch {
+    return { hint: PASSWORD_HINT.lookupFailed, askPassword: true };
+  }
+  if (!deviceId) return { hint: PASSWORD_HINT.notLinked, askPassword: true };
+  try {
+    return { pass: (await api.connectDirect(deviceId)).pass };
+  } catch (error) {
+    const failure = describeDirectFailure(error);
+    return { hint: failure.message, askPassword: failure.askPassword };
+  }
+}
 
 const CONNECT_HINT: Record<Exclude<ConnectTarget["kind"], "device">, string> = {
   empty: "Введите ID устройства — он показан в программе на компьютере клиента.",
@@ -31,19 +55,37 @@ const FIELD =
   "h-[46px] rounded-control border border-gray-700 bg-gray-800 px-3 text-[15px] text-white placeholder:text-gray-400";
 
 /**
- * Тёмная карточка «Подключиться»: по ID устройства и паролю открывает удалённый рабочий стол.
+ * Тёмная карточка «Подключиться»: по ID устройства открывает удалённый рабочий стол.
+ * Привязанный к клиенту ПК — без пароля (пропуск от сервиса), остальные — по ID и паролю.
  * compact — вариант для экрана «Устройства» (ссылки вместо кнопок).
  */
 export function ConnectCard({ compact = false, openViewer = openInNewTab }: { compact?: boolean; openViewer?: OpenViewer }) {
   const navigate = useNavigate();
+  const api = useApi();
   const [value, setValue] = useState("");
   const [password, setPassword] = useState("");
   const [hint, setHint] = useState<string | null>(null);
+  /** Для этого ID без пароля не выйдет: ПК не привязан или сервис отказал. */
+  const [askPassword, setAskPassword] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const connectDirect = async (id: string) => {
+    setBusy(true);
+    setHint(null);
+    const result = await tryDirect(api, id);
+    setBusy(false);
+    if ("pass" in result) return openViewer({ id, password: result.pass });
+    setHint(result.hint);
+    setAskPassword(result.askPassword);
+  };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (busy) return;
     const target = parseConnectTarget(value);
     if (target.kind !== "device") return setHint(CONNECT_HINT[target.kind]);
+    // Пароль введён — обычный путь; поле пустое — пробуем прямое подключение к привязанному ПК.
+    if (!password.trim() && !askPassword) return void connectDirect(target.id);
     if (!isDevicePassword(password)) return setHint(password.trim() ? PASSWORD_HINT.invalid : PASSWORD_HINT.missing);
     setHint(null);
     openViewer({ id: target.id, password: password.trim() });
@@ -62,6 +104,7 @@ export function ConnectCard({ compact = false, openViewer = openInNewTab }: { co
           onChange={(event) => {
             setValue(event.target.value);
             setHint(null);
+            setAskPassword(false);
           }}
           autoComplete="off"
           aria-describedby={hint ? "connect-hint" : undefined}
@@ -80,11 +123,12 @@ export function ConnectCard({ compact = false, openViewer = openInNewTab }: { co
           maxLength={6}
           autoComplete="off"
           aria-describedby={hint ? "connect-hint" : undefined}
-          placeholder="Пароль"
+          placeholder={askPassword ? "Пароль" : "Пароль, если нужен"}
+          title="Для компьютеров, привязанных к клиенту, пароль не нужен"
           className={`${FIELD} min-w-[110px] flex-[1_1_110px] tracking-wider placeholder:tracking-normal`}
         />
-        <Button type="submit" variant="primary" className="min-h-[46px]">
-          Подключиться
+        <Button type="submit" variant="primary" className="min-h-[46px]" disabled={busy}>
+          {busy ? "Подключаемся…" : "Подключиться"}
         </Button>
       </form>
       {hint && (
