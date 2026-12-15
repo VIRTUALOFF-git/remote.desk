@@ -2,8 +2,10 @@
 #define _ADMIN_CONTROLLER_H_
 
 #include <chrono>
+#include <deque>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <nlohmann/json.hpp>
 #include <string>
 #include <utility>
@@ -38,6 +40,7 @@ struct AdminHttpRequest {
   std::string content_type;
   std::string source_address;  // Trusted TCP peer IP, without its source port.
   AdminConnectionCapacity capacity;  // Captured together on the network thread.
+  std::string authorization;  // Заголовок Authorization (служебный API remote-service).
 };
 
 struct AdminHttpResponse {
@@ -56,6 +59,12 @@ class AdminController {
       std::chrono::milliseconds stats_ttl = std::chrono::milliseconds(0));
 
   static bool IsAdminRoute(const std::string& resource);
+  // Служебный API для remote-service (только отдельный служебный порт).
+  static bool IsServiceRoute(const std::string& resource);
+  // Минимальная длина токена; короче или пусто — служебный API выключен (503).
+  static constexpr size_t kMinServiceTokenLength = 32;
+  static constexpr int kServicePassesPerMinute = 60;
+  void SetServiceToken(std::string token) { service_token_ = std::move(token); }
   static std::string ExtractDisconnectTransmissionId(
       const std::string& resource);
 
@@ -97,6 +106,9 @@ class AdminController {
   AdminHttpResponse HandleRuntimeSettings(const AdminHttpRequest& request, bool preview);
   AdminHttpResponse HandleCapacity(const AdminHttpRequest& request);
   AdminHttpResponse HandleRiskControl(const AdminHttpRequest& request);
+  AdminHttpResponse HandleServicePass(const AdminHttpRequest& request);
+  bool IsServiceAuthorized(const AdminHttpRequest& request) const;
+  int AdmitServicePass();  // 0 — можно, иначе через сколько секунд повторить.
 
   bool IsAuthorized(const AdminHttpRequest& request);
   nlohmann::json BuildStats() const;
@@ -124,6 +136,9 @@ class AdminController {
   NotificationService* notifications_ = nullptr;
   SessionRecovery* recovery_ = nullptr;
   std::shared_ptr<DeviceAuthLimiter> auth_limiter_;
+  std::string service_token_;
+  std::mutex service_rate_mutex_;
+  std::deque<std::chrono::steady_clock::time_point> service_issues_;
 };
 
 #endif  // _ADMIN_CONTROLLER_H_

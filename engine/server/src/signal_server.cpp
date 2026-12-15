@@ -7,6 +7,7 @@
 #include <csignal>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <limits>
 #include <stdexcept>
@@ -273,6 +274,15 @@ SignalServer::SignalServer(uint16_t port, std::string certs_dir,
   admin_read_controller_->SetAuthLimiter(signal_negotiation_->AuthLimiter());
   admin_controller_->SetSessionRecovery(session_recovery_.get());
   admin_read_controller_->SetSessionRecovery(session_recovery_.get());
+  // Служебный пропуск для remote-service: токен только из окружения.
+  // Пусто или короче 32 символов — путь /api/service/... отвечает 503.
+  if (const char* token = std::getenv("VIRTUALOFF_SERVICE_TOKEN"); token && *token) {
+    if (std::strlen(token) < AdminController::kMinServiceTokenLength)
+      LOG_WARN("VIRTUALOFF_SERVICE_TOKEN is shorter than {} characters; service API disabled",
+               AdminController::kMinServiceTokenLength);
+    admin_controller_->SetServiceToken(token);
+    admin_read_controller_->SetServiceToken(token);
+  }
   admin_read_controller_->SetResourceSampler([this] { return resource_monitor_.Sample(); });
   admin_controller_->SetConnectionLimitHandler([this](int limit) {
     server_.get_io_service().post([this, limit] { ApplyConnectionLimit(limit); });
@@ -1069,7 +1079,8 @@ AdminHttpRequest SignalServer::HttpRequest(const server::connection_ptr& con,
           con->get_request_header("X-Virtualoff-CSRF"),
           con->get_request_header("Content-Type"),
           std::move(source),
-          {}};
+          {},
+          con->get_request_header("Authorization")};
 }
 
 AdminConnectionCapacity SignalServer::ConnectionCapacity() const {
