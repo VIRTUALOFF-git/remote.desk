@@ -4,6 +4,7 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "admin_auth.h"
 #include "admin_controller.h"
@@ -114,18 +115,70 @@ int main() {
     Expect(controller.Handle(Request(offline)).status == 409, "offline device returns 409");
     Expect(db.ReadServicePasses(offline, 10).empty(), "no pass is stored for an offline device");
 
-    // Предел частоты: не больше 60 выдач в минуту (считая уже сделанные).
-    int limited = 0, retry_after = 0;
+    // Ответы 404/409 не тратят общий предел выдач.
+    bool spent_on_errors = false;
     for (int i = 0; i < 70; ++i) {
-      const auto response = controller.Handle(Request("999999999"));
-      if (response.status == 429) {
+      spent_on_errors |= controller.Handle(Request("999999999")).status == 429;
+      spent_on_errors |= controller.Handle(Request(offline)).status == 429;
+    }
+    Expect(!spent_on_errors, "404 and 409 answers do not spend the rate limit");
+
+    // Предел частоты: не больше 60 выдач в минуту (считая две уже сделанные).
+    // Пропуска раскладываются по нескольким ПК, чтобы не упереться в предел на один ПК.
+    std::vector<std::string> hosts{online};
+    std::vector<std::shared_ptr<int>> connections;
+    for (int i = 0; i < 7; ++i) {
+      const auto id = db.AddDevice("", "").device_id;
+      connections.push_back(std::make_shared<int>(i));
+      transmission->BindUserToWsHandle(id, websocketpp::connection_hdl(connections.back()));
+      transmission->BindHostToTransmission(id, id);
+      hosts.push_back(id);
+    }
+    int issued_more = 0, limited = 0, retry_after = 0;
+    for (int i = 0; i < 70; ++i) {
+      const auto response = controller.Handle(Request(hosts[i % hosts.size()]));
+      if (response.status == 200) ++issued_more;
+      const auto error = nlohmann::json::parse(response.body, nullptr, false);
+      if (response.status == 429 && error.value("error", "") == "rate_limited") {
         ++limited;
         for (const auto& [name, value] : response.headers)
           if (name == "Retry-After") retry_after = std::stoi(value);
       }
     }
-    Expect(limited > 0 && retry_after >= 1 && retry_after <= 60,
-           "more than 60 requests per minute are rate limited");
+    Expect(issued_more == 58, "exactly 60 passes per minute are issued");
+    Expect(limited == 12 && retry_after >= 1 && retry_after <= 60,
+           "more than 60 passes per minute are rate limited");
+  }
+
+  // Подбор токена: не больше 20 ответов 401 в минуту, дальше 429 без проверки токена.
+  {
+    DeviceDBManager db(path.string());
+    const auto online = db.AddDevice("", "").device_id;
+    auto transmission = std::make_shared<TransmissionManager>();
+    auto connection = std::make_shared<int>(1);
+    transmission->BindUserToWsHandle(online, websocketpp::connection_hdl(connection));
+    transmission->BindHostToTransmission(online, online);
+    AdminAuth admin_disabled("", "", std::chrono::seconds(60));
+    AdminController controller(&admin_disabled, nullptr, transmission, &db,
+                               [](const std::string&, nlohmann::json) {});
+    controller.SetServiceToken(kToken);
+
+    int unauthorized = 0;
+    for (int i = 0; i < AdminController::kServiceAuthFailuresPerMinute; ++i)
+      unauthorized += controller.Handle(Request(online, "", "Bearer wrong")).status == 401;
+    Expect(unauthorized == 20, "first 20 wrong tokens per minute get 401");
+
+    const auto blocked = controller.Handle(Request(online, "", "Bearer wrong"));
+    const auto blocked_body = nlohmann::json::parse(blocked.body, nullptr, false);
+    int retry_after = 0;
+    for (const auto& [name, value] : blocked.headers)
+      if (name == "Retry-After") retry_after = std::stoi(value);
+    Expect(blocked.status == 429 && blocked_body.value("error", "") == "rate_limited",
+           "21st wrong token per minute gets 429 rate_limited");
+    Expect(retry_after >= 1 && retry_after <= 60, "blocked answer carries Retry-After");
+    Expect(controller.Handle(Request(online)).status == 429,
+           "while blocked the token is not checked at all");
+    Expect(db.ReadServicePasses(online, 10).empty(), "no pass is issued while blocked");
   }
   for (const auto* suffix : {"", "-wal", "-shm"}) std::filesystem::remove(path.string() + suffix);
 

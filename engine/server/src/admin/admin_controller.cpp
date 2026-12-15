@@ -43,8 +43,6 @@ constexpr char kServicePassSuffix[] = "/pass";
 constexpr int kServicePassDefaultTtl = 120;
 constexpr int kServicePassMinTtl = 30;
 constexpr int kServicePassMaxTtl = 300;
-// Каждый действующий пропуск — ещё одна проверка Argon2 при входе на этот ПК.
-constexpr int kMaxActiveServicePasses = 10;
 
 std::string ResourcePath(const std::string& resource) {
   size_t query_pos = resource.find('?');
@@ -1159,18 +1157,42 @@ bool AdminController::IsServiceAuthorized(const AdminHttpRequest& request) const
   return CRYPTO_memcmp(expected.data(), actual.data(), expected.size()) == 0 && has_bearer;
 }
 
+// Скользящее окно в одну минуту: убирает старые отметки и, если окно заполнено,
+// возвращает через сколько секунд повторить (иначе 0).
+int AdminController::MinuteWindowRetry(std::deque<std::chrono::steady_clock::time_point>& window,
+                                       int limit, std::chrono::steady_clock::time_point now) {
+  while (!window.empty() && now - window.front() >= std::chrono::minutes(1)) window.pop_front();
+  if (window.size() < static_cast<size_t>(limit)) return 0;
+  const auto wait = std::chrono::minutes(1) - (now - window.front());
+  return std::max<int>(1, static_cast<int>(
+      std::chrono::ceil<std::chrono::seconds>(wait).count()));
+}
+
 int AdminController::AdmitServicePass() {
   const auto now = std::chrono::steady_clock::now();
   std::lock_guard<std::mutex> lock(service_rate_mutex_);
-  while (!service_issues_.empty() && now - service_issues_.front() >= std::chrono::minutes(1))
-    service_issues_.pop_front();
-  if (service_issues_.size() >= static_cast<size_t>(kServicePassesPerMinute)) {
-    const auto wait = std::chrono::minutes(1) - (now - service_issues_.front());
-    return std::max<int>(1, static_cast<int>(
-        std::chrono::ceil<std::chrono::seconds>(wait).count()));
-  }
+  if (const int retry = MinuteWindowRetry(service_issues_, kServicePassesPerMinute, now))
+    return retry;
   service_issues_.push_back(now);
   return 0;
+}
+
+int AdminController::AdmitServiceToken(const AdminHttpRequest& request) {
+  const auto now = std::chrono::steady_clock::now();
+  std::lock_guard<std::mutex> lock(service_rate_mutex_);
+  // Предел неудач исчерпан — токен даже не проверяем.
+  if (const int retry = MinuteWindowRetry(service_auth_failures_,
+                                          kServiceAuthFailuresPerMinute, now))
+    return retry;
+  if (IsServiceAuthorized(request)) return 0;
+  service_auth_failures_.push_back(now);
+  return -1;
+}
+
+AdminHttpResponse AdminController::RateLimitedResponse(int retry_after) const {
+  auto response = ErrorResponse(429, "rate_limited");
+  response.headers.emplace_back("Retry-After", std::to_string(retry_after));
+  return response;
 }
 
 // POST /api/service/devices/{id}/pass — служебный одноразовый пропуск для
@@ -1178,7 +1200,8 @@ int AdminController::AdmitServicePass() {
 AdminHttpResponse AdminController::HandleServicePass(const AdminHttpRequest& request) {
   if (service_token_.size() < kMinServiceTokenLength)
     return ErrorResponse(503, "service_api_disabled");
-  if (!IsServiceAuthorized(request)) return ErrorResponse(401, "unauthorized");
+  if (const int token = AdmitServiceToken(request); token != 0)
+    return token > 0 ? RateLimitedResponse(token) : ErrorResponse(401, "unauthorized");
   const auto device = ServicePassDeviceId(ResourcePath(request.resource));
   if (device.empty()) return ErrorResponse(404, "not_found");
   if (request.method != "POST") return ErrorResponse(405, "method_not_allowed");
@@ -1194,11 +1217,6 @@ AdminHttpResponse AdminController::HandleServicePass(const AdminHttpRequest& req
       ttl = value.get<int>();
     }
   }
-  if (const int retry = AdmitServicePass(); retry > 0) {
-    auto response = ErrorResponse(429, "rate_limited");
-    response.headers.emplace_back("Retry-After", std::to_string(retry));
-    return response;
-  }
   if (!db_ || !transmission_) return ErrorResponse(503, "service_unavailable");
   if (IsTemporaryControllerId(device)) return ErrorResponse(404, "device_not_found");
 
@@ -1212,6 +1230,8 @@ AdminHttpResponse AdminController::HandleServicePass(const AdminHttpRequest& req
     return missing ? ErrorResponse(404, "device_not_found")
                    : ErrorResponse(409, "device_offline");
   }
+  // Предел выдач тратят только запросы к существующему ПК в сети (404/409 — нет).
+  if (const int retry = AdmitServicePass(); retry > 0) return RateLimitedResponse(retry);
 
   const auto code = DevicePassword::GenerateInviteCode();
   const auto verifier = code.empty() ? std::nullopt : DevicePassword::Hash(code);
@@ -1219,7 +1239,8 @@ AdminHttpResponse AdminController::HandleServicePass(const AdminHttpRequest& req
   if (!verifier || id.empty()) return ErrorResponse(503, "service_unavailable");
   const auto expires_at = std::chrono::duration_cast<std::chrono::seconds>(
       std::chrono::system_clock::now().time_since_epoch()).count() + ttl;
-  switch (db_->StoreServicePass(device, {id, expires_at, *verifier}, kMaxActiveServicePasses)) {
+  switch (db_->StoreServicePass(device, {id, expires_at, *verifier},
+                               DeviceDBManager::kMaxActiveServicePasses)) {
     case DeviceDBManager::ServicePassStore::Stored:
       break;
     case DeviceDBManager::ServicePassStore::UnknownDevice:

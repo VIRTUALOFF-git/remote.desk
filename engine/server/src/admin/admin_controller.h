@@ -64,6 +64,8 @@ class AdminController {
   // Минимальная длина токена; короче или пусто — служебный API выключен (503).
   static constexpr size_t kMinServiceTokenLength = 32;
   static constexpr int kServicePassesPerMinute = 60;
+  // Не больше стольких ответов 401 в минуту на весь служебный путь; дальше 429.
+  static constexpr int kServiceAuthFailuresPerMinute = 20;
   void SetServiceToken(std::string token) { service_token_ = std::move(token); }
   static std::string ExtractDisconnectTransmissionId(
       const std::string& resource);
@@ -109,6 +111,12 @@ class AdminController {
   AdminHttpResponse HandleServicePass(const AdminHttpRequest& request);
   bool IsServiceAuthorized(const AdminHttpRequest& request) const;
   int AdmitServicePass();  // 0 — можно, иначе через сколько секунд повторить.
+  // 0 — токен верный; -1 — неверный (неудача учтена); >0 — предел неудач
+  // исчерпан, токен не проверялся, повторить через столько секунд.
+  int AdmitServiceToken(const AdminHttpRequest& request);
+  AdminHttpResponse RateLimitedResponse(int retry_after) const;
+  static int MinuteWindowRetry(std::deque<std::chrono::steady_clock::time_point>& window,
+                               int limit, std::chrono::steady_clock::time_point now);
 
   bool IsAuthorized(const AdminHttpRequest& request);
   nlohmann::json BuildStats() const;
@@ -139,6 +147,7 @@ class AdminController {
   std::string service_token_;
   std::mutex service_rate_mutex_;
   std::deque<std::chrono::steady_clock::time_point> service_issues_;
+  std::deque<std::chrono::steady_clock::time_point> service_auth_failures_;
 };
 
 #endif  // _ADMIN_CONTROLLER_H_

@@ -74,8 +74,6 @@ bool ShouldTrackClientInfo(const std::string& user_id) {
 
 // Служебный пропуск remote-service внутри общего пути приглашений.
 constexpr char kServicePassMode[] = "service";
-// Каждый действующий пропуск — отдельная проверка Argon2 при входе.
-constexpr int kMaxActiveServicePasses = 10;
 
 // Проверяет код по приглашению пользователя и служебным пропускам ПК.
 // Без кандидатов всё равно выполняет один расчёт хеша (одинаковое время ответа).
@@ -271,7 +269,8 @@ void SignalNegotiation::AuthenticateDevice(
   if (temporary) {
     if (auto invite = device_db_manager_->ReadInvite(device_id))
       candidates.push_back(std::move(*invite));
-    for (auto& pass : device_db_manager_->ReadServicePasses(device_id, kMaxActiveServicePasses))
+    for (auto& pass : device_db_manager_->ReadServicePasses(
+             device_id, DeviceDBManager::kMaxActiveServicePasses))
       candidates.push_back({std::move(pass.id), kServicePassMode, pass.expires_at,
                             std::move(pass.verifier), -1});
   }

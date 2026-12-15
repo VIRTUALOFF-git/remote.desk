@@ -127,6 +127,9 @@ class DeviceDBManager {
     int64_t expires_at = 0;
     DevicePasswordRecord verifier;
   };
+  // Предел живых пропусков на один ПК — общий для выдачи и проверки при входе:
+  // каждый живой пропуск — ещё одна проверка Argon2 при входе на этот ПК.
+  static constexpr int kMaxActiveServicePasses = 10;
   enum class ServicePassStore { Stored, UnknownDevice, TooMany, Failed };
   ServicePassStore StoreServicePass(const std::string& device,
                                     const ServicePass& pass, int max_active);

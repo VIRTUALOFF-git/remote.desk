@@ -61,6 +61,9 @@ void TestStorage() {
     DeviceDBManager::Invite invite{"user-invite", "timed", Now() + 600,
                                    *DevicePassword::Hash("USERCODE"), -1};
     Expect(db.StoreInvite(host, invite), "user invite is stored");
+    // Один предел живых пропусков на ПК — общий для выдачи и проверки при входе.
+    Expect(DeviceDBManager::kMaxActiveServicePasses == 10,
+           "single limit of active service passes per device is 10");
 
     Expect(db.StoreServicePass(host, MakePass("p1", "AAAAAAAA", Now() + 120), 10) ==
                DeviceDBManager::ServicePassStore::Stored,
