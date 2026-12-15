@@ -207,3 +207,53 @@ test("с обычным паролем поле пароля остаётся в
   });
   assert.equal(form.row.hidden, false);
 });
+
+// Вход по пропуску не удался (истёк, уже использован, сеть) — пропуск одноразовый,
+// поэтому возвращаем обычное поле пароля, пустое.
+const { restoreOnFailure } = require("../prefill.js");
+
+function fakeFeedback() {
+  let callback = null;
+  const feedback = { dataset: {} };
+  const Observer = class {
+    constructor(cb) { callback = cb; }
+    observe() {}
+    disconnect() { callback = null; }
+  };
+  const say = (tone) => { feedback.dataset.tone = tone; callback?.(); };
+  return { feedback, Observer, say, watching: () => callback !== null };
+}
+
+test("после ошибки входа по пропуску поле пароля снова видно и пустое", () => {
+  const form = passForm();
+  form.row.hidden = true;
+  form.pwdInput.value = "invite:AB23CD45";
+  const fb = fakeFeedback();
+  restoreOnFailure(fb.feedback, form.pwdInput, fb.Observer);
+  fb.say("info");
+  assert.equal(form.row.hidden, true, "не ошибка — ничего не трогаем");
+  fb.say("error");
+  assert.equal(form.row.hidden, false);
+  assert.equal(form.pwdInput.value, "");
+  assert.equal(form.attrs.autocomplete, "current-password");
+  assert.equal(fb.watching(), false, "следим только до первой ошибки");
+});
+
+test("без поля обратной связи или поля пароля — ничего не делает", () => {
+  const fb = fakeFeedback();
+  assert.doesNotThrow(() => restoreOnFailure(null, {}, fb.Observer));
+  assert.doesNotThrow(() => restoreOnFailure(fb.feedback, null, fb.Observer));
+});
+
+test("connect узнаёт, что подключение идёт по пропуску", () => {
+  const seen = [];
+  for (const pwd of ["invite:AB23CD45", "ab12cd"]) {
+    const form = passForm();
+    applyPrefill("?id=987654321", form.idInput, form.pwdInput, (type) => ({ type }), {
+      storage: fakeStorage(handoff({ id: "987654321", pwd, at: 1_000 })),
+      now: 2_000,
+      connect: (isPass) => seen.push(isPass),
+    });
+  }
+  assert.deepEqual(seen, [true, false]);
+});

@@ -296,7 +296,8 @@ export interface RemoteApi {
   getDevice(id: string): Promise<DeviceDetails>;
   listSessions(): Promise<SessionRecord[]>;
   getRecording(sessionId: string): Promise<Recording>;
-  getSessionWindow(deviceId: string): Promise<SessionWindow>;
+  /** requestPass: false — пропуск уже передан просмотрщику (карточка «Подключиться»), второй не просить. */
+  getSessionWindow(deviceId: string, options?: { readonly requestPass?: boolean }): Promise<SessionWindow>;
   endSession(deviceId: string, options: EndSessionOptions): Promise<void>;
   getWall(org?: string): Promise<WallData>;
   getSettings(): Promise<Settings>;

@@ -76,6 +76,23 @@
     if (row) row.hidden = true;
   }
 
+  /**
+   * Пропуск одноразовый: если вход по нему не удался (форма показала ошибку),
+   * возвращаем обычное пустое поле пароля. Следим только до первой ошибки.
+   */
+  function restoreOnFailure(feedback, pwdInput, Observer) {
+    if (!feedback || !pwdInput || !Observer) return;
+    const observer = new Observer(() => {
+      if (feedback.dataset?.tone !== "error") return;
+      observer.disconnect();
+      pwdInput.value = "";
+      pwdInput.setAttribute?.("autocomplete", "current-password");
+      const row = pwdInput.closest?.(".option");
+      if (row) row.hidden = false;
+    });
+    observer.observe(feedback, { attributes: true, attributeFilter: ["data-tone"] });
+  }
+
   function applyPrefill(search, idInput, pwdInput, makeEvent, { storage = null, now = 0, connect = null } = {}) {
     const id = readPrefillId(search);
     if (!id || !idInput) return false;
@@ -84,10 +101,11 @@
     idInput.dispatchEvent(makeEvent("input"));
     const pwd = readHandoff(storage, id, now);
     if (pwd && pwdInput) {
-      if (PASS_PATTERN.test(pwd)) hidePassField(pwdInput);
+      const isPass = PASS_PATTERN.test(pwd);
+      if (isPass) hidePassField(pwdInput);
       pwdInput.value = pwd;
       pwdInput.dispatchEvent?.(makeEvent("input"));
-      connect?.();
+      connect?.(isPass);
       return true;
     }
     pwdInput?.focus();
@@ -95,7 +113,7 @@
   }
 
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { readPrefillId, readHandoff, whenEnabled, applyPrefill, HANDOFF_KEY, HANDOFF_TTL_MS };
+    module.exports = { readPrefillId, readHandoff, whenEnabled, applyPrefill, restoreOnFailure, HANDOFF_KEY, HANDOFF_TTL_MS };
     return;
   }
 
@@ -106,15 +124,20 @@
     storage = null;
   }
   const connectBtn = root.document.getElementById("connect");
+  const pwdInput = root.document.getElementById("transmission-pwd");
   applyPrefill(
     root.location.search,
     root.document.getElementById("transmission-id"),
-    root.document.getElementById("transmission-pwd"),
+    pwdInput,
     (type) => new Event(type, { bubbles: true }),
     {
       storage,
       now: Date.now(),
-      connect: () => whenEnabled(connectBtn, () => connectBtn.click(), {
+      connect: (isPass) => whenEnabled(connectBtn, () => {
+        // Следить начинаем до нажатия: ошибка может появиться сразу.
+        if (isPass) restoreOnFailure(root.document.getElementById("connection-feedback"), pwdInput, root.MutationObserver);
+        connectBtn.click();
+      }, {
         Observer: root.MutationObserver,
         setTimer: root.setTimeout.bind(root),
         clearTimer: root.clearTimeout.bind(root),

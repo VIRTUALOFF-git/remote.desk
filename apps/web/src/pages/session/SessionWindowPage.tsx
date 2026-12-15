@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { useApi } from "../../api/ApiContext";
 import { ApiError } from "../../api/http";
 import type { SessionWindow } from "../../api/types";
-import { deviceIdFrom, writeHandoff } from "../../domain/connect";
+import { deviceIdFrom, hasHandoffFor, writeHandoff } from "../../domain/connect";
 import { takeDirectPass } from "../../domain/directConnect";
 import { billableMinutes, formatClock } from "../../domain/liveSession";
 import { Modal } from "../../ui/Modal";
@@ -310,6 +310,15 @@ function handOverToViewer(target: { id: string; password: string }): void {
  * Открывает сеанс в сервисе. Без журнала пускаем только к ПК, которого в системе нет (404):
  * при любой другой ошибке (нет входа, сервис недоступен) окно не открываем — иначе сеанс прошёл бы мимо журнала.
  */
+/** Пароль или пропуск уже ждёт просмотрщика (передан из карточки «Подключиться»). */
+function viewerHasHandoff(deviceId: string): boolean {
+  try {
+    return hasHandoffFor(window.sessionStorage, deviceId, Date.now());
+  } catch {
+    return false;
+  }
+}
+
 function useSessionWindow(deviceId: string, isValid: boolean): WindowLoad {
   const api = useApi();
   const [state, setState] = useState<WindowLoad>({ status: "loading" });
@@ -317,7 +326,7 @@ function useSessionWindow(deviceId: string, isValid: boolean): WindowLoad {
     if (!isValid) return undefined;
     let active = true;
     setState({ status: "loading" });
-    api.getSessionWindow(deviceId).then(
+    api.getSessionWindow(deviceId, { requestPass: !viewerHasHandoff(deviceId) }).then(
       (data) => active && setState({ status: "ready", data: takeDirectPass(data, handOverToViewer) }),
       (failure: unknown) =>
         active && setState({ status: failure instanceof ApiError && failure.status === 404 ? "unknown" : "error", message: errorText(failure) }),

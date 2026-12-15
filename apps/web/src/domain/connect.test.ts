@@ -1,4 +1,4 @@
-import { HANDOFF_KEY, embeddedViewerUrl, isDevicePassword, launchViewer, parseConnectTarget, sessionWindowUrl, viewerUrl, writeHandoff } from "./connect";
+import { HANDOFF_KEY, embeddedViewerUrl, isDevicePassword, launchViewer, parseConnectTarget, sessionWindowUrl, viewerUrl, writeHandoff, hasHandoffFor } from "./connect";
 
 describe("what the engineer typed in the connect field", () => {
   it("recognises a device ID with or without spaces and dashes", () => {
@@ -101,5 +101,23 @@ describe("opening the session window with a password", () => {
     const storage = fakeStorage();
     writeHandoff(storage, { id: "184220517", password: "invite:AB23CD45" }, 7_000);
     expect(JSON.parse(storage.map.get(HANDOFF_KEY) ?? "")).toEqual({ id: "184220517", pwd: "invite:AB23CD45", at: 7_000 });
+  });
+});
+
+describe("handoff already waiting for the viewer", () => {
+  const storageWith = (value: string | null) => ({ getItem: () => value });
+  const entry = (data: object) => JSON.stringify(data);
+
+  it("sees a fresh entry for the same ID", () => {
+    expect(hasHandoffFor(storageWith(entry({ id: "184220517", pwd: "invite:AB23CD45", at: 1_000 })), "184 220 517", 2_000)).toBe(true);
+  });
+
+  it("ignores another ID, a stale or broken entry and an empty password", () => {
+    expect(hasHandoffFor(storageWith(entry({ id: "111111111", pwd: "ab12cd", at: 1_000 })), "184220517", 2_000)).toBe(false);
+    expect(hasHandoffFor(storageWith(entry({ id: "184220517", pwd: "ab12cd", at: 1_000 })), "184220517", 1_000 + 60_001)).toBe(false);
+    expect(hasHandoffFor(storageWith(entry({ id: "184220517", pwd: "", at: 1_000 })), "184220517", 2_000)).toBe(false);
+    expect(hasHandoffFor(storageWith("{не json"), "184220517", 2_000)).toBe(false);
+    expect(hasHandoffFor(storageWith(null), "184220517", 2_000)).toBe(false);
+    expect(hasHandoffFor({ getItem: () => { throw new Error("blocked"); } }, "184220517", 2_000)).toBe(false);
   });
 });

@@ -217,7 +217,7 @@ describe("httpApi: session window", () => {
   it("returns to the engineer's own open session after a page reload", async () => {
     const { api, calls } = fakeServer({ ...BASE, "GET /sessions": [LIVE, { ...LIVE, id: "s-other", engineerId: "e7" }], "POST /sessions/s2/end": LIVE });
     await api.getSessionWindow("184 220 517");
-    expect(calls.some((c) => c.method === "POST")).toBe(false);
+    expect(calls.some((c) => c.url === "/api/sessions")).toBe(false);
     expect(calls.find((c) => c.url.startsWith("/api/sessions"))?.url).toBe("/api/sessions?deviceId=d1&engineerId=e1&limit=20");
   });
 
@@ -350,11 +350,32 @@ describe("httpApi: прямое подключение к привязанном
     expect(posts(calls)).toEqual(["/api/sessions"]);
   });
 
-  it("свой открытый сеанс (после перезагрузки или из быстрого подключения) — пропуск второй раз не просим", async () => {
-    const { api, calls } = fakeServer({ ...BASE, "GET /sessions": [LIVE] });
+  it("после перезагрузки окна — новый пропуск в тот же сеанс", async () => {
+    const { api, calls } = fakeServer({ ...BASE, "GET /sessions": [LIVE], "POST /devices/d1/connect": () => issued(LIVE), "POST /sessions/s2/end": LIVE });
     const window = await api.getSessionWindow("184 220 517");
+    expect(window.directPass).toBe(PASS);
+    await api.endSession("184 220 517", { attachSummary: false, resolveTicket: false, note: "" });
+    expect(posts(calls)).toEqual(["/api/devices/d1/connect", "/api/sessions/s2/end"]);
+  });
+
+  it("пропуск уже передан из карточки «Подключиться» — второй не просим, берём свой сеанс", async () => {
+    const { api, calls } = fakeServer({ ...BASE, "GET /sessions": [LIVE] });
+    const window = await api.getSessionWindow("184 220 517", { requestPass: false });
     expect(window.directPass).toBeUndefined();
     expect(posts(calls)).toEqual([]);
+  });
+
+  it("без своего сеанса пропуск просим, даже если сказано не просить", async () => {
+    const { api, calls } = fakeServer({ ...BASE, "GET /sessions": [], "POST /devices/d1/connect": () => issued() });
+    await api.getSessionWindow("184 220 517", { requestPass: false });
+    expect(posts(calls)).toEqual(["/api/devices/d1/connect"]);
+  });
+
+  it("отказ 403 при своём открытом сеансе — второй сеанс не открываем", async () => {
+    const { api, calls } = fakeServer({ ...BASE, "GET /sessions": [LIVE], "POST /devices/d1/connect": () => ({ status: 403, error: "Компьютер не привязан" }) });
+    const window = await api.getSessionWindow("184 220 517");
+    expect(window.notice).toMatch(/Введите пароль/);
+    expect(posts(calls)).toEqual(["/api/devices/d1/connect"]);
   });
 });
 

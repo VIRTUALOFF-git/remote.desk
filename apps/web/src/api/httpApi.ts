@@ -96,25 +96,30 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
    * Привязанный ПК открываем по пропуску (он же открывает сеанс). Отказ 403 или старый сервис
    * без прямого подключения (404) — обычный сеанс, инженер вводит пароль.
    */
-  const startDirect = async (device: ServerDevice, unattended: boolean): Promise<{ session: ServerSession; directPass?: string; notice?: string } | null> => {
-    if (!isLinkedDevice(device)) return null;
+  const startDirect = async (
+    device: ServerDevice,
+    unattended: boolean,
+    existing: ServerSession | undefined,
+  ): Promise<{ session: ServerSession; directPass?: string; notice?: string } | null> => {
     try {
+      // Сервис при своём открытом сеансе выдаёт пропуск в него же, второй сеанс не открывает.
       const issued = await issuePass(device.id, { unattended });
       return { session: issued.session, directPass: issued.pass };
     } catch (error) {
       if (!(error instanceof ApiError) || (error.status !== 403 && error.status !== 404)) throw error;
-      return error.status === 403 ? { session: await startSession(device.id, unattended), notice: error.message } : null;
+      return error.status === 403 ? { session: existing ?? (await startSession(device.id, unattended)), notice: error.message } : null;
     }
   };
 
   const startSession = (deviceId: string, unattended: boolean) => http.post<ServerSession>("/sessions", { deviceId, unattended });
 
-  const openWindow = async (engineId: string): Promise<SessionWindow> => {
+  const openWindow = async (engineId: string, requestPass: boolean): Promise<SessionWindow> => {
     const [engineer, { device, organization }] = await Promise.all([me(), locate(engineId)]);
     const existing = await findOwnOpenSession(device.id, engineer.id);
     const unattended = toDevice(device, organization, false).access === "unattended" && UNATTENDED_ROLES.includes(engineer.role);
-    // Свой открытый сеанс (перезагрузка или быстрое подключение) — второй пропуск не просим.
-    const direct = existing ? null : await startDirect(device, unattended);
+    // Пропуск уже у просмотрщика и сеанс открыт (карточка «Подключиться») — второй не просим.
+    const wantsPass = isLinkedDevice(device) && (requestPass || !existing);
+    const direct = wantsPass ? await startDirect(device, unattended, existing) : null;
     const session = existing ?? direct?.session ?? (await startSession(device.id, unattended));
     openSessions.set(engineId, session.id);
     const window = sessionWindowOf({ device, organization, session, engineer: engineer.name });
@@ -152,10 +157,10 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
       throw new ApiError(404, "Записи экрана пока не ведутся");
     },
 
-    getSessionWindow: (deviceId) => {
+    getSessionWindow: (deviceId, { requestPass = true } = {}) => {
       const pending = opening.get(deviceId);
       if (pending) return pending;
-      const next = openWindow(deviceId).finally(() => opening.delete(deviceId));
+      const next = openWindow(deviceId, requestPass).finally(() => opening.delete(deviceId));
       opening.set(deviceId, next);
       return next;
     },

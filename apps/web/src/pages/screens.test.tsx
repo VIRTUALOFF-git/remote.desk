@@ -213,6 +213,20 @@ describe("session window: прямое подключение", () => {
     expect(screen.getByTitle(/Экран удалённого компьютера/).getAttribute("src")).not.toContain("invite");
   });
 
+  it("пропуск уже передан из карточки — окно второй не просит; иначе просит", async () => {
+    const api = createMockApi(() => FIXED_NOW);
+    const spy = vi.spyOn(api, "getSessionWindow");
+    window.sessionStorage.setItem("vo.connect.handoff", JSON.stringify({ id: "730118442", pwd: PASS, at: Date.now() }));
+    const first = renderSession("/session/730%20118%20442", api);
+    expect(await screen.findByRole("heading", { name: /SRV-1C/ })).toBeInTheDocument();
+    expect(spy).toHaveBeenLastCalledWith("730 118 442", { requestPass: false });
+    first.unmount();
+    window.sessionStorage.clear();
+    renderSession("/session/730%20118%20442", api);
+    expect(await screen.findByRole("heading", { name: /SRV-1C/ })).toBeInTheDocument();
+    expect(spy).toHaveBeenLastCalledWith("730 118 442", { requestPass: true });
+  });
+
   it("если сервис отказал в пропуске — объясняет, что нужен пароль", async () => {
     renderSession("/session/730%20118%20442", withWindow({ notice: "Компьютер не привязан. Введите пароль — он показан в программе на компьютере клиента." }));
     expect(await screen.findByRole("status")).toHaveTextContent("Компьютер не привязан. Введите пароль");

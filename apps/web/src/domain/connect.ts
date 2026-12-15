@@ -79,6 +79,22 @@ export interface LaunchDeps {
   readonly now: number;
 }
 
+/** Столько живёт запись для просмотрщика (как в engine/web/prefill.js). */
+const HANDOFF_TTL_MS = 60_000;
+
+/** Ждёт ли просмотрщика этой вкладки свежий пароль или пропуск для этого ID (запись не трогаем). */
+export function hasHandoffFor(storage: { getItem(key: string): string | null }, id: string, now: number): boolean {
+  try {
+    const data: unknown = JSON.parse(storage.getItem(HANDOFF_KEY) ?? "null");
+    if (!data || typeof data !== "object") return false;
+    const { id: savedId, pwd, at } = data as { id?: unknown; pwd?: unknown; at?: unknown };
+    const fresh = typeof at === "number" && now - at >= 0 && now - at <= HANDOFF_TTL_MS;
+    return fresh && savedId === id.replace(/[\s-]+/g, "") && typeof pwd === "string" && pwd.length > 0;
+  } catch {
+    return false;
+  }
+}
+
 /** Кладёт пароль (или служебный пропуск) для просмотрщика этой вкладки. */
 export function writeHandoff(storage: HandoffStorage, { id, password }: { id: string; password: string }, now: number): void {
   storage.setItem(HANDOFF_KEY, JSON.stringify({ id, pwd: password.trim(), at: now }));
