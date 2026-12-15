@@ -70,6 +70,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
+/** То же, но без исключения вне AuthProvider (экран, показанный отдельно, — как без входа). */
+export function useOptionalAuth(): Auth | null {
+  return useContext(AuthContext);
+}
+
 export function useAuth(): Auth {
   const auth = useContext(AuthContext);
   if (!auth) throw new Error("useAuth: нет AuthProvider выше по дереву");

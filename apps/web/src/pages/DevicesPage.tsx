@@ -12,6 +12,7 @@ import { Select, withAll } from "../ui/Select";
 import { StateView } from "../ui/StateView";
 import { useNow } from "../ui/useNow";
 import { ConnectCard } from "./ConnectCard";
+import { DeviceConsentBlock } from "./DeviceConsentBlock";
 import { NEEDS_SERVICE, sessionPath } from "./common";
 
 const ACCESS_TONE = { unattended: "green", consent: "blue", "view-only": "gray" } as const satisfies Record<AccessMode, string>;
@@ -71,6 +72,7 @@ function DeviceCardBody({ device }: { device: DeviceDetails }) {
         <dt className="text-ink-muted">Агент</dt>
         <dd>{device.agent}</dd>
       </dl>
+      {device.consent && <DeviceConsentBlock deviceId={device.id} initial={device.consent} />}
       <div className="border-t border-gray-100 pt-3.5">
         <div className="mb-2 text-[13px] font-semibold">Открытая заявка по компьютеру</div>
         {device.ticket ? (

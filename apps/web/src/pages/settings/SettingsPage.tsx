@@ -9,6 +9,7 @@ import { Card } from "../../ui/Card";
 import { StateView } from "../../ui/StateView";
 import { Toggle } from "../../ui/Toggle";
 import { NEEDS_SERVICE } from "../common";
+import { ConsentCard } from "./ConsentCard";
 
 function CellText({ cell }: { cell: Cell }) {
   if (!cell.tone) return <span>{cell.text}</span>;
@@ -210,6 +211,7 @@ function SettingsView({ settings, section }: { settings: Settings; section?: Set
           <Roles settings={settings} />
         </div>
         <Security settings={settings} />
+        <ConsentCard />
         <div id="settings-installers" className="scroll-mt-6">
           <Installers settings={settings} />
         </div>

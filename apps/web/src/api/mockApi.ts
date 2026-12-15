@@ -5,6 +5,7 @@ import type { DeviceDetails, RemoteApi, SecurityOption } from "./types";
 import { overviewAt, recordingFor, sessionWindowFor, sessionsAt } from "./mock/activity";
 import { INITIAL_SECURITY, settingsWith, wallDevice, wallFor } from "./mock/admin";
 import { GUEST, MINUTE, ORGS, devicesAt, toDevice } from "./mock/devices";
+import { createMockConsent } from "./mock/consentApi";
 import { createMockDirectory } from "./mock/directoryApi";
 
 const PASS_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -32,13 +33,19 @@ export function createMockApi(clock: () => number = Date.now, { signedIn = true 
     if (!found) throw new ApiError(404, "Компьютер не найден");
     return found;
   };
+  // Правило согласия есть только у ПК клиентов (в тестовых данных — у всех ПК с агентом).
+  const consent = createMockConsent((id) => devicesAt(clock()).find((d) => d.id === id)?.org);
+  const { consentFor, ...consentApi } = consent;
+  const withConsent = (device: DeviceDetails): DeviceDetails =>
+    devicesAt(clock()).some((d) => d.id === device.id) ? { ...device, consent: consentFor(device.id, device.org) } : device;
 
   return {
     ...createMockDirectory(clock, signedIn),
     getIntegration: async () => ({ connected: true, lastSyncAt: clock() - 2 * MINUTE }),
     getOverview: async () => overviewAt(clock(), devicesAt(clock())),
     listDevices: async () => devicesAt(clock()).map(toDevice),
-    getDevice: async (id) => findDevice(id),
+    ...consentApi,
+    getDevice: async (id) => withConsent(findDevice(id)),
     listSessions: async () => sessionsAt(clock()),
     getRecording: async (sessionId) => {
       const session = sessionsAt(clock()).find((s) => s.id === sessionId);
@@ -55,7 +62,7 @@ export function createMockApi(clock: () => number = Date.now, { signedIn = true 
       const device = devicesAt(clock()).find((d) => d.id === deviceId);
       if (!device) throw new ApiError(404, "Компьютер не найден");
       if (!device.online) throw new ApiError(409, "Компьютер не в сети");
-      return { engineId: device.id.replace(/\s+/g, ""), pass: mockPass(), expiresAt: clock() + PASS_TTL_MS, sessionId: `direct-${device.id}` };
+      return { engineId: device.id.replace(/\s+/g, ""), pass: mockPass(), expiresAt: clock() + PASS_TTL_MS, sessionId: `direct-${device.id}`, consentRequired: consentFor(device.id, device.org).ask };
     },
     getWall: async (org = ORGS.clinic) => wallFor(org, devicesAt(clock())),
     getSettings: async () => settingsWith(security),

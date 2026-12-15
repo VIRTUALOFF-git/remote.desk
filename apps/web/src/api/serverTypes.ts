@@ -2,6 +2,7 @@
  * Что присылает remote-service — ровно по договору API
  * (docs/specs/2026-12-14-remote-service-api.md). Время — строки ISO 8601.
  */
+import type { ConsentOverride } from "../domain/consent";
 import type { DeviceKind, Role } from "./types";
 
 export interface ServerEngineer {
@@ -21,6 +22,8 @@ export interface ServerOrganization {
   readonly name: string;
   readonly source: "own" | "service-desk";
   readonly consentMode: "always" | "unattended-servers";
+  /** Спрашивать разрешение у пользователя ПК при прямом подключении. */
+  readonly askConsent: boolean;
   readonly archived: boolean;
   readonly devices: number;
   readonly online: number;
@@ -48,6 +51,9 @@ export interface ServerDevice {
   readonly source: "agent" | "manual";
   readonly online: boolean;
   readonly lastSeenAt: string | null;
+  readonly consentOverride: ConsentOverride;
+  /** Итог, посчитанный сервисом: спрашивать ли разрешение. */
+  readonly askConsent: boolean;
 }
 
 export interface ServerSession {
@@ -71,6 +77,8 @@ export interface ServerDirectPass {
   readonly pass: string;
   readonly expiresAt: string;
   readonly session: ServerSession;
+  /** На ПК появится окно «Разрешить / Отклонить». */
+  readonly consentRequired: boolean;
 }
 
 export interface ServerIssuedCode {
