@@ -54,7 +54,7 @@ test("пропуск прямого подключения: по умолчан�
   expect(row).toMatchObject({ consentRequired: false, consentResult: null, decidedAt: null });
   expect(row.issuedAt).toBeInstanceOf(Date);
   await expect(
-    t.db.insert(directPasses).values({ passId: "p-2", sessionId: session.id, deviceId, engineerId, consentResult: "maybe" as never }),
+    t.db.insert(directPasses).values({ passId: "p-2", sessionId: session.id, deviceId, engineerId, consentResult: "expired" as never }),
   ).rejects.toThrow();
 });
 

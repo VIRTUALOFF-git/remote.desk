@@ -32,6 +32,7 @@ export type JournalAction =
   | "session.consent_denied"
   | "session.consent_timeout"
   | "session.consent_unsupported"
+  | "session.consent_cancelled"
   | "quick_code.issued"
   | "quick_code.redeemed"
   | "quick_code.redeem_failed";

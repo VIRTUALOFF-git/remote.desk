@@ -10,6 +10,7 @@ import {
   type EnginePassStateReader,
 } from "../devices/engine-sync/engine-pass-client";
 import {
+  CONSENT_CANCELLED_NOTE,
   CONSENT_DENIED_NOTE,
   CONSENT_POLL_INTERVAL_MS,
   CONSENT_WATCH_WINDOW_MS,
@@ -81,7 +82,7 @@ afterAll(() => t.close());
 
 beforeEach(async () => {
   // Хвосты прошлых тестов больше не ждут итога — каждый тест видит только свои пропуска.
-  await t.db.update(directPasses).set({ consentResult: "expired" }).where(isNull(directPasses.consentResult));
+  await t.db.update(directPasses).set({ consentResult: "unknown" }).where(isNull(directPasses.consentResult));
   reader = new FakeReader();
   clock.set(NOW);
   vi.restoreAllMocks();
@@ -149,18 +150,39 @@ test("отказ, а сеанс уже закрыт инженером — ит�
   expect((await journalFor(sessionId))[0]).toMatchObject({ action: "session.consent_denied", details: { sessionClosed: false } });
 });
 
-test("ещё ждёт, неизвестен (404) — без итога; истёк без предъявления — итог expired без записи в журнал", async () => {
+test("consent_pending и issued — ждём дальше, без итога и без записи", async () => {
   const pending = await issued();
-  const unknown = await issued();
-  const expired = await issued();
+  const notUsed = await issued();
   reader.states.set(pending.passId, { state: "consent_pending", decidedAt: null });
-  reader.states.set(expired.passId, { state: "expired", decidedAt: null });
+  reader.states.set(notUsed.passId, { state: "issued", decidedAt: null });
   await watcher().runOnce();
+  for (const pass of [pending, notUsed]) {
+    expect((await passRow(pass.passId)).consentResult).toBeNull();
+    expect(await journalFor(pass.sessionId)).toEqual([]);
+    expect((await sessionRow(pass.sessionId)).endedAt).toBeNull();
+  }
+});
 
-  expect((await passRow(pending.passId)).consentResult).toBeNull();
-  expect((await passRow(unknown.passId)).consentResult).toBeNull();
-  expect(await passRow(expired.passId)).toMatchObject({ consentResult: "expired" });
-  expect(await journalFor(expired.sessionId)).toEqual([]);
+test("expired — session.consent_cancelled и сеанс закрыт с 0 минут", async () => {
+  const { passId, sessionId } = await issued();
+  reader.states.set(passId, { state: "expired", decidedAt: null });
+  await watcher().runOnce();
+  expect(await passRow(passId)).toMatchObject({ consentResult: "cancelled", decidedAt: NOW });
+  expect(await sessionRow(sessionId)).toMatchObject({ endedAt: NOW, billMinutes: 0, note: CONSENT_CANCELLED_NOTE });
+  expect((await journalFor(sessionId))[0]).toMatchObject({ action: "session.consent_cancelled", details: { passId, sessionClosed: true } });
+});
+
+test("404 — больше не спрашиваем, запись в лог; сеанс и журнал не трогаем", async () => {
+  const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+  const { passId, sessionId } = await issued();
+  await watcher().runOnce();
+  expect(await passRow(passId)).toMatchObject({ consentResult: "unknown" });
+  expect(warn).toHaveBeenCalledWith(expect.stringContaining(passId));
+  expect(await journalFor(sessionId)).toEqual([]);
+  expect((await sessionRow(sessionId)).endedAt).toBeNull();
+  reader.asked = [];
+  await watcher().runOnce();
+  expect(reader.asked).not.toContain(passId);
 });
 
 test("не спрашиваем: пропуска без согласия и старше 10 минут", async () => {

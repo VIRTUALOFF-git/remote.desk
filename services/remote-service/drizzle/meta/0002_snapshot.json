@@ -1,5 +1,5 @@
 {
-  "id": "1a44b34b-3188-47a4-87df-d3cf46a6d22c",
+  "id": "4d7ad281-e7d9-455d-beda-69bf4644b795",
   "prevId": "08c448fd-07d6-4140-b0a9-e1dd8e5447da",
   "version": "7",
   "dialect": "postgresql",
@@ -710,7 +710,7 @@
       "checkConstraints": {
         "direct_passes_consent_result_check": {
           "name": "direct_passes_consent_result_check",
-          "value": "\"direct_passes\".\"consent_result\" IS NULL OR \"direct_passes\".\"consent_result\" IN ('allowed', 'denied', 'timeout', 'unsupported', 'expired')"
+          "value": "\"direct_passes\".\"consent_result\" IS NULL OR \"direct_passes\".\"consent_result\" IN ('allowed', 'denied', 'timeout', 'unsupported', 'cancelled', 'unknown')"
         }
       },
       "isRLSEnabled": false

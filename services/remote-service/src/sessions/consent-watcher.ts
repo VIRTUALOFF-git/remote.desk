@@ -17,10 +17,14 @@ export const CONSENT_WATCH_WINDOW_MS = 10 * 60 * 1000;
 /** Сколько пропусков проверять за проход. */
 const BATCH = 100;
 export const CONSENT_DENIED_NOTE = "Пользователь ПК не разрешил подключение";
+export const CONSENT_CANCELLED_NOTE = "Подключение отменено до ответа пользователя ПК";
 
 export const ENGINE_PASS_STATE_READER = Symbol("ENGINE_PASS_STATE_READER");
 
-/** Итог по состоянию пропуска; null — ещё ждём. `used` — пропуск погашен, значит, разрешили. */
+/**
+ * Итог по состоянию пропуска (договор с сервером соединения); null — ещё ждём.
+ * `used` — пропуск погашен, значит, разрешили; `expired` — инженер ушёл до ответа или не предъявил пропуск.
+ */
 const RESULT_OF: Readonly<Record<PassStateName, ConsentResult | null>> = {
   issued: null,
   consent_pending: null,
@@ -29,16 +33,27 @@ const RESULT_OF: Readonly<Record<PassStateName, ConsentResult | null>> = {
   consent_denied: "denied",
   consent_timeout: "timeout",
   consent_unsupported: "unsupported",
-  expired: "expired",
+  expired: "cancelled",
 };
 
-/** Запись в журнал по итогу; null — без записи (пропуск так и не предъявили). */
+/** Запись в журнал по итогу; null — без записи (сервер соединения пропуск не знает). */
 const ACTION_OF: Readonly<Record<ConsentResult, JournalAction | null>> = {
   allowed: "session.consent_allowed",
   denied: "session.consent_denied",
   timeout: "session.consent_timeout",
   unsupported: "session.consent_unsupported",
-  expired: null,
+  cancelled: "session.consent_cancelled",
+  unknown: null,
+};
+
+/** Заметка при закрытии сеанса; null — сеанс не закрываем. */
+const NOTE_OF: Readonly<Record<ConsentResult, string | null>> = {
+  allowed: null,
+  denied: CONSENT_DENIED_NOTE,
+  timeout: CONSENT_DENIED_NOTE,
+  unsupported: CONSENT_DENIED_NOTE,
+  cancelled: CONSENT_CANCELLED_NOTE,
+  unknown: null,
 };
 
 /** Сеть или ключ: спрашивать дальше в этом проходе бессмысленно. */
@@ -117,14 +132,20 @@ export class ConsentWatcher implements OnApplicationBootstrap, OnModuleDestroy {
         continue;
       }
       checked += 1;
-      const result = state === null ? null : RESULT_OF[state.state];
-      if (state === null || result === null) continue;
+      if (state === null) {
+        // 404: сервер соединения пропуск не знает (например, перезапускался) — больше не спрашиваем.
+        this.logger.warn(`Сервер соединения не знает пропуск ${pass.passId} — проверка согласия по нему прекращена`);
+        await this.settle(pass, "unknown", this.clock.now());
+        continue;
+      }
+      const result = RESULT_OF[state.state];
+      if (result === null) continue;
       if (await this.settle(pass, result, state.decidedAt ?? this.clock.now())) decided += 1;
     }
     return { checked, decided };
   }
 
-  /** Итог, запись в журнал и (при отказе) закрытие сеанса — одной транзакцией. false — итог уже записан. */
+  /** Итог, запись в журнал и (при отказе или отмене) закрытие сеанса — одной транзакцией. false — итог уже записан. */
   private async settle(pass: PendingPass, result: ConsentResult, decidedAt: Date): Promise<boolean> {
     return this.db.transaction(async (tx) => {
       const marked = await tx
@@ -137,10 +158,11 @@ export class ConsentWatcher implements OnApplicationBootstrap, OnModuleDestroy {
       if (action === null) return true;
 
       let sessionClosed = false;
-      if (result !== "allowed") {
+      const note = NOTE_OF[result];
+      if (note !== null) {
         const closed = await tx
           .update(remoteSessions)
-          .set({ endedAt: this.clock.now(), billMinutes: 0, note: CONSENT_DENIED_NOTE })
+          .set({ endedAt: this.clock.now(), billMinutes: 0, note })
           .where(and(eq(remoteSessions.id, pass.sessionId), isNull(remoteSessions.endedAt)))
           .returning({ id: remoteSessions.id });
         sessionClosed = closed.length > 0;
