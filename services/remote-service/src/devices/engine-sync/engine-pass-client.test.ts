@@ -51,6 +51,12 @@ test("просит пропуск по служебному пути с ключ
   expect(calls[0].init?.signal).toBeInstanceOf(AbortSignal);
 });
 
+test("перенаправления не следует — ключ не уходит на другой адрес", async () => {
+  const { fn, calls } = fakeFetch(json(200, OK_BODY));
+  await new EnginePassClient(CONFIG, fn).issuePass("100");
+  expect(calls[0].init?.redirect).toBe("error");
+});
+
 test.each([
   [401, "unauthorized"],
   [403, "unauthorized"],

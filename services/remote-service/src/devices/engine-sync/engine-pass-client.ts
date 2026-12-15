@@ -79,6 +79,8 @@ export class EnginePassClient implements EnginePassIssuer {
           Accept: "application/json",
         },
         body: JSON.stringify({ ttl_seconds: PASS_TTL_SECONDS }),
+        // Перенаправление не следуем: ключ в заголовке не должен уйти на чужой адрес.
+        redirect: "error",
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
     } catch {

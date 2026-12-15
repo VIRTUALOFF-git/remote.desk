@@ -90,14 +90,25 @@ test("тело можно не присылать; повтор при неза�
   const [entry] = await t.db.select().from(journal).where(eq(journal.targetId, bound)).orderBy(desc(journal.id)).limit(1);
   expect(entry).toMatchObject({ action: "device.direct_pass_issued", details: { sessionId: first.body.data.session.id, reused: true } });
 
+  // Четвёртый пропуск к тому же ПК за 2 минуты (с учётом теста выше) — лимит пары «инженер + устройство».
   await request(server).post(`/api/sessions/${first.body.data.session.id}/end`).set("Cookie", cookie).expect(200);
-  const fresh = await request(server).post(`/api/devices/${bound}/connect`).set("Cookie", cookie).expect(201);
-  expect(fresh.body.data.session.id).not.toBe(first.body.data.session.id);
+  const limited = await request(server).post(`/api/devices/${bound}/connect`).set("Cookie", cookie).expect(429);
+  expect(limited.body).toEqual({
+    success: false,
+    data: null,
+    error: "Слишком часто — подождите минуту или введите пароль",
+    code: "rate-limited-device",
+  });
 });
 
 test("не привязан — 403 с понятным текстом", async () => {
   const res = await request(app.getHttpServer()).post(`/api/devices/${unassigned}/connect`).set("Cookie", cookie).send({}).expect(403);
-  expect(res.body).toEqual({ success: false, data: null, error: "ПК не привязан к клиенту — подключайтесь по ID и паролю" });
+  expect(res.body).toEqual({
+    success: false,
+    data: null,
+    error: "ПК не привязан к клиенту — подключайтесь по ID и паролю",
+    code: "not-assigned",
+  });
 });
 
 test("неверные данные — 400, нет устройства — 404", async () => {

@@ -14,10 +14,13 @@ import {
 import { SessionAutoCloser } from "./auto-closer";
 import { DirectConnectController } from "./direct-connect.controller";
 import {
+  DIRECT_PAIR_LIMIT,
+  DIRECT_PAIR_WINDOW_MS,
   DIRECT_PASS_LIMIT,
-  DIRECT_PASS_LIMITER,
+  DIRECT_PASS_LIMITERS,
   DIRECT_PASS_WINDOW_MS,
   DirectConnectService,
+  type DirectPassLimiters,
 } from "./direct-connect.service";
 import { SessionsController } from "./sessions.controller";
 import { SessionsService } from "./sessions.service";
@@ -41,15 +44,21 @@ import { SessionsService } from "./sessions.service";
       inject: [APP_CONFIG],
     },
     {
-      provide: DIRECT_PASS_LIMITER,
-      useFactory: (clock: Clock) => new LoginLimiter(() => clock.now().getTime(), DIRECT_PASS_LIMIT, DIRECT_PASS_WINDOW_MS),
+      provide: DIRECT_PASS_LIMITERS,
+      useFactory: (clock: Clock): DirectPassLimiters => {
+        const now = () => clock.now().getTime();
+        return {
+          perEngineer: new LoginLimiter(now, DIRECT_PASS_LIMIT, DIRECT_PASS_WINDOW_MS),
+          perDevice: new LoginLimiter(now, DIRECT_PAIR_LIMIT, DIRECT_PAIR_WINDOW_MS),
+        };
+      },
       inject: [CLOCK],
     },
     {
       provide: DirectConnectService,
-      useFactory: (db: Db, clock: Clock, sessions: SessionsService, issuer: EnginePassIssuer | null, limiter: LoginLimiter) =>
-        new DirectConnectService(db, clock, sessions, issuer, limiter),
-      inject: [DB, CLOCK, SessionsService, ENGINE_PASS_ISSUER, DIRECT_PASS_LIMITER],
+      useFactory: (db: Db, clock: Clock, sessions: SessionsService, issuer: EnginePassIssuer | null, limiters: DirectPassLimiters) =>
+        new DirectConnectService(db, clock, sessions, issuer, limiters),
+      inject: [DB, CLOCK, SessionsService, ENGINE_PASS_ISSUER, DIRECT_PASS_LIMITERS],
     },
     {
       provide: QuickCodesService,

@@ -42,6 +42,18 @@ test("ответ-объект без message — общий текст искл�
   expect((sent.body as { error: string }).error).toEqual(expect.any(String));
 });
 
+test("причина отказа в теле — отдельным полем code, текст как обычно", () => {
+  const { host, sent } = fakeHost();
+  new ApiExceptionFilter().catch(new HttpException({ message: "ПК не в сети", code: "offline" }, 409), host);
+  expect(sent).toEqual({ status: 409, body: { success: false, data: null, error: "ПК не в сети", code: "offline" } });
+});
+
+test("нестроковый code в ответ не попадает", () => {
+  const { host, sent } = fakeHost();
+  new ApiExceptionFilter().catch(new HttpException({ message: "x", code: 1 }, 409), host);
+  expect(sent.body).toEqual({ success: false, data: null, error: "x" });
+});
+
 test("непредвиденная ошибка — 500 без подробностей наружу", () => {
   const spy = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
   const { host, sent } = fakeHost();

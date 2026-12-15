@@ -11,7 +11,14 @@ import {
   EnginePassError,
   type EnginePassIssuer,
 } from "../devices/engine-sync/engine-pass-client";
-import { DIRECT_PASS_LIMIT, DIRECT_PASS_WINDOW_MS, DirectConnectService } from "./direct-connect.service";
+import {
+  DIRECT_PAIR_LIMIT,
+  DIRECT_PAIR_WINDOW_MS,
+  DIRECT_PASS_LIMIT,
+  DIRECT_PASS_WINDOW_MS,
+  DirectConnectService,
+  type DirectPassLimiters,
+} from "./direct-connect.service";
 import { SessionsService } from "./sessions.service";
 
 const NOW = new Date("2026-12-15T10:00:00Z");
@@ -43,8 +50,19 @@ let manual: string;
 let offline: string;
 let archivedPc: string;
 
-function service(withIssuer: EnginePassIssuer | null = issuer, limiter = new LoginLimiter(() => clock.now().getTime(), DIRECT_PASS_LIMIT, DIRECT_PASS_WINDOW_MS)) {
-  return new DirectConnectService(t.db, clock, sessions, withIssuer, limiter);
+function limiters(pairLimit = DIRECT_PAIR_LIMIT): DirectPassLimiters {
+  const now = () => clock.now().getTime();
+  return {
+    perEngineer: new LoginLimiter(now, DIRECT_PASS_LIMIT, DIRECT_PASS_WINDOW_MS),
+    perDevice: new LoginLimiter(now, pairLimit, DIRECT_PAIR_WINDOW_MS),
+  };
+}
+
+/** Лимит на пару «инженер + устройство» без влияния — для проверок лимита на инженера. */
+const NO_PAIR_LIMIT = 1000;
+
+function service(withIssuer: EnginePassIssuer | null = issuer, withLimiters = limiters()) {
+  return new DirectConnectService(t.db, clock, sessions, withIssuer, withLimiters);
 }
 
 async function seen(deviceId: string, at: Date | null = NOW): Promise<void> {
@@ -172,7 +190,7 @@ describe("выдача пропуска", () => {
     const org = await addOrganization(t.db, "ООО Повтор-3");
     const device = await addDevice(t.db, "800800802", "ПОВТОР-03", org);
     await seen(device);
-    const limited = service();
+    const limited = service(issuer, limiters(NO_PAIR_LIMIT));
     for (let i = 0; i < DIRECT_PASS_LIMIT; i += 1) await limited.connect(worker, device, {}, null);
     const error = await rejected(limited.connect(worker, device, {}, null));
     expect(error.getStatus()).toBe(429);
@@ -240,7 +258,7 @@ describe("отказы: журнал с причиной, пропуск не п
   });
 
   test("больше 10 выдач в минуту на инженера — 429, через минуту снова можно", async () => {
-    const limited = service();
+    const limited = service(issuer, limiters(NO_PAIR_LIMIT));
     for (let i = 0; i < DIRECT_PASS_LIMIT; i += 1) await limited.connect(worker, pc, {}, null);
     await expectDenied(limited.connect(worker, pc, {}, null), 429, "rate-limited", /подождите/);
     expect(issuer.calls).toHaveLength(DIRECT_PASS_LIMIT);
@@ -250,6 +268,62 @@ describe("отказы: журнал с причиной, пропуск не п
     await seen(pc, clock.now());
     await limited.connect(worker, pc, {}, null);
     await seen(pc);
+  });
+
+  test("больше 3 выдач за 2 минуты на пару «инженер + устройство» — 429, другой ПК и другой инженер не страдают", async () => {
+    const limited = service();
+    for (let i = 0; i < DIRECT_PAIR_LIMIT; i += 1) await limited.connect(worker, pc, {}, null);
+    await expectDenied(
+      limited.connect(worker, pc, {}, null),
+      429,
+      "rate-limited-device",
+      "Слишком часто — подождите минуту или введите пароль",
+    );
+    expect(issuer.calls).toHaveLength(DIRECT_PAIR_LIMIT);
+    await limited.connect(senior, pc, {}, null);
+    await limited.connect(senior, server, {}, null);
+    // Через 2 минуты — снова можно.
+    clock.advance(DIRECT_PAIR_WINDOW_MS + 1);
+    await seen(pc, clock.now());
+    await limited.connect(worker, pc, {}, null);
+    await seen(pc);
+  });
+
+  test("отказ по лимиту пары не занимает попытку в лимите инженера", async () => {
+    const shared = limiters();
+    const limited = service(issuer, shared);
+    for (let i = 0; i < DIRECT_PAIR_LIMIT + 5; i += 1) await limited.connect(worker, pc, {}, null).catch(() => undefined);
+    // Занято только 3 из 10 попыток инженера.
+    expect(shared.perEngineer.isBlocked([`engineer:${worker.id}`])).toBe(false);
+    for (let i = 0; i < DIRECT_PASS_LIMIT - DIRECT_PAIR_LIMIT - 1; i += 1) shared.perEngineer.recordFailure([`engineer:${worker.id}`]);
+    expect(shared.perEngineer.isBlocked([`engineer:${worker.id}`])).toBe(false);
+  });
+
+  test("причина отказа уходит в ответ полем code", async () => {
+    const error = await rejected(service().connect(worker, offline, {}, null));
+    expect(error.getResponse()).toMatchObject({ code: "offline" });
+    issuer.failure = "not-found";
+    vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+    const engine = await rejected(service().connect(worker, pc, {}, null));
+    expect(engine.getResponse()).toMatchObject({ code: "engine-not-found" });
+    vi.restoreAllMocks();
+  });
+
+  test("журнал отказа не записался — в лог, наружу исходный понятный ответ", async () => {
+    const logged = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+    const broken = new Proxy(t.db, {
+      get(target, key, receiver) {
+        if (key === "insert") return () => ({ values: () => Promise.reject(new Error("база недоступна")) });
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    const svc = new DirectConnectService(broken, clock, sessions, issuer, limiters());
+    const error = await rejected(svc.connect(worker, offline, {}, null));
+    expect(error.getStatus()).toBe(409);
+    expect(error.message).toMatch(/не в сети/);
+    expect(logged).toHaveBeenCalledTimes(1);
+    expect(String(logged.mock.calls[0][0])).toMatch(/offline.*база недоступна/s);
+    vi.restoreAllMocks();
   });
 
   describe("сервер соединения не выдал пропуск", () => {
