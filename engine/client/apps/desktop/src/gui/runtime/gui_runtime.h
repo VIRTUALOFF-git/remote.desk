@@ -116,6 +116,13 @@ class GuiRuntime : protected gui_detail::GuiState {
   connect_consent::Queue connect_consent_;
   void ReceiveConnectConsent(const nlohmann::json& message);
   void ReplyConnectConsent(const std::string& request_id, connect_consent::Decision decision);
+  // Пока запрос согласия ждёт ответа, удалённый ввод всех подключённых
+  // инженеров отбрасывается (иначе инженер сам нажмёт «Разрешить»). В службе
+  // очередь только отслеживает запросы, пересланные программе в сеансе.
+  connect_consent::InputGuard consent_input_guard_;
+  bool ConsentBlocksRemoteInput(const std::string& remote_id);
+  void TrackForwardedConnectConsent(const connect_consent::Message& message);
+  void FinishForwardedConnectConsent(const nlohmann::json& reply);
   std::shared_ptr<lan::Session> lan_connecting_;
   bool lan_stopping_ = false;
   bool stopping_ = false;

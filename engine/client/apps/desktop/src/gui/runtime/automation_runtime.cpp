@@ -53,6 +53,11 @@ void GuiRuntime::HandleAutomation(const std::string& remote_id,
       automation_tasks_.push_back([this, source, remote_id, arguments, reply, deadline] {
         if (std::chrono::steady_clock::now() > deadline) { reply(false, "REQUEST_EXPIRED"); return; }
         if (ControllerEvents(remote_id) != source || !IsAuthorizedController(remote_id)) return;
+        // VIRTUALOFF: управление окнами тоже могло бы нажать «Разрешить».
+        if (connect_consent_.BlocksInput(connect_consent::Queue::Clock::now())) {
+          reply(false, "CONSENT_PENDING");
+          return;
+        }
         try { reply(true, desktop_automation_.Execute(remote_id, arguments)); }
         catch (const std::exception& error) {
           const std::string code = error.what();

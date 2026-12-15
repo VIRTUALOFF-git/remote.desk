@@ -785,6 +785,13 @@ void PeerEventHandler::OnReceiveDataBuffer(
 InputOutcome GuiRuntime::ApplyRemoteInput(const std::string& remote_id,
                                   const RemoteAction& remote_action) {
   if (!IsAuthorizedController(remote_id)) return InputOutcome::ignored;
+  // VIRTUALOFF: пока открыто окно согласия, ввод инженеров не применяется.
+  const bool consent_sensitive = remote_action.type == ControlType::mouse ||
+                                 remote_action.type == ControlType::keyboard ||
+                                 remote_action.type == ControlType::keyboard_state ||
+                                 remote_action.type == ControlType::text_input ||
+                                 remote_action.type == ControlType::touch_frame;
+  if (consent_sensitive && ConsentBlocksRemoteInput(remote_id)) return InputOutcome::ignored;
   if (remote_action.type == ControlType::mouse && remote_action.m.relative &&
       !HostSupportsRelativeMouse())
     return InputOutcome::ignored;

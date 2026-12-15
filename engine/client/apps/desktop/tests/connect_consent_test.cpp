@@ -194,6 +194,48 @@ bool FormatsWindowText() {
   return ok;
 }
 
+bool BlocksInputWhilePending() {
+  bool ok = true;
+  Queue queue;
+  const auto start = Clock::now();
+  ok &= Expect(!queue.BlocksInput(start), "no request, remote input goes through");
+  queue.Offer(MakeRequest(kId, 30), start);
+  ok &= Expect(queue.BlocksInput(start), "pending request blocks remote input");
+  queue.Decide(kId, Decision::allow, start);
+  ok &= Expect(!queue.BlocksInput(start), "answer unblocks remote input");
+
+  queue.Offer(MakeRequest(kOtherId, 30), start);
+  ok &= Expect(queue.Cancel(kOtherId) && !queue.BlocksInput(start), "cancel unblocks remote input");
+
+  Queue timed;
+  timed.Offer(MakeRequest(kId, 5), start);
+  ok &= Expect(timed.BlocksInput(start + std::chrono::seconds(4)), "blocked until timeout");
+  ok &= Expect(!timed.BlocksInput(start + std::chrono::seconds(5)), "timeout unblocks remote input");
+
+  Queue two;
+  two.Offer(MakeRequest(kId), start);
+  two.Offer(MakeRequest(kOtherId), start);
+  two.Decide(kId, Decision::deny, start);
+  ok &= Expect(two.BlocksInput(start), "next queued request keeps input blocked");
+  return ok;
+}
+
+bool GuardReleasesOncePerController() {
+  bool ok = true;
+  InputGuard guard;
+  const std::string a = "engineer-a", b = "engineer-b";
+  ok &= Expect(guard.Check(a, false) == InputGuard::Verdict::apply, "input applies without request");
+  ok &= Expect(guard.Check(a, true) == InputGuard::Verdict::release,
+               "first blocked event releases held keys and buttons");
+  ok &= Expect(guard.Check(a, true) == InputGuard::Verdict::drop, "later events are dropped");
+  ok &= Expect(guard.Check(b, true) == InputGuard::Verdict::release,
+               "every connected engineer is blocked and released");
+  ok &= Expect(guard.Check(a, false) == InputGuard::Verdict::apply, "input applies after answer");
+  ok &= Expect(guard.Check(b, true) == InputGuard::Verdict::release,
+               "a new request releases again");
+  return ok;
+}
+
 }  // namespace
 
 int main() {
@@ -207,6 +249,8 @@ int main() {
   ok &= QueueCancelsAndOrders();
   ok &= QueueLimitsPending();
   ok &= FormatsWindowText();
+  ok &= BlocksInputWhilePending();
+  ok &= GuardReleasesOncePerController();
   if (!ok) return 1;
   std::cout << "connect_consent_test: OK\n";
   return 0;

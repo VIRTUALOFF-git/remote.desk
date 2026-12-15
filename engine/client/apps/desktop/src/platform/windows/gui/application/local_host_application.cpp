@@ -506,6 +506,8 @@ void GuiApplication::TickLocalHost() {
           // VIRTUALOFF: ответ пользователя на запрос согласия (окно в его сеансе).
           const bool consent_reply = type == connect_consent::kMessageType &&
               request.value("action", Json{}) == "reply";
+          // Ответ закрыл окно: служба снова применяет ввод инженеров.
+          if (consent_reply) FinishForwardedConnectConsent(request);
           if (IdConnectionsAllowed() && HasRegistration() &&
               (type == "recent_connections_presence" || type == "announcements_list" ||
                type == "device_invite" || consent_reply))

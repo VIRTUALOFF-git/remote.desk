@@ -5,6 +5,7 @@
 #ifndef _CONNECT_CONSENT_H_
 #define _CONNECT_CONSENT_H_
 
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <deque>
@@ -13,6 +14,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 
 namespace virtualoff {
 namespace connect_consent {
@@ -86,6 +88,11 @@ class Queue {
   std::optional<std::string> Decide(const std::string& id, Decision decision,
                                     Clock::time_point now);
   size_t Pending() const;
+  // true — есть запрос, ждущий ответа (окно согласия открыто): удалённый ввод
+  // от всех подключённых инженеров применять нельзя, иначе инженер сам нажмёт
+  // «Разрешить». Просроченные запросы снимаются. Вызывается на каждое событие
+  // ввода, поэтому без ожидающих запросов замок не берётся.
+  bool BlocksInput(Clock::time_point now);
 
  private:
   struct Entry {
@@ -95,10 +102,25 @@ class Queue {
   void ExpireLocked(Clock::time_point now);
   void RememberLocked(const std::string& id);
   bool KnownLocked(const std::string& id) const;
+  void PublishLocked() { has_pending_.store(!pending_.empty(), std::memory_order_release); }
 
   mutable std::mutex mutex_;
   std::deque<Entry> pending_;
   std::deque<std::string> finished_;
+  std::atomic<bool> has_pending_{false};
+};
+
+// Решение по одному событию удалённого ввода, пока идёт запрос согласия.
+// При первом отброшенном событии инженера нужно отпустить зажатые им клавиши
+// и кнопки мыши, иначе их отпускание потеряется. Потокобезопасно.
+class InputGuard {
+ public:
+  enum class Verdict { apply, drop, release };
+  Verdict Check(const std::string& controller, bool consent_pending);
+
+ private:
+  std::mutex mutex_;
+  std::unordered_set<std::string> released_;
 };
 
 }  // namespace connect_consent

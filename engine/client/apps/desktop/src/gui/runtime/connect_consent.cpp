@@ -176,6 +176,7 @@ Queue::OfferResult Queue::Offer(const Request& request, Clock::time_point now) {
   const int seconds = std::clamp(request.timeout_seconds, 1, kMaxTimeoutSeconds);
   pending_.push_back({request, now + std::chrono::seconds(seconds)});
   pending_.back().request.timeout_seconds = seconds;
+  PublishLocked();
   return OfferResult::accepted;
 }
 
@@ -190,6 +191,7 @@ bool Queue::Cancel(const std::string& id) {
   }
   pending_.erase(found);
   RememberLocked(id);
+  PublishLocked();
   return true;
 }
 
@@ -216,6 +218,7 @@ std::optional<std::string> Queue::Decide(const std::string& id, Decision decisio
   if (found == pending_.end()) return std::nullopt;
   pending_.erase(found);
   RememberLocked(id);
+  PublishLocked();
   return ReplyWire(id, decision);
 }
 
@@ -224,14 +227,22 @@ size_t Queue::Pending() const {
   return pending_.size();
 }
 
+bool Queue::BlocksInput(Clock::time_point now) {
+  if (!has_pending_.load(std::memory_order_acquire)) return false;
+  std::lock_guard lock(mutex_);
+  ExpireLocked(now);
+  return !pending_.empty();
+}
+
 void Queue::ExpireLocked(Clock::time_point now) {
   while (true) {
     const auto expired = std::find_if(pending_.begin(), pending_.end(),
                                       [&](const Entry& entry) { return entry.deadline <= now; });
-    if (expired == pending_.end()) return;
+    if (expired == pending_.end()) break;
     RememberLocked(expired->request.id);
     pending_.erase(expired);
   }
+  PublishLocked();
 }
 
 void Queue::RememberLocked(const std::string& id) {
@@ -243,6 +254,15 @@ bool Queue::KnownLocked(const std::string& id) const {
   return std::any_of(pending_.begin(), pending_.end(),
                      [&](const Entry& entry) { return entry.request.id == id; }) ||
          std::find(finished_.begin(), finished_.end(), id) != finished_.end();
+}
+
+InputGuard::Verdict InputGuard::Check(const std::string& controller, bool consent_pending) {
+  std::lock_guard lock(mutex_);
+  if (!consent_pending) {
+    released_.clear();
+    return Verdict::apply;
+  }
+  return released_.insert(controller).second ? Verdict::release : Verdict::drop;
 }
 
 }  // namespace connect_consent
