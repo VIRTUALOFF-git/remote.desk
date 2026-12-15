@@ -7,6 +7,7 @@ import { hashPassword } from "../src/auth/password";
 import { createApp } from "../src/create-app";
 import { devices, engineers, journal } from "../src/db/schema";
 import { ENGINE_PASS_ISSUER, EnginePassClient, type EnginePassIssuer } from "../src/devices/engine-sync/engine-pass-client";
+import { ConsentWatcher, ENGINE_PASS_STATE_READER } from "../src/sessions/consent-watcher";
 import { testConfig } from "./config";
 import { createTestDb, type TestDb } from "./db";
 import { addDevice, addOrganization } from "./fixtures";
@@ -22,9 +23,14 @@ let unassigned: string;
 const issued: string[] = [];
 
 const fakeIssuer: EnginePassIssuer = {
-  issuePass: async (engineId) => {
+  issuePass: async (engineId, options) => {
     issued.push(engineId);
-    return { code: CODE, expiresAt: new Date(Date.now() + 120_000), passId: "pass-e2e" };
+    return {
+      code: CODE,
+      expiresAt: new Date(Date.now() + 120_000),
+      passId: "pass-e2e",
+      consentRequired: options?.consentEngineer !== undefined,
+    };
   },
 };
 
@@ -73,6 +79,7 @@ test("привязанный ПК: пропуск и сеанс, код толь
       pass: `invite:${CODE}`,
       expiresAt: expect.any(String),
       session: { deviceId: bound, deviceName: "БУХ-01", organizationName: "Ромашка", engineerName: "Иван", ticket: "SD-42" },
+      consentRequired: false,
     },
   });
   expect(issued).toEqual(["100200300"]);
@@ -99,6 +106,14 @@ test("тело можно не присылать; повтор при неза�
     error: "Слишком часто — подождите минуту или введите пароль",
     code: "rate-limited-device",
   });
+});
+
+test("у ПК «всегда спрашивать» — в ответе consentRequired: true", async () => {
+  const org = await addOrganization(t.db, "Строгий клиент");
+  const strict = await addDevice(t.db, "100200301", "КАССА-01", org);
+  await t.db.update(devices).set({ lastSeenAt: new Date(), consentOverride: "ask" }).where(eq(devices.id, strict));
+  const res = await request(app.getHttpServer()).post(`/api/devices/${strict}/connect`).set("Cookie", cookie).expect(201);
+  expect(res.body.data.consentRequired).toBe(true);
 });
 
 test("не привязан — 403 с понятным текстом", async () => {
@@ -131,6 +146,8 @@ test("без служебного ключа в настройках — 503", a
       .send({})
       .expect(503);
     expect(res.body.error).toContain("выключено на сервере");
+    // Без ключа и проверка согласия выключена.
+    await expect(plain.get(ConsentWatcher).runOnce()).resolves.toBeNull();
   } finally {
     await plain.close();
   }
@@ -144,6 +161,7 @@ test("с ключом в настройках поднимается насто�
   );
   try {
     expect(configured.get(ENGINE_PASS_ISSUER)).toBeInstanceOf(EnginePassClient);
+    expect(configured.get(ENGINE_PASS_STATE_READER)).toBeInstanceOf(EnginePassClient);
   } finally {
     await configured.close();
   }

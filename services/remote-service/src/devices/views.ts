@@ -1,10 +1,17 @@
-import type { devices, organizations } from "../db/schema";
+import type { ConsentOverride, devices, organizations } from "../db/schema";
 
 /** Устройство «в сети», если отмечалось не раньше чем 2 минуты назад. */
 export const ONLINE_WINDOW_MS = 2 * 60 * 1000;
 
 export function onlineSince(now: Date): Date {
   return new Date(now.getTime() - ONLINE_WINDOW_MS);
+}
+
+/** Итог для ПК: спрашивать ли разрешение у пользователя при прямом подключении. */
+export function resolveAskConsent(override: ConsentOverride, organizationAskConsent: boolean | null): boolean {
+  if (override === "ask") return true;
+  if (override === "skip") return false;
+  return organizationAskConsent === true;
 }
 
 export function isOnline(lastSeenAt: Date | null, now: Date): boolean {
@@ -19,6 +26,7 @@ export interface OrganizationView {
   readonly name: string;
   readonly source: OrganizationRow["source"];
   readonly consentMode: OrganizationRow["consentMode"];
+  readonly askConsent: boolean;
   readonly archived: boolean;
   readonly devices: number;
   readonly online: number;
@@ -46,6 +54,9 @@ export interface DeviceView {
   readonly source: DeviceRow["source"];
   readonly online: boolean;
   readonly lastSeenAt: string | null;
+  readonly consentOverride: ConsentOverride;
+  /** Вычисленный итог: спрашивать ли разрешение при прямом подключении. */
+  readonly askConsent: boolean;
 }
 
 export interface Counts {
@@ -61,6 +72,7 @@ export function toOrganizationView(row: OrganizationRow, counts: Counts): Organi
     name: row.name,
     source: row.source,
     consentMode: row.consentMode,
+    askConsent: row.askConsent,
     archived: row.archived,
     devices: counts.devices,
     online: counts.online,
@@ -71,6 +83,7 @@ export interface DeviceWithNames {
   readonly device: DeviceRow;
   readonly organizationName: string | null;
   readonly groupName: string | null;
+  readonly organizationAskConsent: boolean | null;
 }
 
 export function toDeviceView(row: DeviceWithNames, now: Date): DeviceView {
@@ -90,5 +103,7 @@ export function toDeviceView(row: DeviceWithNames, now: Date): DeviceView {
     source: d.source,
     online: isOnline(d.lastSeenAt, now),
     lastSeenAt: d.lastSeenAt?.toISOString() ?? null,
+    consentOverride: d.consentOverride,
+    askConsent: resolveAskConsent(d.consentOverride, row.organizationAskConsent),
   };
 }

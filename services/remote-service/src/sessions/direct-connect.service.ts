@@ -10,14 +10,15 @@ import {
 import { and, desc, eq, isNull } from "drizzle-orm";
 import type { CurrentEngineer } from "../auth/auth.service";
 import type { LoginLimiter } from "../auth/login-limiter";
-import { devices, organizations, remoteSessions } from "../db/schema";
+import { type ConsentOverride, devices, directPasses, organizations, remoteSessions } from "../db/schema";
 import type { Clock, Db } from "../db/types";
 import {
   type EnginePassFailure,
   EnginePassError,
   type EnginePassIssuer,
+  type IssuePassOptions,
 } from "../devices/engine-sync/engine-pass-client";
-import { isOnline } from "../devices/views";
+import { isOnline, resolveAskConsent } from "../devices/views";
 import { appendJournal } from "../journal/journal";
 import { type SessionView, selectSession } from "./session-view";
 import { type SessionsService, UNATTENDED_DENY_MESSAGES, unattendedDenyReason } from "./sessions.service";
@@ -47,6 +48,8 @@ export interface DirectConnectResult {
   readonly pass: string;
   readonly expiresAt: string;
   readonly session: SessionView;
+  /** На ПК появится окно «Разрешить / Отклонить» — консоль показывает «Ждём разрешения». */
+  readonly consentRequired: boolean;
 }
 
 const BY_ID_AND_PASSWORD = "подключайтесь по ID и паролю";
@@ -86,6 +89,13 @@ const denied = {
   rateLimited: () => new Denied("rate-limited", TooManyRequests, "Слишком много подключений за минуту — подождите немного"),
   deviceRateLimited: () =>
     new Denied("rate-limited-device", TooManyRequests, "Слишком часто — подождите минуту или введите пароль"),
+  // Старый сервер соединения не умеет спрашивать согласие — без окна на ПК пускать нельзя.
+  consentUnsupported: () =>
+    new Denied(
+      "engine-consent-unsupported",
+      ConflictException,
+      `Сервер соединения не умеет спрашивать разрешение у пользователя ПК — ${BY_ID_AND_PASSWORD}`,
+    ),
 };
 
 const ENGINE_DENIALS: Readonly<Record<EnginePassFailure, readonly [ExceptionClass, string]>> = {
@@ -105,6 +115,8 @@ interface DeviceForDirect {
   readonly organizationId: string | null;
   readonly archived: boolean | null;
   readonly consentMode: "always" | "unattended-servers" | null;
+  readonly consentOverride: ConsentOverride;
+  readonly organizationAskConsent: boolean | null;
 }
 
 /**
@@ -128,7 +140,9 @@ export class DirectConnectService {
     const unattended = input.unattended === true || device.kind === "server";
     try {
       const issuer = this.check(engineer, deviceId, device, unattended);
-      const pass = await this.issue(issuer, device.engineId);
+      const askConsent = resolveAskConsent(device.consentOverride, device.organizationAskConsent);
+      const pass = await this.issue(issuer, device.engineId, askConsent ? { consentEngineer: engineer.name } : undefined);
+      if (askConsent && !pass.consentRequired) throw denied.consentUnsupported();
       return await this.db.transaction(async (tx) => {
         // Свой незакрытый сеанс с этим ПК — новый пропуск в него, второй сеанс не открываем.
         const [open] = await tx
@@ -143,15 +157,37 @@ export class DirectConnectService {
         const session = reused
           ? await selectSession(tx, open.id)
           : await this.sessions.openInTx(tx, engineer, { deviceId, ticket: input.ticket, unattended }, ip);
+        // По этой строке фоновая проверка узнаёт у сервера соединения итог запроса согласия.
+        await tx.insert(directPasses).values({
+          passId: pass.passId,
+          sessionId: session.id,
+          deviceId,
+          engineerId: engineer.id,
+          consentRequired: pass.consentRequired,
+          issuedAt: this.clock.now(),
+        });
         await appendJournal(tx, {
           engineerId: engineer.id,
           action: "device.direct_pass_issued",
           targetType: "device",
           targetId: deviceId,
-          details: { sessionId: session.id, passId: pass.passId, expiresAt: pass.expiresAt.toISOString(), unattended, reused },
+          details: {
+            sessionId: session.id,
+            passId: pass.passId,
+            expiresAt: pass.expiresAt.toISOString(),
+            unattended,
+            reused,
+            consentRequired: pass.consentRequired,
+          },
           ip,
         });
-        return { engineId: device.engineId, pass: `invite:${pass.code}`, expiresAt: pass.expiresAt.toISOString(), session };
+        return {
+          engineId: device.engineId,
+          pass: `invite:${pass.code}`,
+          expiresAt: pass.expiresAt.toISOString(),
+          session,
+          consentRequired: pass.consentRequired,
+        };
       });
     } catch (error) {
       if (!(error instanceof Denied)) throw error;
@@ -187,6 +223,8 @@ export class DirectConnectService {
         organizationId: devices.organizationId,
         archived: organizations.archived,
         consentMode: organizations.consentMode,
+        consentOverride: devices.consentOverride,
+        organizationAskConsent: organizations.askConsent,
       })
       .from(devices)
       .leftJoin(organizations, eq(organizations.id, devices.organizationId))
@@ -218,9 +256,9 @@ export class DirectConnectService {
     this.limiters.perDevice.recordFailure(pairKey);
   }
 
-  private async issue(issuer: EnginePassIssuer, engineId: string) {
+  private async issue(issuer: EnginePassIssuer, engineId: string, options: IssuePassOptions | undefined) {
     try {
-      return await issuer.issuePass(engineId);
+      return await issuer.issuePass(engineId, options);
     } catch (error) {
       if (!(error instanceof EnginePassError)) throw error;
       // В тексте ошибки клиента нет ни ключа, ни кода — его можно в лог.

@@ -4,12 +4,13 @@ import { createTestDb, type TestDb } from "../../test/db";
 import { addDevice, addEngineer, addOrganization, testClock } from "../../test/fixtures";
 import type { CurrentEngineer } from "../auth/auth.service";
 import { LoginLimiter } from "../auth/login-limiter";
-import { devices, journal, organizations, remoteSessions } from "../db/schema";
+import { devices, directPasses, journal, organizations, remoteSessions } from "../db/schema";
 import {
   type EnginePass,
   type EnginePassFailure,
   EnginePassError,
   type EnginePassIssuer,
+  type IssuePassOptions,
 } from "../devices/engine-sync/engine-pass-client";
 import {
   DIRECT_PAIR_LIMIT,
@@ -28,12 +29,21 @@ const CODE = "Xy7Kp2Qz";
 /** Подделка сервера соединения: выдаёт пропуск или падает с заданной причиной. */
 class FakeIssuer implements EnginePassIssuer {
   calls: string[] = [];
+  options: Array<IssuePassOptions | undefined> = [];
   failure: EnginePassFailure | null = null;
+  /** Старый сервер соединения: о согласии не знает и consent_required не присылает. */
+  ignoresConsent = false;
 
-  async issuePass(engineId: string): Promise<EnginePass> {
+  async issuePass(engineId: string, options?: IssuePassOptions): Promise<EnginePass> {
     this.calls.push(engineId);
+    this.options.push(options);
     if (this.failure !== null) throw new EnginePassError(this.failure, `сбой ${this.failure}`);
-    return { code: CODE, expiresAt: new Date(NOW.getTime() + 120_000), passId: `pass-${this.calls.length}` };
+    return {
+      code: CODE,
+      expiresAt: new Date(NOW.getTime() + 120_000),
+      passId: `pass-${this.calls.length}`,
+      consentRequired: !this.ignoresConsent && options?.consentEngineer !== undefined,
+    };
   }
 }
 
@@ -113,6 +123,51 @@ afterAll(() => t.close());
 beforeEach(() => {
   issuer = new FakeIssuer();
   clock.set(NOW);
+});
+
+describe("согласие пользователя ПК", () => {
+  async function consentPc(engineId: string, orgAsk: boolean, override: "inherit" | "ask" | "skip") {
+    const org = await addOrganization(t.db, `ООО Согласие ${engineId}`);
+    await t.db.update(organizations).set({ askConsent: orgAsk }).where(eq(organizations.id, org));
+    const device = await addDevice(t.db, engineId, `ПК-${engineId}`, org);
+    await t.db.update(devices).set({ consentOverride: override }).where(eq(devices.id, device));
+    await seen(device);
+    return device;
+  }
+
+  test.each([
+    [false, "inherit", false],
+    [true, "inherit", true],
+    [false, "ask", true],
+    [true, "skip", false],
+  ] as const)("клиент спрашивает=%s, у ПК %s → спрашивать=%s", async (orgAsk, override, expected) => {
+    const device = await consentPc(`91${Number(orgAsk)}${override}`, orgAsk, override);
+    const result = await service().connect(worker, device, {}, null);
+    expect(result.consentRequired).toBe(expected);
+    expect(issuer.options.at(-1)).toEqual(expected ? { consentEngineer: "Иван Рабочий" } : undefined);
+    expect((await lastJournal()).details).toMatchObject({ consentRequired: expected });
+    const [row] = await t.db.select().from(directPasses).where(eq(directPasses.sessionId, result.session.id));
+    expect(row).toMatchObject({
+      passId: "pass-1",
+      deviceId: device,
+      engineerId: worker.id,
+      consentRequired: expected,
+      consentResult: null,
+      issuedAt: NOW,
+    });
+  });
+
+  test("сервер соединения не умеет спрашивать — отказ 409, сеанса нет, причина в журнале", async () => {
+    const device = await consentPc("920920920", true, "inherit");
+    issuer.ignoresConsent = true;
+    const before = await sessionCount();
+    const error = await rejected(service().connect(worker, device, {}, null));
+    expect(error.getStatus()).toBe(409);
+    expect(error.getResponse()).toMatchObject({ code: "engine-consent-unsupported" });
+    expect(String((error.getResponse() as { message: string }).message)).toContain("ID и паролю");
+    expect(await sessionCount()).toBe(before);
+    expect(await lastJournal()).toMatchObject({ action: "device.direct_pass_denied", details: { reason: "engine-consent-unsupported" } });
+  });
 });
 
 describe("выдача пропуска", () => {

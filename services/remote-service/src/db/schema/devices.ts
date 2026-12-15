@@ -19,6 +19,9 @@ export const consentMode = pgEnum("consent_mode", ["always", "unattended-servers
 export const deviceKind = pgEnum("device_kind", ["workstation", "server"]);
 export const deviceSource = pgEnum("device_source", ["agent", "manual"]);
 
+export const CONSENT_OVERRIDES = ["inherit", "ask", "skip"] as const;
+export type ConsentOverride = (typeof CONSENT_OVERRIDES)[number];
+
 /** Организации-клиенты. Записи из Service Desk будут правиться только там (на будущее). */
 export const organizations = pgTable("organizations", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -26,6 +29,8 @@ export const organizations = pgTable("organizations", {
   source: organizationSource("source").notNull().default("own"),
   externalId: text("external_id"),
   consentMode: consentMode("consent_mode").notNull().default("always"),
+  /** Спрашивать разрешение у пользователя ПК при прямом подключении (без пароля). */
+  askConsent: boolean("ask_consent").notNull().default(false),
   archived: boolean("archived").notNull().default(false),
   createdAt: createdAt(),
 });
@@ -67,9 +72,12 @@ export const devices = pgTable(
     source: deviceSource("source").notNull().default("agent"),
     externalId: text("external_id"),
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+    /** Согласие пользователя ПК: ask — всегда спрашивать, skip — нет, inherit — как у организации. */
+    consentOverride: text("consent_override").$type<ConsentOverride>().notNull().default("inherit"),
     createdAt: createdAt(),
   },
   (table) => [
+    check("devices_consent_override_check", sql`${table.consentOverride} IN ('ask', 'skip', 'inherit')`),
     foreignKey({
       name: "devices_group_same_org_fk",
       columns: [table.groupId, table.organizationId],

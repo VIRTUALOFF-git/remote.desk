@@ -16,6 +16,12 @@ test("миграции применяются и включают запрет �
     await db.insert(schema.journal).values({ action: "test.added" });
     await expect(db.update(schema.journal).set({ action: "подмена" })).rejects.toThrow(/только дополнять/);
     await expect(db.execute(sql`TRUNCATE journal`)).rejects.toThrow(/только дополнять/);
+    // 0002: настройки согласия и пропуска прямого подключения.
+    const [org] = await db.insert(schema.organizations).values({ name: "Ромашка" }).returning();
+    expect(org.askConsent).toBe(false);
+    const [device] = await db.insert(schema.devices).values({ engineId: "1", name: "ПК" }).returning();
+    expect(device.consentOverride).toBe("inherit");
+    await expect(db.select().from(schema.directPasses)).resolves.toEqual([]);
   } finally {
     await client.close();
   }

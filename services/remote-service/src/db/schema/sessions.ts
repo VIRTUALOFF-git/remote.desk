@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, index, integer, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, index, integer, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { engineers } from "./core";
 import { devices } from "./devices";
 
@@ -53,5 +53,43 @@ export const remoteSessions = pgTable(
     index("remote_sessions_started_idx").on(table.startedAt),
     index("remote_sessions_device_idx").on(table.deviceId),
     index("remote_sessions_engineer_idx").on(table.engineerId),
+  ],
+);
+
+/** Итоги ожидания согласия пользователя ПК (expired — пропуск так и не предъявили). */
+export const CONSENT_RESULTS = ["allowed", "denied", "timeout", "unsupported", "expired"] as const;
+export type ConsentResult = (typeof CONSENT_RESULTS)[number];
+
+/**
+ * Выданные пропуска прямого подключения (сам код не хранится — только номер пропуска у сервера соединения).
+ * По строкам с `consent_required` и без итога фоновая проверка спрашивает у сервера соединения, чем кончилось.
+ */
+export const directPasses = pgTable(
+  "direct_passes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    passId: text("pass_id").notNull(),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => remoteSessions.id),
+    deviceId: uuid("device_id")
+      .notNull()
+      .references(() => devices.id),
+    engineerId: uuid("engineer_id")
+      .notNull()
+      .references(() => engineers.id),
+    consentRequired: boolean("consent_required").notNull().default(false),
+    issuedAt: timestamp("issued_at", { withTimezone: true }).notNull().defaultNow(),
+    consentResult: text("consent_result").$type<ConsentResult>(),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+  },
+  (table) => [
+    check(
+      "direct_passes_consent_result_check",
+      sql`${table.consentResult} IS NULL OR ${table.consentResult} IN ('allowed', 'denied', 'timeout', 'unsupported', 'expired')`,
+    ),
+    // Только ждущие итога: их и перебирает фоновая проверка.
+    index("direct_passes_pending_idx").on(table.issuedAt).where(sql`${table.consentRequired} AND ${table.consentResult} IS NULL`),
+    index("direct_passes_session_idx").on(table.sessionId),
   ],
 );

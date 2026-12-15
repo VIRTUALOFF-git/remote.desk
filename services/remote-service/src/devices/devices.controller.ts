@@ -16,6 +16,7 @@ import type { CurrentEngineer as Engineer } from "../auth/auth.service";
 import { type AuthedRequest, CurrentEngineer, Requires } from "../auth/decorators";
 import { can } from "../auth/roles";
 import { ok, ZodPipe } from "../common/api";
+import { CONSENT_OVERRIDES } from "../db/schema";
 import { DevicesService } from "./devices.service";
 import { type Actor, OrganizationsService } from "./organizations.service";
 
@@ -30,7 +31,12 @@ const idPipe = new ZodPipe(id);
 const nameBody = z.object({ name });
 
 const organizationPatch = z
-  .object({ name: name.optional(), archived: z.boolean().optional(), consentMode: z.enum(["always", "unattended-servers"]).optional() })
+  .object({
+    name: name.optional(),
+    archived: z.boolean().optional(),
+    consentMode: z.enum(["always", "unattended-servers"]).optional(),
+    askConsent: z.boolean().optional(),
+  })
   .refine(notEmpty, NOTHING_TO_CHANGE);
 
 const deviceQuery = z.object({
@@ -51,8 +57,19 @@ const deviceCreate = z.object({
 });
 
 const devicePatch = z
-  .object({ name: name.optional(), organizationId: id.nullable().optional(), groupId: id.nullable().optional(), kind: kind.optional() })
+  .object({
+    name: name.optional(),
+    organizationId: id.nullable().optional(),
+    groupId: id.nullable().optional(),
+    kind: kind.optional(),
+    consentOverride: z.enum(CONSENT_OVERRIDES).optional(),
+  })
   .refine(notEmpty, NOTHING_TO_CHANGE);
+
+/** Настройки согласия — политика безопасности: менять может только администратор. */
+function requirePolicies(engineer: Engineer, touchesPolicy: boolean): void {
+  if (touchesPolicy && !can(engineer.role, "manage-policies")) throw new ForbiddenException("Недостаточно прав");
+}
 
 const actorOf = (engineer: Engineer, request: AuthedRequest): Actor => ({ engineerId: engineer.id, ip: request.ip ?? null });
 
@@ -84,10 +101,7 @@ export class OrganizationsController {
     @CurrentEngineer() engineer: Engineer,
     @Req() request: AuthedRequest,
   ) {
-    // Правило согласия — политика безопасности: менять может только администратор.
-    if (body.consentMode !== undefined && !can(engineer.role, "manage-policies")) {
-      throw new ForbiddenException("Недостаточно прав");
-    }
+    requirePolicies(engineer, body.consentMode !== undefined || body.askConsent !== undefined);
     return ok(await this.organizations.update(orgId, body, actorOf(engineer, request)));
   }
 
@@ -155,6 +169,7 @@ export class DevicesController {
     @CurrentEngineer() engineer: Engineer,
     @Req() request: AuthedRequest,
   ) {
+    requirePolicies(engineer, body.consentOverride !== undefined);
     return ok(await this.devices.update(deviceId, body, actorOf(engineer, request)));
   }
 }

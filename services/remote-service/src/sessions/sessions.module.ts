@@ -12,6 +12,7 @@ import {
   REDEEM_WINDOW_MS,
 } from "../quick-codes/quick-codes.service";
 import { SessionAutoCloser } from "./auto-closer";
+import { ConsentWatcher, ENGINE_PASS_STATE_READER } from "./consent-watcher";
 import { DirectConnectController } from "./direct-connect.controller";
 import {
   DIRECT_PAIR_LIMIT,
@@ -27,7 +28,7 @@ import { SessionsService } from "./sessions.service";
 
 /**
  * Сеансы, прямое подключение к привязанным ПК (`POST /devices/:id/connect`),
- * коды быстрого подключения, чтение журнала. DB, CLOCK, APP_CONFIG — из CoreModule.
+ * проверка итогов согласия пользователя ПК, коды быстрого подключения, чтение журнала. DB, CLOCK, APP_CONFIG — из CoreModule.
  */
 @Module({
   controllers: [SessionsController, QuickCodesController, JournalController, DirectConnectController],
@@ -43,6 +44,16 @@ import { SessionsService } from "./sessions.service";
       },
       inject: [APP_CONFIG],
     },
+    {
+      provide: ENGINE_PASS_STATE_READER,
+      // Тот же адрес и ключ, что у выдачи пропусков; нет их — проверка согласия выключена (null).
+      useFactory: (config: AppConfig) => {
+        const engine = enginePass(config);
+        return engine === null ? null : new EnginePassClient(engine);
+      },
+      inject: [APP_CONFIG],
+    },
+    ConsentWatcher,
     {
       provide: DIRECT_PASS_LIMITERS,
       useFactory: (clock: Clock): DirectPassLimiters => {
