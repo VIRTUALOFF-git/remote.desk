@@ -257,3 +257,53 @@ test("connect узнаёт, что подключение идёт по проп
   }
   assert.deepEqual(seen, [true, false]);
 });
+
+// Нажатие «Подключиться» по пропуску: старая ошибка формы сбрасывается до нажатия
+// (иначе новая ошибка с тем же видом могла бы пройти незамеченной), а сам пропуск
+// после нажатия в поле не остаётся.
+const { pressConnect } = require("../prefill.js");
+
+function clickCounter(onClick) {
+  return { clicks: 0, click() { this.clicks += 1; onClick?.(); } };
+}
+
+test("по пропуску: старая ошибка сброшена до нажатия, после нажатия поле пароля пустое", () => {
+  const form = passForm();
+  form.pwdInput.value = "invite:AB23CD45";
+  const fb = fakeFeedback();
+  fb.feedback.dataset.tone = "error";
+  let seenAtClick = null;
+  const button = clickCounter(() => {
+    seenAtClick = { tone: fb.feedback.dataset.tone, pwd: form.pwdInput.value };
+  });
+  pressConnect(button, { isPass: true, feedback: fb.feedback, pwdInput: form.pwdInput, Observer: fb.Observer });
+  assert.equal(button.clicks, 1);
+  assert.deepEqual(seenAtClick, { tone: undefined, pwd: "invite:AB23CD45" }, "форма успевает прочитать пропуск при нажатии");
+  assert.equal(form.pwdInput.value, "", "пропуск в DOM не держим");
+  assert.equal(fb.watching(), true, "следим за ошибкой входа");
+  form.row.hidden = true;
+  fb.say("error");
+  assert.equal(form.row.hidden, false, "новая ошибка возвращает поле пароля");
+});
+
+test("с обычным паролем ничего не стираем и за ошибкой не следим", () => {
+  const form = passForm();
+  form.pwdInput.value = "ab12cd";
+  const fb = fakeFeedback();
+  fb.feedback.dataset.tone = "error";
+  const button = clickCounter();
+  pressConnect(button, { isPass: false, feedback: fb.feedback, pwdInput: form.pwdInput, Observer: fb.Observer });
+  assert.equal(button.clicks, 1);
+  assert.equal(form.pwdInput.value, "ab12cd");
+  assert.equal(fb.feedback.dataset.tone, "error");
+  assert.equal(fb.watching(), false);
+});
+
+test("без поля обратной связи по пропуску всё равно нажимает и стирает пропуск", () => {
+  const form = passForm();
+  form.pwdInput.value = "invite:AB23CD45";
+  const button = clickCounter();
+  pressConnect(button, { isPass: true, feedback: null, pwdInput: form.pwdInput, Observer: null });
+  assert.equal(button.clicks, 1);
+  assert.equal(form.pwdInput.value, "");
+});

@@ -93,6 +93,20 @@
     observer.observe(feedback, { attributes: true, attributeFilter: ["data-tone"] });
   }
 
+  /**
+   * Нажимает «Подключиться». По пропуску: старую ошибку формы сбрасываем до нажатия,
+   * чтобы restoreOnFailure заметил новую; следить начинаем тоже до нажатия (ошибка может
+   * появиться сразу). Форма читает пропуск при нажатии, после — в поле его не держим.
+   */
+  function pressConnect(button, { isPass, feedback, pwdInput, Observer }) {
+    if (isPass) {
+      if (feedback?.dataset) delete feedback.dataset.tone;
+      restoreOnFailure(feedback, pwdInput, Observer);
+    }
+    button.click();
+    if (isPass && pwdInput) pwdInput.value = "";
+  }
+
   function applyPrefill(search, idInput, pwdInput, makeEvent, { storage = null, now = 0, connect = null } = {}) {
     const id = readPrefillId(search);
     if (!id || !idInput) return false;
@@ -113,7 +127,16 @@
   }
 
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { readPrefillId, readHandoff, whenEnabled, applyPrefill, restoreOnFailure, HANDOFF_KEY, HANDOFF_TTL_MS };
+    module.exports = {
+      readPrefillId,
+      readHandoff,
+      whenEnabled,
+      applyPrefill,
+      restoreOnFailure,
+      pressConnect,
+      HANDOFF_KEY,
+      HANDOFF_TTL_MS,
+    };
     return;
   }
 
@@ -133,11 +156,12 @@
     {
       storage,
       now: Date.now(),
-      connect: (isPass) => whenEnabled(connectBtn, () => {
-        // Следить начинаем до нажатия: ошибка может появиться сразу.
-        if (isPass) restoreOnFailure(root.document.getElementById("connection-feedback"), pwdInput, root.MutationObserver);
-        connectBtn.click();
-      }, {
+      connect: (isPass) => whenEnabled(connectBtn, () => pressConnect(connectBtn, {
+        isPass,
+        feedback: root.document.getElementById("connection-feedback"),
+        pwdInput,
+        Observer: root.MutationObserver,
+      }), {
         Observer: root.MutationObserver,
         setTimer: root.setTimeout.bind(root),
         clearTimer: root.clearTimeout.bind(root),
