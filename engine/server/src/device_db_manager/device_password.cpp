@@ -109,6 +109,17 @@ std::string Generate() {
   return result;
 }
 
+std::string GenerateInviteCode() {
+  constexpr char alphabet[] = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+  static_assert(sizeof(alphabet) == 33, "32 символа: байт & 31 даёт равномерный выбор");
+  std::array<unsigned char, 8> bytes{};
+  if (RAND_priv_bytes(bytes.data(), bytes.size()) != 1) return {};
+  std::string code;
+  for (auto byte : bytes) code += alphabet[byte & 31];
+  OPENSSL_cleanse(bytes.data(), bytes.size());
+  return code;
+}
+
 std::optional<DevicePasswordRecord> Hash(const std::string& password) {
   if (!ValidInput(password)) return std::nullopt;
   std::array<unsigned char, kSaltBytes> salt{};
