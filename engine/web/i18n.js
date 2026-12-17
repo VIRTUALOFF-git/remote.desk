@@ -75,6 +75,7 @@
     "feedback.waitingConsent": { ru: "Ждём разрешения пользователя ПК…", en: "Waiting for the PC user to allow the connection…" },
     "feedback.consentDenied": { ru: "Пользователь отклонил подключение", en: "The user declined the connection" },
     "feedback.consentTimeout": { ru: "Пользователь не ответил за 30 секунд", en: "The user did not respond within 30 seconds" },
+    "feedback.consentJoinFailed": { ru: "Пользователь разрешил, но подключиться не удалось — попробуйте ещё раз", en: "The user allowed the connection, but it could not be established — please try again" },
     "feedback.consentUnsupported": { ru: "Программа на ПК не умеет спрашивать разрешение — обновите её или подключитесь по ID и паролю", en: "The program on the PC cannot ask for permission — update it or connect with ID and password" },
     "feedback.serverLost": { ru: "Связь с сервером прервалась, повторите позже", en: "Server connection lost, please try again later" },
 

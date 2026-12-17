@@ -731,6 +731,7 @@ const CONSENT_FAILURES = new Map([
   ["consent_denied", "feedback.consentDenied"],
   ["consent_timeout", "feedback.consentTimeout"],
   ["consent_unsupported", "feedback.consentUnsupported"],
+  ["consent_join_failed", "feedback.consentJoinFailed"],
 ]);
 const ICE_DISCONNECTED_TIMEOUT_MS = Math.max(
   1000,
