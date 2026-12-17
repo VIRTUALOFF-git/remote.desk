@@ -31,7 +31,7 @@ export function Header({ titleRef, actionsRef }: { titleRef: (el: HTMLElement | 
     navigate(`/devices?q=${encodeURIComponent(query.trim())}`);
   };
   return (
-    <header className="sticky top-0 z-20 flex min-h-[52px] flex-wrap items-center gap-2.5 border-b border-line bg-white/95 px-5 py-2 backdrop-blur">
+    <header className="sticky top-0 z-20 flex flex-wrap items-center gap-4 border-b border-line bg-white px-5 py-2.5 backdrop-blur">
       <div ref={titleRef} className="min-w-[200px] flex-1" />
       <form role="search" onSubmit={search} className="w-[240px]">
         <label className="relative block">

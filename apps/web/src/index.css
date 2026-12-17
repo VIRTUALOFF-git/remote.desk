@@ -2,40 +2,38 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Таблицы как в Service Desk: серые заголовки, высокие строки, тонкие разделители, подсветка при наведении. */
+/* Таблицы как таблица заявок Service Desk: заголовки мелкими заглавными, ячейки px-3 py-2, тонкие разделители.
+   :where — чтобы классы на отдельной ячейке перекрывали эти правила. */
 @layer components {
   :where(.data-table) {
-    @apply w-full border-collapse text-[12px];
+    @apply w-full border-collapse text-sm;
   }
   :where(.data-table thead th) {
-    @apply whitespace-nowrap border-b border-line bg-white py-2 pr-3 text-left text-[11.5px] font-semibold text-ink-muted;
+    @apply whitespace-nowrap border-b border-line bg-white px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-ink-muted;
   }
   :where(.data-table tbody td) {
-    @apply py-2 pr-3 align-middle;
-  }
-  :where(.data-table thead th:first-child),
-  :where(.data-table tbody td:first-child) {
-    @apply pl-4;
-  }
-  :where(.data-table thead th:last-child),
-  :where(.data-table tbody td:last-child) {
-    @apply pr-4;
+    @apply px-3 py-2 align-middle;
   }
   :where(.data-table tbody tr) {
-    @apply border-b border-[#F0F2F5] transition-colors last:border-b-0 hover:bg-page/70;
+    @apply border-b border-line-soft transition-colors last:border-b-0 hover:bg-page/70;
   }
-  /* Номера, ID и коды — моноширинным, как «#13192» в деске. */
   :where(.data-table .num) {
-    @apply font-mono text-[12.5px] text-ink-muted;
+    @apply font-mono text-xs text-ink-muted;
   }
 }
 
+/* Полосы прокрутки — тонкие, как в Service Desk. Вне @layer, чтобы Tailwind их не вырезал. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(82 90 104 / 0.35) transparent;
+}
+
 @layer base {
-  /* Зелёный по умолчанию; выбранный в «Оформлении» цвет перекрывает их (src/ui/accent.ts). */
-  /* Масштаб как в Service Desk: rem-размеры Tailwind (text-sm, p-4, h-9…) от 14.5px, а не от 16px. */
+  /* Как в Service Desk: rem-размеры Tailwind (text-sm, p-4, h-9…) считаются от 15px. */
   html {
-    font-size: 14.5px;
+    font-size: 15px;
   }
+  /* Зелёный по умолчанию; выбранный в «Оформлении» цвет перекрывает их (src/ui/accent.ts). */
   :root {
     --brand: 0 163 94;
     --brand-dark: 0 133 77;

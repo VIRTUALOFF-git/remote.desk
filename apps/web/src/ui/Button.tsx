@@ -11,7 +11,7 @@ const VARIANTS: Record<Variant, string> = {
 
 /** Классы кнопки — и для ссылок, которые должны выглядеть как кнопка (например, «Скачать»). */
 export function buttonClass(variant: Variant = "secondary", className = ""): string {
-  return `inline-flex min-h-8 items-center justify-center gap-1.5 rounded-control border px-3 text-[12.5px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${className}`;
+  return `inline-flex min-h-8 items-center justify-center gap-1.5 rounded-item border px-3 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${className}`;
 }
 
 export function Button({ variant = "secondary", className = "", type = "button", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {

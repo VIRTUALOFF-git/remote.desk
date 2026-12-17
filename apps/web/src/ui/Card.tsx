@@ -15,15 +15,21 @@ export function Card({
   /** Имя области для экранного диктора (section становится region). */
   label?: string;
 }) {
+  // Как «Panel» в Service Desk: заголовок отдельной полосой с линией снизу, содержимое — p-4.
+  if (!title && !action) {
+    return (
+      <section aria-label={label} className={`flex flex-col gap-3 rounded-card border border-line bg-white p-4 shadow-card ${className}`}>
+        {children}
+      </section>
+    );
+  }
   return (
-    <section aria-label={label} className={`flex flex-col gap-3 rounded-card border border-line bg-white p-[14px] shadow-[0_1px_2px_rgba(16,24,40,0.04)] ${className}`}>
-      {(title || action) && (
-        <div className="flex items-center gap-3">
-          {title && <h2 className="flex-1 text-[14px] font-semibold">{title}</h2>}
-          {action}
-        </div>
-      )}
-      {children}
+    <section aria-label={label} className={`flex flex-col rounded-card border border-line bg-white shadow-card ${className}`}>
+      <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+        {title && <h2 className="flex-1 text-sm font-semibold">{title}</h2>}
+        {action}
+      </div>
+      <div className="flex flex-col gap-3 p-4">{children}</div>
     </section>
   );
 }
@@ -54,20 +60,19 @@ export function Stat({
   icon?: LucideIcon;
   tone?: StatTone;
 }) {
+  // Как карточка-цифра «Обзора» Service Desk: значок 36px, крупная цифра, подпись и пояснение.
   return (
-    <Card>
+    <section className="rounded-card border border-line bg-gradient-to-br from-white to-brand-soft/20 p-4 shadow-card">
       {Icon && (
-        <span className={`grid h-8 w-8 place-items-center rounded-[10px] ${STAT_TONES[tone]}`} aria-hidden="true">
-          <Icon size={17} strokeWidth={1.75} />
+        <span className={`inline-flex h-9 w-9 items-center justify-center rounded-item ${STAT_TONES[tone]}`} aria-hidden="true">
+          <Icon size={18} />
         </span>
       )}
-      <div className="text-[22px] font-semibold leading-none">
+      <div className={`${Icon ? "mt-3 " : ""}text-2xl font-semibold leading-none`}>
         {value} {suffix && <span className="text-[13px] font-medium text-ink-muted">{suffix}</span>}
       </div>
-      <div>
-        <div className="text-[13px] text-ink">{label}</div>
-        {hint && <div className="mt-0.5 text-xs text-ink-muted">{hint}</div>}
-      </div>
-    </Card>
+      <div className="mt-1 text-[13px] text-ink-muted">{label}</div>
+      {hint && <div className="mt-0.5 text-[11.5px] text-ink-muted/80">{hint}</div>}
+    </section>
   );
 }

@@ -34,8 +34,12 @@ function UnassignedCount({ collapsed }: { collapsed: boolean }) {
   const version = useDevicesVersion();
   const state = useLoad((api) => api.listUnassigned().then((list) => list.length), [version]);
   if (state.status !== "ready" || state.data === 0) return null;
-  const place = collapsed ? "absolute right-1 top-0.5 min-w-[16px] text-[10px] leading-4" : "min-w-[20px] text-[11px] leading-5";
-  return <span className={`rounded-full bg-orange-500 px-1.5 text-center font-semibold text-white ${place}`}>{state.data}</span>;
+  if (collapsed) return <span className="absolute right-2 top-1.5 h-2 w-2 rounded-full bg-[#ff6b35]" aria-label={`${state.data} ждут разбора`} />;
+  return (
+    <span className="inline-flex h-[17px] min-w-[17px] flex-none items-center justify-center rounded-full bg-[#ff6b35] px-[4px] text-[10px] font-semibold leading-none text-white">
+      {state.data}
+    </span>
+  );
 }
 
 function NavEntry({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
@@ -46,15 +50,15 @@ function NavEntry({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
       end={item.path === "/"}
       title={collapsed ? item.label : undefined}
       className={({ isActive }) =>
-        `relative flex items-center gap-2.5 rounded-[8px] py-[6px] text-[12.5px] transition-colors ${collapsed ? "justify-center px-0" : "px-3"} ${
-          isActive ? "bg-brand-soft font-semibold text-brand-darker" : "text-ink hover:bg-page"
+        `relative flex h-9 w-full items-center rounded-item text-[13px] transition-colors ${collapsed ? "justify-center px-0" : "gap-3 px-3"} ${
+          isActive ? "bg-brand-soft font-semibold text-brand-darker" : "font-medium text-ink-muted hover:bg-page hover:text-ink"
         }`
       }
     >
       {({ isActive }) => (
         <>
-          <Icon size={16} strokeWidth={1.75} className={`flex-none ${isActive ? "text-brand" : "text-ink-muted"}`} aria-hidden="true" />
-          <span className={collapsed ? "sr-only" : "flex-1 truncate"}>{item.label}</span>
+          <Icon size={18} strokeWidth={1.75} className={`flex-none ${isActive ? "text-brand" : "text-ink-muted"}`} aria-hidden="true" />
+          <span className={collapsed ? "sr-only" : "flex-1 truncate text-left leading-none"}>{item.label}</span>
           {item.showsUnassigned && <UnassignedCount collapsed={collapsed} />}
           {item.soon && !collapsed && <span className="text-[9px] font-semibold uppercase tracking-wide text-gray-400">скоро</span>}
         </>
@@ -106,7 +110,7 @@ function Profile({ collapsed }: { collapsed: boolean }) {
       .finally(() => setBusy(false));
   };
   return (
-    <div className={`flex items-center gap-2.5 border-t border-line pt-3 ${collapsed ? "flex-col" : ""}`}>
+    <div className={`-mx-3 flex items-center gap-2.5 border-t border-line px-3 py-3 ${collapsed ? "flex-col" : ""}`}>
       <div
         role="img"
         aria-label={profile ? `Профиль: ${profile.name}` : "Профиль"}
@@ -117,7 +121,7 @@ function Profile({ collapsed }: { collapsed: boolean }) {
       {!collapsed && profile && (
         <div className="min-w-0 flex-1 leading-tight">
           <div className="truncate text-[13px] font-semibold">{profile.name}</div>
-          <div className="truncate text-xs text-ink-muted">{ROLE_LABELS[profile.role]}</div>
+          <div className="truncate text-[11px] text-ink-muted">{ROLE_LABELS[profile.role]}</div>
         </div>
       )}
       <button
@@ -126,9 +130,9 @@ function Profile({ collapsed }: { collapsed: boolean }) {
         disabled={busy}
         aria-label="Выйти"
         title="Выйти"
-        className="grid h-9 w-9 flex-none place-items-center rounded-control text-ink-muted hover:bg-page hover:text-ink disabled:opacity-50"
+        className="grid h-8 w-8 flex-none place-items-center rounded-control text-ink-muted hover:bg-page hover:text-ink disabled:opacity-50"
       >
-        <LogOut size={18} aria-hidden="true" />
+        <LogOut size={17} aria-hidden="true" />
       </button>
     </div>
   );
@@ -146,25 +150,27 @@ export function Sidebar() {
   return (
     <nav
       aria-label="Разделы"
-      className={`sticky top-0 flex h-screen flex-none flex-col gap-0.5 overflow-y-auto [scrollbar-width:thin] border-r border-line bg-white px-2.5 py-3 transition-[width] ${collapsed ? "w-[60px]" : "w-[224px]"}`}
+      className={`sticky top-0 flex h-screen flex-none flex-col gap-0.5 overflow-y-auto overflow-x-hidden border-r border-line bg-white pb-0 pt-0 transition-[width] duration-200 ${collapsed ? "w-16" : "w-[244px]"}`}
     >
-      <Logo compact={collapsed} className={`pb-3 pt-0.5 ${collapsed ? "justify-center" : "px-2"}`} />
+      <Logo compact={collapsed} className={`pb-3 pt-4 ${collapsed ? "justify-center px-2" : "px-4"}`} />
+      <div className={`flex flex-col gap-0.5 pt-1.5 ${collapsed ? "px-2" : "px-3"}`}>
       {MAIN_NAV.map((item) => (
         <NavEntry key={item.path} item={item} collapsed={collapsed} />
       ))}
-      <div className="mx-2 my-3 h-px bg-line" />
+      <div className="mx-1 my-2 h-px bg-line" />
       {ADMIN_NAV.filter((item) => admin || !item.adminOnly).map((item) => (
         <NavEntry key={item.path} item={item} collapsed={collapsed} />
       ))}
-      <div className="mt-auto flex flex-col gap-1 pt-4">
+      </div>
+      <div className={`mt-auto flex flex-col gap-1 pt-3 ${collapsed ? "px-2" : "px-3"}`}>
         <IntegrationStatus collapsed={collapsed} />
         <button
           type="button"
           onClick={toggle}
           title={collapsed ? "Развернуть меню" : undefined}
-          className={`flex items-center gap-2.5 rounded-[8px] py-[6px] text-[12.5px] text-ink hover:bg-page ${collapsed ? "justify-center" : "px-3"}`}
+          className={`flex h-8 w-full items-center rounded-item text-[12px] font-medium text-ink-muted transition-colors hover:bg-page hover:text-ink ${collapsed ? "justify-center" : "gap-3 px-3"}`}
         >
-          <Toggle size={16} strokeWidth={1.75} className="text-ink-muted" aria-hidden="true" />
+          <Toggle size={18} strokeWidth={1.75} className="text-ink-muted" aria-hidden="true" />
           <span className={collapsed ? "sr-only" : ""}>{collapsed ? "Развернуть меню" : "Свернуть"}</span>
         </button>
         <Profile collapsed={collapsed} />

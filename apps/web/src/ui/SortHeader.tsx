@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import { ArrowDown, ArrowDownUp, ArrowUp } from "lucide-react";
 import { useState } from "react";
 import { nextSort, type SortState } from "../domain/sort";
 
@@ -22,13 +22,13 @@ export function SortHeader<K extends string>({
   onSort: (column: K) => void;
 }) {
   const active = sort?.key === column;
-  const Arrow = !active ? ArrowUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown;
+  const Arrow = !active ? ArrowDownUp : sort.dir === "asc" ? ArrowUp : ArrowDown;
   const ariaSort = !active ? "none" : sort.dir === "asc" ? "ascending" : "descending";
   return (
     <th scope="col" aria-sort={ariaSort}>
-      <button type="button" onClick={() => onSort(column)} className={`inline-flex items-center gap-1 rounded hover:text-ink ${active ? "text-ink" : ""}`}>
+      <button type="button" onClick={() => onSort(column)} className={`inline-flex items-center gap-1 uppercase hover:text-ink ${active ? "text-ink" : ""}`}>
         {label}
-        <Arrow size={13} className={active ? "text-brand" : "text-gray-300"} aria-hidden="true" />
+        <Arrow size={12} className={active ? "text-brand" : "text-ink-muted/50"} aria-hidden="true" />
       </button>
     </th>
   );

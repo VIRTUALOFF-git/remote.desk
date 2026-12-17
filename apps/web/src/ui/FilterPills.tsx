@@ -28,7 +28,7 @@ export function FilterPills<T extends string>({
             type="button"
             aria-pressed={active}
             onClick={() => onChange(option.value)}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-medium transition-colors ${
+            className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors ${
               active ? "border-brand/50 bg-brand-soft text-brand-darker" : "border-line bg-white text-ink hover:bg-page"
             }`}
           >
