@@ -84,6 +84,17 @@ export function EditDeviceModal({ device, onClose, onSaved }: EditProps) {
   );
 }
 
+/** «Изменить» из строки списка: в строке нет клиента и типа — сначала читаем карточку. */
+export function EditDeviceById({ deviceId, onClose, onSaved }: { deviceId: string; onClose: () => void; onSaved: () => void }) {
+  const state = useLoad((a) => a.getDevice(deviceId), [deviceId]);
+  if (state.status === "ready") return <EditDeviceModal device={state.data} onClose={onClose} onSaved={onSaved} />;
+  return (
+    <Modal title="Изменить компьютер" onClose={onClose} footer={<Button onClick={onClose}>Закрыть</Button>}>
+      {state.status === "loading" ? <p className="text-sm text-ink-muted">Загружаем…</p> : <ErrorText>{state.message}</ErrorText>}
+    </Modal>
+  );
+}
+
 interface DeleteProps {
   readonly device: Pick<DeviceDetails, "id" | "name">;
   readonly onClose: () => void;

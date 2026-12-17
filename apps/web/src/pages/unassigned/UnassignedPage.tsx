@@ -10,6 +10,7 @@ import { ErrorText, errorMessage } from "../../ui/Field";
 import { Select } from "../../ui/Select";
 import { StateView } from "../../ui/StateView";
 import { AddDeviceModal, orgOptions } from "./AddDeviceModal";
+import { DeleteDeviceModal } from "../devices/DeviceEditModals";
 import { NewOrgModal } from "./NewOrgModal";
 
 interface RowProps {
@@ -27,6 +28,7 @@ function DeviceRow({ device, orgs, now, onAssigned }: RowProps) {
   const [groups, setGroups] = useState<readonly GroupRef[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -82,9 +84,21 @@ function DeviceRow({ device, orgs, now, onAssigned }: RowProps) {
         </div>
       </td>
       <td className="py-2.5 text-right">
-        <Button variant="primary" onClick={assign} disabled={!organizationId || busy}>
-          {busy ? "Привязываем…" : "Привязать"}
-        </Button>
+        <div className="flex flex-col items-end gap-2">
+          <Button variant="primary" onClick={assign} disabled={!organizationId || busy}>
+            {busy ? "Привязываем…" : "Привязать"}
+          </Button>
+          <Button className="min-h-[34px] text-red-700" aria-label={`Удалить: ${device.name}`} onClick={() => setDeleting(true)} disabled={busy}>
+            Удалить
+          </Button>
+        </div>
+        {deleting && (
+          <DeleteDeviceModal
+            device={{ id: device.engineId, name: device.name }}
+            onClose={() => setDeleting(false)}
+            onDeleted={() => onAssigned(`${device.name} удалён`)}
+          />
+        )}
       </td>
     </tr>
   );

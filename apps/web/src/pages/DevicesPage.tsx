@@ -14,7 +14,7 @@ import { StateView } from "../ui/StateView";
 import { useNow } from "../ui/useNow";
 import { ConnectCard } from "./ConnectCard";
 import { DeviceConsentBlock } from "./DeviceConsentBlock";
-import { DeleteDeviceModal, EditDeviceModal } from "./devices/DeviceEditModals";
+import { DeleteDeviceModal, EditDeviceById, EditDeviceModal } from "./devices/DeviceEditModals";
 import { NEEDS_SERVICE, sessionPath } from "./common";
 
 const ACCESS_TONE = { unattended: "green", consent: "blue", "view-only": "gray" } as const satisfies Record<AccessMode, string>;
@@ -136,6 +136,11 @@ function DeviceCard({ id }: { id: string }) {
 
 function DeviceRow({ device, selected, now, onSelect }: { device: Device; selected: boolean; now: number; onSelect: () => void }) {
   const navigate = useNavigate();
+  const [dialog, setDialog] = useState<CardDialog>(null);
+  const changed = () => {
+    setDialog(null);
+    announceDevicesChanged();
+  };
   const action = deviceAction(device);
   const dot = !device.online ? "bg-gray-300" : device.busy ? "bg-amber-500" : "bg-emerald-500";
   return (
@@ -158,7 +163,29 @@ function DeviceRow({ device, selected, now, onSelect }: { device: Device; select
         <AccessBadge access={device.access} />
       </td>
       <td className="text-[13px] text-ink-muted">{device.busy ? "в сеансе" : lastSeenLabel(device, now)}</td>
-      <td className="pr-4 text-right">
+      <td className="whitespace-nowrap pr-4 text-right">
+        <Button
+          className="mr-1.5 min-h-[34px] px-2.5"
+          title="Изменить"
+          aria-label={`Изменить: ${device.name}`}
+          onClick={() => setDialog("edit")}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
+          </svg>
+        </Button>
+        <Button
+          className="mr-1.5 min-h-[34px] px-2.5 text-red-700"
+          title="Удалить"
+          aria-label={`Удалить: ${device.name}`}
+          onClick={() => setDialog("delete")}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" />
+          </svg>
+        </Button>
+        {dialog === "edit" && <EditDeviceById deviceId={device.id} onClose={() => setDialog(null)} onSaved={changed} />}
+        {dialog === "delete" && <DeleteDeviceModal device={device} onClose={() => setDialog(null)} onDeleted={changed} />}
         <Button
           variant="primary"
           className="min-h-[34px]"
@@ -219,7 +246,7 @@ function DeviceTable({ devices, now, selectedId, onSelect: setSelectedId }: Tabl
           </span>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] text-sm">
+          <table className="w-full min-w-[900px] text-sm">
             <thead className="bg-gray-50">
               <tr className="text-left text-xs uppercase tracking-wide text-ink-muted">
                 <th className="py-2.5 pl-4 font-semibold">Компьютер</th>

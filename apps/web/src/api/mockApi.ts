@@ -53,8 +53,10 @@ export function createMockApi(clock: () => number = Date.now, { signedIn = true 
   const withConsent = (device: DeviceDetails): DeviceDetails =>
     devicesAt(clock()).some((d) => d.id === device.id) ? { ...device, consent: consentFor(device.id, device.org) } : device;
 
+  const directory = createMockDirectory(clock, signedIn);
+
   return {
-    ...createMockDirectory(clock, signedIn),
+    ...directory,
     getIntegration: async () => ({ connected: true, lastSyncAt: clock() - 2 * MINUTE }),
     getOverview: async () => overviewAt(clock(), devicesAt(clock())),
     listDevices: async () => devicesNow().map(toDevice),
@@ -64,7 +66,7 @@ export function createMockApi(clock: () => number = Date.now, { signedIn = true 
       edits = new Map([...edits, [deviceId, { ...edit, name: edit.name.trim() }]]);
     },
     deleteDevice: async (deviceId) => {
-      if (!devicesNow().some((d) => d.id === deviceId)) throw new ApiError(404, "Компьютер не найден");
+      if (!devicesNow().some((d) => d.id === deviceId)) return directory.deleteDevice(deviceId);
       removed = new Set([...removed, deviceId]);
     },
     ...consentApi,

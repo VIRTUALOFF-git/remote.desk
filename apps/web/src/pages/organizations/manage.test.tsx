@@ -70,6 +70,44 @@ describe("правка и удаление устройств", () => {
   });
 });
 
+describe("кнопки в строках списков", () => {
+  it("«Изменить» в строке «Устройств» открывает окно с данными ПК", async () => {
+    const user = userEvent.setup();
+    const api = createMockApi(() => FIXED_NOW);
+    const update = vi.spyOn(api, "updateDevice");
+    renderWithApi(<App />, { api, route: "/devices" });
+    const list = await screen.findByRole("region", { name: "Список устройств" });
+    await user.click(await within(list).findByRole("button", { name: "Изменить: SRV-1C" }));
+    const dialog = await screen.findByRole("dialog", { name: "Изменить компьютер" });
+    expect(await within(dialog).findByLabelText("Имя компьютера")).toHaveValue("SRV-1C");
+    await user.click(within(dialog).getByRole("button", { name: "Сохранить" }));
+    expect(update).toHaveBeenCalledWith("730 118 442", { name: "SRV-1C", organizationId: "org-1", kind: "server" });
+  });
+
+  it("«Удалить» в строке «Устройств» убирает ПК из списка", async () => {
+    const user = userEvent.setup();
+    renderWithApi(<App />, { route: "/devices" });
+    const list = await screen.findByRole("region", { name: "Список устройств" });
+    await user.click(await within(list).findByRole("button", { name: "Удалить: SRV-1C" }));
+    const dialog = await screen.findByRole("dialog", { name: "Удалить «SRV-1C»?" });
+    await user.click(within(dialog).getByRole("button", { name: "Удалить" }));
+    const fresh = await screen.findByRole("region", { name: "Список устройств" });
+    await within(fresh).findByRole("button", { name: /^ACC-PC01 ID/ });
+    expect(within(fresh).queryByRole("button", { name: /^SRV-1C ID/ })).not.toBeInTheDocument();
+  });
+
+  it("«Удалить» в «Неразобранных»", async () => {
+    const user = userEvent.setup();
+    renderWithApi(<App />, { route: "/unassigned" });
+    const list = await screen.findByRole("region", { name: "Компьютеры без организации" });
+    await user.click(await within(list).findByRole("button", { name: "Удалить: DESKTOP-7K2M" }));
+    const dialog = await screen.findByRole("dialog", { name: "Удалить «DESKTOP-7K2M»?" });
+    await user.click(within(dialog).getByRole("button", { name: "Удалить" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("DESKTOP-7K2M удалён");
+    expect(within(list).queryByText("DESKTOP-7K2M")).not.toBeInTheDocument();
+  });
+});
+
 describe("экран «Организации»", () => {
   async function openPage() {
     const user = userEvent.setup();
