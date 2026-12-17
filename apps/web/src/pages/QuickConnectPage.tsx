@@ -8,6 +8,7 @@ import { ErrorText, errorMessage } from "../ui/Field";
 import { Select, withAll } from "../ui/Select";
 import { useNow } from "../ui/useNow";
 import { NEEDS_SERVICE } from "./common";
+import { PageTitle } from "../layout/PageTitle";
 
 const METHODS: Record<QuickMethod, { title: string; text: string }> = {
   "view-only": { title: "Только показ", text: "Через браузер, ничего не скачивать. Видно экран, без управления" },
@@ -201,10 +202,7 @@ export function QuickConnectPage({ engineer = "current-engineer", clock = Date.n
 
   return (
     <>
-      <div>
-        <h1 className="text-[26px] font-bold">Быстрое подключение</h1>
-        <p className="mt-1 text-sm text-ink-muted">К компьютеру, которого нет в системе: по коду, без установки агента. Выберите способ — справа видно, что увидит клиент.</p>
-      </div>
+      <PageTitle title="Быстрое подключение" subtitle="К компьютеру, которого нет в системе: по коду, без установки агента. Выберите способ — справа видно, что увидит клиент." />
       <div className="flex flex-wrap items-start gap-6">
         <section aria-label="Сторона инженера" className="flex min-w-0 flex-[1_1_540px] flex-col gap-4">
           <div className="text-xs font-bold uppercase tracking-wide text-ink-muted">Инженер · в сервисе или из заявки</div>

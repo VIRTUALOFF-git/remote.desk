@@ -8,6 +8,7 @@ import { Select } from "../ui/Select";
 import { tabKeyHandler } from "../ui/tabs";
 import { StateView } from "../ui/StateView";
 import { NEEDS_SERVICE, sessionPath } from "./common";
+import { PageTitle } from "../layout/PageTitle";
 
 const DOT: Record<TileStatus, string> = { online: "bg-emerald-500", busy: "bg-amber-500", warning: "bg-red-500", idle: "bg-gray-400", offline: "bg-gray-600" };
 
@@ -26,7 +27,7 @@ const DARK_BUTTON =
 
 function Tile({ tile, checked, onCheck }: { tile: WallTile; checked: boolean; onCheck: () => void }) {
   const navigate = useNavigate();
-  const border = checked ? "border-emerald-500" : tile.status === "warning" ? "border-red-700" : "border-[#1A2230]";
+  const border = checked ? "border-brand" : tile.status === "warning" ? "border-red-700" : "border-[#1A2230]";
   return (
     <div className={`overflow-hidden rounded-xl border-2 bg-[#1A2230] ${border}`}>
       <div className={`relative aspect-[16/10] bg-gradient-to-br ${SCREEN[tile.status]}`}>
@@ -39,7 +40,7 @@ function Tile({ tile, checked, onCheck }: { tile: WallTile; checked: boolean; on
         >
           {tile.status === "offline" ? "нет изображения" : <span className="h-[56%] w-[62%] rounded bg-white/10" aria-hidden="true" />}
         </button>
-        <input type="checkbox" checked={checked} onChange={onCheck} aria-label={`Отметить ${tile.name}`} className="absolute left-2 top-2 h-5 w-5 accent-[#00A35E]" />
+        <input type="checkbox" checked={checked} onChange={onCheck} aria-label={`Отметить ${tile.name}`} className="absolute left-2 top-2 h-5 w-5 accent-brand" />
         {tile.badge && <span className={`absolute right-2 top-2 rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-white ${tile.status === "warning" ? "bg-red-700" : "bg-gray-900/80"}`}>{tile.badge}</span>}
       </div>
       <div className="flex flex-col gap-0.5 px-3 py-2.5">
@@ -68,10 +69,8 @@ function WallView({ wall, orgs, onOrg }: { wall: WallData; orgs: readonly string
   return (
     <div className="flex flex-col gap-4 rounded-card bg-[#0F141C] p-6 text-gray-100">
       <div className="flex flex-wrap items-end gap-3">
-        <div className="min-w-[260px] flex-1">
-          <h1 className="text-2xl font-bold">Стена экранов · {wall.org}</h1>
-          <p className="mt-1 text-sm text-gray-400">Живые миниатюры экранов. Щелчок — открыть, отметка — для массовых действий.</p>
-        </div>
+        <PageTitle title={`Стена экранов · ${wall.org}`} subtitle="Живые миниатюры экранов. Щелчок — открыть, отметка — для массовых действий." />
+        <div className="flex-1" />
         <Select label="Организация" tone="dark" value={wall.org} options={orgs.map((o) => ({ value: o, label: o }))} onChange={onOrg} buttonText={wall.org} className="w-56" />
         <div role="tablist" aria-label="Группы" className="flex flex-wrap gap-1 rounded-control bg-gray-800 p-1" onKeyDown={tabKeyHandler(groups, group, chooseGroup)}>
           {groups.map((name) => (

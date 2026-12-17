@@ -1,3 +1,4 @@
+import { History, Monitor } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useLoad } from "../api/ApiContext";
 import type { Attention, Integration, LiveSession, Organization, Overview, Profile, WaitingCode } from "../api/types";
@@ -11,6 +12,7 @@ import { StateView } from "../ui/StateView";
 import { useNow } from "../ui/useNow";
 import { ConnectCard, type OpenViewer } from "./ConnectCard";
 import { elapsed, sessionPath } from "./common";
+import { PageTitle } from "../layout/PageTitle";
 
 const ATTENTION_STYLE: Record<Attention["level"], string> = {
   critical: "bg-red-50 text-red-800",
@@ -24,7 +26,7 @@ function LiveSessions({ sessions, now }: { sessions: readonly LiveSession[]; now
     <Card title="Идут сейчас" action={<Link to="/sessions" className="text-[13px] font-semibold text-brand-dark hover:text-brand-darker">Все сеансы</Link>}>
       {sessions.length === 0 && <p className="text-sm text-ink-muted">Сейчас никто не подключён.</p>}
       {sessions.map((session) => (
-        <div key={session.id} className="flex flex-wrap items-center gap-3 border-t border-gray-100 pt-2.5 text-sm">
+        <div key={session.id} className="flex flex-wrap items-center gap-3 pt-2.5 text-sm">
           <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" aria-hidden="true" />
           <div className="min-w-0 flex-1">
             <b>{session.device}</b> <span className="text-ink-muted">· {session.org}</span>
@@ -47,19 +49,19 @@ function Organizations({ organizations }: { organizations: readonly Organization
   return (
     <Card title="Организации" action={<Button className="min-h-[34px]" disabled title="Раздел «Организации» — скоро">Добавить свою</Button>}>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[520px] text-sm">
+        <table className="data-table min-w-[520px]">
           <thead>
-            <tr className="text-left text-xs text-ink-muted">
-              <th className="pb-2 font-semibold">Название</th>
-              <th className="pb-2 font-semibold">Устройств</th>
-              <th className="pb-2 font-semibold">В сети</th>
-              <th className="pb-2 font-semibold">Сеансов/мес</th>
-              <th className="pb-2 font-semibold">Откуда</th>
+            <tr>
+              <th>Название</th>
+              <th>Устройств</th>
+              <th>В сети</th>
+              <th>Сеансов/мес</th>
+              <th>Откуда</th>
             </tr>
           </thead>
           <tbody>
             {organizations.map((org) => (
-              <tr key={org.name} className="border-t border-gray-100">
+              <tr key={org.name}>
                 <td className="py-2 font-semibold">{org.name}</td>
                 <td>{org.devices}</td>
                 <td>{org.online}</td>
@@ -124,25 +126,26 @@ function OverviewView({ data: { overview, profile, integration }, now, openViewe
   const orgCount = overview.organizations.length;
   return (
     <>
-      <div>
-        <h1 className="text-[26px] font-bold">
-          {greeting(new Date(now).getHours())}, {profile.firstName}
-        </h1>
-        <p className="mt-1 text-sm text-ink-muted">
-          {integration.connected
+      <PageTitle
+        title={`${greeting(new Date(now).getHours())}, ${profile.firstName}`}
+        subtitle={
+          integration.connected
             ? "Сервис работает сам по себе. Service Desk подключён как источник организаций, оборудования и заявок."
-            : "Сервис работает сам по себе. Service Desk можно подключить в разделе «Интеграции»."}
-        </p>
-      </div>
+            : "Сервис работает сам по себе. Service Desk можно подключить в разделе «Интеграции»."
+        }
+      />
       <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-4">
         <ConnectCard openViewer={openViewer} />
         <Stat
+          icon={Monitor}
           label="Устройства в сети"
           value={overview.devicesOnline}
           suffix={`из ${overview.devicesTotal}`}
           hint={`${orgCount} ${plural(orgCount, ["организация", "организации", "организаций"])}`}
         />
         <Stat
+          icon={History}
+          tone="blue"
           label="Сегодня"
           value={overview.sessionsToday}
           suffix={plural(overview.sessionsToday, ["сеанс", "сеанса", "сеансов"])}

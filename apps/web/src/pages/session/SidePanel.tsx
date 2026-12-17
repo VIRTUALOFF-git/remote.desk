@@ -22,7 +22,7 @@ export interface EndChoices {
 
 const BUTTON =
   "inline-flex min-h-[38px] items-center justify-center gap-2 rounded-control border border-line bg-white px-3.5 text-[13px] font-semibold text-ink hover:bg-page disabled:cursor-not-allowed disabled:opacity-60";
-const CHECK = "h-4 w-4 accent-[#00A35E]";
+const CHECK = "h-4 w-4 accent-brand";
 
 interface TicketProps {
   readonly data: SessionWindow;

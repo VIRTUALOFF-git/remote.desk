@@ -9,6 +9,7 @@ import { ErrorText, TextField, errorMessage } from "../../ui/Field";
 import { Modal } from "../../ui/Modal";
 import { StateView } from "../../ui/StateView";
 import { NewOrgModal } from "../unassigned/NewOrgModal";
+import { PageTitle } from "../../layout/PageTitle";
 
 const computers = (n: number) => `${n} ${plural(n, ["компьютер", "компьютера", "компьютеров"])}`;
 
@@ -88,19 +89,19 @@ function OrgTable({ orgs, onRename, onDelete }: { orgs: readonly OrgSummary[]; o
   if (orgs.length === 0) return <p className="py-6 text-center text-sm text-ink-muted">Организаций пока нет</p>;
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[560px] text-sm">
-        <thead className="bg-gray-50">
-          <tr className="text-left text-xs uppercase tracking-wide text-ink-muted">
-            <th className="py-2.5 pl-4 font-semibold">Организация</th>
-            <th className="font-semibold">Компьютеры</th>
-            <th className="pr-4">
+      <table className="data-table min-w-[560px]">
+        <thead>
+          <tr>
+            <th>Организация</th>
+            <th>Компьютеры</th>
+            <th>
               <span className="sr-only">Действия</span>
             </th>
           </tr>
         </thead>
         <tbody>
           {orgs.map((org) => (
-            <tr key={org.id} className="border-t border-gray-100">
+            <tr key={org.id}>
               <td className="py-2.5 pl-4 font-semibold">{org.name}</td>
               <td className="text-[13px] text-ink-muted">
                 {computers(org.devices)} · в сети {org.online}
@@ -138,15 +139,15 @@ export function OrganizationsPage() {
 
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-[26px] font-bold">Организации</h1>
-          <p className="mt-1 text-sm text-ink-muted">Клиенты, к которым привязаны компьютеры.</p>
-        </div>
-        <Button variant="primary" onClick={() => setDialog({ kind: "new" })}>
-          Новая организация
-        </Button>
-      </div>
+      <PageTitle
+        title="Организации"
+        subtitle="Клиенты, к которым привязаны компьютеры."
+        actions={
+          <Button variant="primary" onClick={() => setDialog({ kind: "new" })}>
+            Новая организация
+          </Button>
+        }
+      />
       {notice && (
         <p role="status" className="rounded-control border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
           {notice}

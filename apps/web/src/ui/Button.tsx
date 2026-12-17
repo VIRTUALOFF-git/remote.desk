@@ -24,15 +24,15 @@ export function Button({ variant = "secondary", className = "", type = "button",
   );
 }
 
-/** Кнопка-фильтр «Только в сети»: нажата — зелёная. */
+/** Кнопка-фильтр «Только в сети»: нажата — в цвете акцента. */
 export function ChipToggle({ pressed, onToggle, children }: { pressed: boolean; onToggle: () => void; children: string }) {
   return (
     <button
       type="button"
       aria-pressed={pressed}
       onClick={onToggle}
-      className={`inline-flex min-h-9 items-center rounded-control border px-3 text-[13px] font-semibold ${
-        pressed ? "border-emerald-300 bg-brand-soft text-brand-darker" : "border-line bg-white text-ink hover:border-gray-300"
+      className={`inline-flex min-h-9 items-center rounded-full border px-3.5 text-[13px] font-medium ${
+        pressed ? "border-brand/50 bg-brand-soft text-brand-darker" : "border-line bg-white text-ink hover:bg-page"
       }`}
     >
       {children}

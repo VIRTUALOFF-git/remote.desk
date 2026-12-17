@@ -1,15 +1,19 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useApi, useLoad } from "../../api/ApiContext";
 import type { Cell, SecurityOption, ServerStatus, Settings } from "../../api/types";
 import { routeShare, versionGroups } from "../../domain/settings";
-import type { SettingsSection } from "../../layout/navigation";
+import { ALL_NAV, type SettingsSection } from "../../layout/navigation";
 import { TONES } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
 import { StateView } from "../../ui/StateView";
+import { Tabs, type TabItem } from "../../ui/TabBar";
 import { Toggle } from "../../ui/Toggle";
 import { NEEDS_SERVICE } from "../common";
+import { AppearanceCard } from "./AppearanceCard";
 import { ConsentCard } from "./ConsentCard";
+import { PageTitle } from "../../layout/PageTitle";
 
 function CellText({ cell }: { cell: Cell }) {
   if (!cell.tone) return <span>{cell.text}</span>;
@@ -28,10 +32,10 @@ function Policies({ settings }: { settings: Settings }) {
       }
     >
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[820px] text-[13px]">
+        <table className="data-table min-w-[820px]">
           <thead>
-            <tr className="text-left text-xs text-ink-muted">
-              <th className="pb-2 font-semibold">Клиент</th>
+            <tr>
+              <th>Клиент</th>
               {settings.policyColumns.map((column) => (
                 <th key={column} className="pb-2 font-semibold">
                   {column}
@@ -41,7 +45,7 @@ function Policies({ settings }: { settings: Settings }) {
           </thead>
           <tbody>
             {settings.policies.map((policy) => (
-              <tr key={policy.org} className="border-t border-gray-100">
+              <tr key={policy.org}>
                 <td className="py-2.5">
                   <b>{policy.org}</b>
                   <span className="block text-xs text-ink-muted">{policy.summary}</span>
@@ -64,10 +68,10 @@ function Roles({ settings }: { settings: Settings }) {
   return (
     <Card title="Права сотрудников">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[420px] text-[13px]">
+        <table className="data-table min-w-[420px]">
           <thead>
-            <tr className="text-left text-xs text-ink-muted">
-              <th className="pb-2 font-semibold">Право</th>
+            <tr>
+              <th>Право</th>
               {settings.roles.map((role) => (
                 <th key={role} className="pb-2 font-semibold">
                   {role}
@@ -77,7 +81,7 @@ function Roles({ settings }: { settings: Settings }) {
           </thead>
           <tbody>
             {settings.permissions.map((permission) => (
-              <tr key={permission.code} className="border-t border-gray-100">
+              <tr key={permission.code}>
                 <td className="py-2" title={permission.code}>
                   {permission.label}
                 </td>
@@ -197,27 +201,57 @@ function Servers({ settings }: { settings: Settings }) {
   );
 }
 
+const SETTINGS_TABS: readonly TabItem<SettingsSection>[] = [
+  { id: "policies", label: "Правила по клиентам" },
+  { id: "roles", label: "Права и безопасность" },
+  { id: "installers", label: "Установщики" },
+  { id: "servers", label: "Серверы" },
+  { id: "appearance", label: "Оформление" },
+];
+
+function TabContent({ tab, settings }: { tab: SettingsSection; settings: Settings }) {
+  switch (tab) {
+    case "policies":
+      return (
+        <div className="flex flex-col gap-5">
+          <Policies settings={settings} />
+          <ConsentCard />
+        </div>
+      );
+    case "roles":
+      return (
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(380px,1fr))] gap-5">
+          <Roles settings={settings} />
+          <Security settings={settings} />
+        </div>
+      );
+    case "installers":
+      return <Installers settings={settings} />;
+    case "servers":
+      return <Servers settings={settings} />;
+    case "appearance":
+      return <AppearanceCard />;
+  }
+}
+
+/** Разделы настроек — вкладками, как в Service Desk; пункт меню открывает свою вкладку. */
 function SettingsView({ settings, section }: { settings: Settings; section?: SettingsSection }) {
+  const navigate = useNavigate();
+  const [tab, setTab] = useState<SettingsSection>(section ?? "policies");
   useEffect(() => {
-    if (section) document.getElementById(`settings-${section}`)?.scrollIntoView?.({ block: "start", behavior: "smooth" });
+    if (section) setTab(section);
   }, [section]);
+  const choose = (id: SettingsSection) => {
+    setTab(id);
+    const path = ALL_NAV.find((item) => item.section === id)?.path;
+    // replace: стрелки на клавиатуре листают вкладки — не засоряем историю «Назад».
+    if (path) navigate(path, { replace: true });
+  };
   return (
     <>
-      <div id="settings-policies" className="scroll-mt-6">
-        <Policies settings={settings} />
-      </div>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(380px,1fr))] gap-5">
-        <div id="settings-roles" className="scroll-mt-6">
-          <Roles settings={settings} />
-        </div>
-        <Security settings={settings} />
-        <ConsentCard />
-        <div id="settings-installers" className="scroll-mt-6">
-          <Installers settings={settings} />
-        </div>
-        <div id="settings-servers" className="scroll-mt-6">
-          <Servers settings={settings} />
-        </div>
+      <Tabs label="Разделы настроек" tabs={SETTINGS_TABS} value={tab} onChange={choose} idPrefix="settings" />
+      <div id="settings-panel" role="tabpanel" tabIndex={0} className="focus:outline-none" aria-labelledby={`settings-tab-${tab}`}>
+        <TabContent tab={tab} settings={settings} />
       </div>
     </>
   );
@@ -228,10 +262,7 @@ export function SettingsPage({ section }: { section?: SettingsSection }) {
   const state = useLoad((api) => api.getSettings());
   return (
     <>
-      <div>
-        <h1 className="text-[26px] font-bold">Настройки удалённого доступа</h1>
-        <p className="mt-1 text-sm text-ink-muted">Правила по клиентам, права сотрудников, установка агента и свои серверы соединения.</p>
-      </div>
+      <PageTitle title="Настройки удалённого доступа" subtitle="Правила по клиентам, права сотрудников, установка агента, серверы соединения и оформление." />
       <StateView state={state}>{(settings) => <SettingsView settings={settings} section={section} />}</StateView>
     </>
   );

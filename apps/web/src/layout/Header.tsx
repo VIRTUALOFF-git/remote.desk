@@ -1,7 +1,7 @@
+import { Search, Zap } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLoad } from "../api/ApiContext";
-import { useAuth } from "../auth/AuthContext";
 import { Button } from "../ui/Button";
 import { Select, withAll } from "../ui/Select";
 import { useOrg } from "./OrgContext";
@@ -17,36 +17,13 @@ function OrgSwitcher() {
       options={withAll(names, "Все организации")}
       onChange={setOrg}
       buttonText={org || `Все организации · ${names.length}`}
-      className="w-[230px] flex-none"
+      className="w-[220px] flex-none"
     />
   );
 }
 
-function Avatar() {
-  const { profile } = useAuth();
-  return (
-    <div aria-label={profile ? `Профиль: ${profile.name}` : "Профиль"} role="img" className="grid h-9 w-9 flex-none place-items-center rounded-full bg-violet-500 text-sm font-semibold text-white">
-      {profile?.initials ?? ""}
-    </div>
-  );
-}
-
-function SignOut() {
-  const { logout } = useAuth();
-  const [busy, setBusy] = useState(false);
-  const signOut = () => {
-    setBusy(true);
-    // Ошибку выхода не показываем: консоль всё равно забывает вход и ведёт на экран входа.
-    logout().catch(() => undefined);
-  };
-  return (
-    <Button onClick={signOut} disabled={busy}>
-      Выйти
-    </Button>
-  );
-}
-
-export function Header() {
+/** Шапка как в Service Desk: слева название страницы (его ставит PageTitle), справа поиск, организация и главные кнопки. */
+export function Header({ titleRef, actionsRef }: { titleRef: (el: HTMLElement | null) => void; actionsRef: (el: HTMLElement | null) => void }) {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const search = (event: FormEvent) => {
@@ -54,25 +31,27 @@ export function Header() {
     navigate(`/devices?q=${encodeURIComponent(query.trim())}`);
   };
   return (
-    <header className="flex h-16 items-center gap-3 border-b border-line bg-white px-7">
-      <OrgSwitcher />
-      <form role="search" onSubmit={search} className="max-w-[460px] flex-1">
-        <label>
+    <header className="sticky top-0 z-20 flex min-h-[68px] flex-wrap items-center gap-3 border-b border-line bg-white/95 px-6 py-2.5 backdrop-blur">
+      <div ref={titleRef} className="min-w-[200px] flex-1" />
+      <form role="search" onSubmit={search} className="w-[260px]">
+        <label className="relative block">
           <span className="sr-only">Поиск компьютера</span>
+          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
           <input
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Компьютер, ID, пользователь…"
-            className="h-10 w-full rounded-control border border-line bg-gray-50 px-3 text-sm"
+            className="h-10 w-full rounded-control border border-line bg-page pl-9 pr-3 text-sm placeholder:text-gray-400 focus:bg-white"
           />
         </label>
       </form>
-      <Button variant="primary" className="ml-auto" onClick={() => navigate("/quick")}>
+      <OrgSwitcher />
+      <div ref={actionsRef} className="flex items-center gap-2 empty:hidden" />
+      <Button variant="primary" onClick={() => navigate("/quick")}>
+        <Zap size={16} aria-hidden="true" />
         Быстрое подключение
       </Button>
-      <Avatar />
-      <SignOut />
     </header>
   );
 }
