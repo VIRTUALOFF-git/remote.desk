@@ -147,9 +147,15 @@ function DeviceRow({ device, selected, now, onSelect }: { device: Device; select
   const action = deviceAction(device);
   const dot = !device.online ? "bg-gray-300" : device.busy ? "bg-amber-500" : "bg-emerald-500";
   return (
-    <tr className={`${selected ? "bg-brand-soft/60 shadow-[inset_3px_0_0_rgb(var(--brand))]" : "hover:bg-gray-50"}`}>
+    <tr
+      className={`cursor-pointer ${selected ? "bg-brand-soft/60 shadow-[inset_3px_0_0_rgb(var(--brand))]" : "hover:bg-gray-50"}`}
+      // Щелчок в любом месте строки выбирает ПК; щелчки внутри открытого окна строку не трогают.
+      onClick={(event) => {
+        if (!(event.target as Element).closest("[role=dialog]")) onSelect();
+      }}
+    >
       <td className="py-2.5 pl-4">
-        <button type="button" aria-pressed={selected} className="flex items-center gap-2.5 text-left" onClick={onSelect}>
+        <button type="button" aria-pressed={selected} className="flex items-center gap-2.5 text-left">
           <span className={`h-2.5 w-2.5 flex-none rounded-full ${dot}`} aria-hidden="true" />
           <span>
             <b>{device.name}</b>
