@@ -13,6 +13,8 @@ import { AddDeviceModal, orgOptions } from "./AddDeviceModal";
 import { DeleteDeviceModal } from "../devices/DeviceEditModals";
 import { NewOrgModal } from "./NewOrgModal";
 import { PageTitle } from "../../layout/PageTitle";
+import { sortRows } from "../../domain/sort";
+import { SortHeader, useSort } from "../../ui/SortHeader";
 
 interface RowProps {
   readonly device: UnassignedDevice;
@@ -106,6 +108,7 @@ function DeviceRow({ device, orgs, now, onAssigned }: RowProps) {
 }
 
 function DeviceTable({ devices, orgs, onAssigned }: { devices: readonly UnassignedDevice[]; orgs: readonly OrgRef[]; onAssigned: (text: string) => void }) {
+  const [sort, onSort] = useSort<"name" | "user" | "seen">();
   const now = Date.now();
   if (devices.length === 0) return <p className="text-sm text-ink-muted">Всё разобрано — новых компьютеров без организации нет.</p>;
   return (
@@ -113,15 +116,15 @@ function DeviceTable({ devices, orgs, onAssigned }: { devices: readonly Unassign
       <table className="data-table text-left">
         <thead>
           <tr>
-            <th>Компьютер</th>
-            <th>Пользователь</th>
-            <th>На связи</th>
+            <SortHeader label="Компьютер" column="name" sort={sort} onSort={onSort} />
+            <SortHeader label="Пользователь" column="user" sort={sort} onSort={onSort} />
+            <SortHeader label="На связи" column="seen" sort={sort} onSort={onSort} />
             <th>Куда положить</th>
             <th />
           </tr>
         </thead>
         <tbody>
-          {devices.map((device) => (
+          {sortRows(devices, sort, { name: (d) => d.name, user: (d) => d.user, seen: (d) => (d.online ? Number.MAX_SAFE_INTEGER : d.lastSeen) }).map((device) => (
             <DeviceRow key={device.id} device={device} orgs={orgs} now={now} onAssigned={onAssigned} />
           ))}
         </tbody>

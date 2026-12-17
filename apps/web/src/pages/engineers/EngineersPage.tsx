@@ -11,6 +11,8 @@ import { Select } from "../../ui/Select";
 import { StateView } from "../../ui/StateView";
 import { NewEngineerModal, PasswordModal, ROLE_OPTIONS } from "./EngineerModals";
 import { PageTitle } from "../../layout/PageTitle";
+import { sortRows, type SortAccessors } from "../../domain/sort";
+import { SortHeader, useSort } from "../../ui/SortHeader";
 
 interface RowProps {
   readonly engineer: Engineer;
@@ -75,6 +77,7 @@ function EngineerRow({ engineer, isSelf, onChanged, onPassword }: RowProps) {
 type Dialog = { kind: "new" } | { kind: "password"; engineer: Engineer } | null;
 
 function EngineersView() {
+  const [sort, onSort] = useSort<EngineerSortKey>();
   const { profile } = useAuth();
   const [version, setVersion] = useState(0);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -104,14 +107,14 @@ function EngineersView() {
                 <table className="data-table text-left">
                   <thead>
                     <tr>
-                      <th>Инженер</th>
-                      <th>Роль</th>
-                      <th>Состояние</th>
+                      <SortHeader label="Инженер" column="name" sort={sort} onSort={onSort} />
+                      <SortHeader label="Роль" column="role" sort={sort} onSort={onSort} />
+                      <SortHeader label="Состояние" column="active" sort={sort} onSort={onSort} />
                       <th />
                     </tr>
                   </thead>
                   <tbody>
-                    {engineers.map((engineer) => (
+                    {sortRows(engineers, sort, ENGINEER_SORT).map((engineer) => (
                       <EngineerRow
                         key={engineer.id}
                         engineer={engineer}
@@ -152,6 +155,14 @@ function EngineersView() {
 }
 
 /** Экран «Инженеры»: только для администратора. */
+type EngineerSortKey = "name" | "role" | "active";
+
+const ENGINEER_SORT: SortAccessors<Engineer, EngineerSortKey> = {
+  name: (e) => e.name,
+  role: (e) => ROLE_LABELS[e.role],
+  active: (e) => (e.active ? 0 : 1),
+};
+
 export function EngineersPage() {
   const { profile } = useAuth();
   if (!isAdmin(profile))

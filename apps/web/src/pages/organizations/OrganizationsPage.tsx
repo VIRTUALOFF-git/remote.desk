@@ -10,6 +10,8 @@ import { Modal } from "../../ui/Modal";
 import { StateView } from "../../ui/StateView";
 import { NewOrgModal } from "../unassigned/NewOrgModal";
 import { PageTitle } from "../../layout/PageTitle";
+import { sortRows } from "../../domain/sort";
+import { SortHeader, useSort } from "../../ui/SortHeader";
 
 const computers = (n: number) => `${n} ${plural(n, ["компьютер", "компьютера", "компьютеров"])}`;
 
@@ -86,21 +88,22 @@ function DeleteOrgModal({ org, onClose, onDeleted }: { org: OrgSummary; onClose:
 type Dialog = { kind: "new" } | { kind: "rename" | "delete"; org: OrgSummary } | null;
 
 function OrgTable({ orgs, onRename, onDelete }: { orgs: readonly OrgSummary[]; onRename: (org: OrgSummary) => void; onDelete: (org: OrgSummary) => void }) {
+  const [sort, onSort] = useSort<"name" | "devices">();
   if (orgs.length === 0) return <p className="py-6 text-center text-sm text-ink-muted">Организаций пока нет</p>;
   return (
     <div className="overflow-x-auto">
       <table className="data-table min-w-[560px]">
         <thead>
           <tr>
-            <th>Организация</th>
-            <th>Компьютеры</th>
+            <SortHeader label="Организация" column="name" sort={sort} onSort={onSort} />
+            <SortHeader label="Компьютеры" column="devices" sort={sort} onSort={onSort} />
             <th>
               <span className="sr-only">Действия</span>
             </th>
           </tr>
         </thead>
         <tbody>
-          {orgs.map((org) => (
+          {sortRows(orgs, sort, { name: (o) => o.name, devices: (o) => o.devices }).map((org) => (
             <tr key={org.id}>
               <td className="py-2.5 pl-4 font-semibold">{org.name}</td>
               <td className="text-[13px] text-ink-muted">

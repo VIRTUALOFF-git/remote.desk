@@ -5,13 +5,13 @@
 /* Таблицы как в Service Desk: серые заголовки, высокие строки, тонкие разделители, подсветка при наведении. */
 @layer components {
   :where(.data-table) {
-    @apply w-full border-collapse text-[13.5px];
+    @apply w-full border-collapse text-[12.5px];
   }
   :where(.data-table thead th) {
-    @apply whitespace-nowrap border-b border-line bg-white py-3 pr-3 text-left text-[12.5px] font-semibold text-ink-muted;
+    @apply whitespace-nowrap border-b border-line bg-white py-2.5 pr-3 text-left text-[12px] font-semibold text-ink-muted;
   }
   :where(.data-table tbody td) {
-    @apply py-3 pr-3 align-middle;
+    @apply py-[9px] pr-3 align-middle;
   }
   :where(.data-table thead th:first-child),
   :where(.data-table tbody td:first-child) {

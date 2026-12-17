@@ -14,7 +14,7 @@ export function AppLayout() {
         <Sidebar />
         <main className="flex min-w-0 flex-1 flex-col">
           <Header titleRef={setTitle} actionsRef={setActions} />
-          <div className="flex flex-col gap-5 px-6 py-5">
+          <div className="flex flex-col gap-4 px-5 py-4">
             <Outlet />
           </div>
         </main>

@@ -8,6 +8,8 @@ import { Select, withAll } from "../ui/Select";
 import { StateView } from "../ui/StateView";
 import { RecordingPanel } from "./RecordingPanel";
 import { PageTitle } from "../layout/PageTitle";
+import { sortRows, type SortAccessors } from "../domain/sort";
+import { SortHeader, useSort } from "../ui/SortHeader";
 
 const MONTH = "month";
 
@@ -60,6 +62,16 @@ function SessionRow({ session, now, selected, onWatch }: { session: SessionRecor
   );
 }
 
+type SessionSortKey = "when" | "engineer" | "device" | "ticket" | "duration";
+
+const SESSION_SORT: SortAccessors<SessionRecord, SessionSortKey> = {
+  when: (s) => s.startedAt,
+  engineer: (s) => s.engineer,
+  device: (s) => s.device,
+  ticket: (s) => s.ticket,
+  duration: (s) => s.durationMin,
+};
+
 function SessionsView({ sessions, now }: { sessions: SessionRecord[]; now: number }) {
   const [org, setOrg] = useOrg();
   const [engineer, setEngineer] = useState("");
@@ -70,7 +82,8 @@ function SessionsView({ sessions, now }: { sessions: SessionRecord[]; now: numbe
   const engineers = useMemo(() => [...new Set(sessions.map((s) => s.engineer))].sort(), [sessions]);
   const orgs = useMemo(() => [...new Set(sessions.map((s) => s.org))].sort(), [sessions]);
   const filtered = filterSessions(sessions, { engineer, org });
-  const rows = [...(period === MONTH ? filtered.filter((s) => sameMonth(s.startedAt, now)) : filtered)].sort((a, b) => b.startedAt - a.startedAt);
+  const [sort, onSort] = useSort<SessionSortKey>({ key: "when", dir: "desc" });
+  const rows = sortRows(period === MONTH ? filtered.filter((s) => sameMonth(s.startedAt, now)) : filtered, sort, SESSION_SORT);
   const stats = sessionStats(filtered, now);
   const watched = rows.find((s) => s.id === watching) ?? rows.find((s) => s.recorded);
   const monthName = new Date(now).toLocaleString("ru-RU", { month: "long" });
@@ -112,11 +125,11 @@ function SessionsView({ sessions, now }: { sessions: SessionRecord[]; now: numbe
             <table className="data-table min-w-[860px]">
               <thead>
                 <tr>
-                  <th>Когда</th>
-                  <th>Инженер</th>
-                  <th>Компьютер · клиент</th>
-                  <th>Заявка</th>
-                  <th>Длит.</th>
+                  <SortHeader label="Когда" column="when" sort={sort} onSort={onSort} />
+                  <SortHeader label="Инженер" column="engineer" sort={sort} onSort={onSort} />
+                  <SortHeader label="Компьютер · клиент" column="device" sort={sort} onSort={onSort} />
+                  <SortHeader label="Заявка" column="ticket" sort={sort} onSort={onSort} />
+                  <SortHeader label="Длит." column="duration" sort={sort} onSort={onSort} />
                   <th>Отметки</th>
                   <th>Запись</th>
                 </tr>

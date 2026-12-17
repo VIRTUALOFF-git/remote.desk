@@ -16,7 +16,7 @@ export function Card({
   label?: string;
 }) {
   return (
-    <section aria-label={label} className={`flex flex-col gap-3 rounded-card border border-line bg-white p-[18px] shadow-[0_1px_2px_rgba(16,24,40,0.04)] ${className}`}>
+    <section aria-label={label} className={`flex flex-col gap-3 rounded-card border border-line bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] ${className}`}>
       {(title || action) && (
         <div className="flex items-center gap-3">
           {title && <h2 className="flex-1 text-base font-semibold">{title}</h2>}
@@ -57,15 +57,15 @@ export function Stat({
   return (
     <Card>
       {Icon && (
-        <span className={`grid h-10 w-10 place-items-center rounded-xl ${STAT_TONES[tone]}`} aria-hidden="true">
-          <Icon size={20} strokeWidth={1.75} />
+        <span className={`grid h-8 w-8 place-items-center rounded-[10px] ${STAT_TONES[tone]}`} aria-hidden="true">
+          <Icon size={17} strokeWidth={1.75} />
         </span>
       )}
-      <div className="text-[28px] font-semibold leading-none">
+      <div className="text-[22px] font-semibold leading-none">
         {value} {suffix && <span className="text-[15px] font-medium text-ink-muted">{suffix}</span>}
       </div>
       <div>
-        <div className="text-[15px] text-ink">{label}</div>
+        <div className="text-[13px] text-ink">{label}</div>
         {hint && <div className="mt-0.5 text-xs text-ink-muted">{hint}</div>}
       </div>
     </Card>

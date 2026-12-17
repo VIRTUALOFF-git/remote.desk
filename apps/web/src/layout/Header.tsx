@@ -31,9 +31,9 @@ export function Header({ titleRef, actionsRef }: { titleRef: (el: HTMLElement | 
     navigate(`/devices?q=${encodeURIComponent(query.trim())}`);
   };
   return (
-    <header className="sticky top-0 z-20 flex min-h-[68px] flex-wrap items-center gap-3 border-b border-line bg-white/95 px-6 py-2.5 backdrop-blur">
+    <header className="sticky top-0 z-20 flex min-h-[56px] flex-wrap items-center gap-2.5 border-b border-line bg-white/95 px-5 py-2 backdrop-blur">
       <div ref={titleRef} className="min-w-[200px] flex-1" />
-      <form role="search" onSubmit={search} className="w-[260px]">
+      <form role="search" onSubmit={search} className="w-[240px]">
         <label className="relative block">
           <span className="sr-only">Поиск компьютера</span>
           <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
@@ -42,7 +42,7 @@ export function Header({ titleRef, actionsRef }: { titleRef: (el: HTMLElement | 
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Компьютер, ID, пользователь…"
-            className="h-10 w-full rounded-control border border-line bg-page pl-9 pr-3 text-sm placeholder:text-gray-400 focus:bg-white"
+            className="h-9 w-full rounded-control border border-line bg-page pl-9 pr-3 text-sm placeholder:text-gray-400 focus:bg-white"
           />
         </label>
       </form>

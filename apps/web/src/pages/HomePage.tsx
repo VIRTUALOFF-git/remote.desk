@@ -13,6 +13,8 @@ import { useNow } from "../ui/useNow";
 import { ConnectCard, type OpenViewer } from "./ConnectCard";
 import { elapsed, sessionPath } from "./common";
 import { PageTitle } from "../layout/PageTitle";
+import { sortRows, type SortAccessors } from "../domain/sort";
+import { SortHeader, useSort } from "../ui/SortHeader";
 
 const ATTENTION_STYLE: Record<Attention["level"], string> = {
   critical: "bg-red-50 text-red-800",
@@ -45,22 +47,33 @@ function LiveSessions({ sessions, now }: { sessions: readonly LiveSession[]; now
   );
 }
 
+type OrgSortKey = "name" | "devices" | "online" | "sessions" | "source";
+
+const ORG_SORT: SortAccessors<Organization, OrgSortKey> = {
+  name: (o) => o.name,
+  devices: (o) => o.devices,
+  online: (o) => o.online,
+  sessions: (o) => o.sessionsPerMonth,
+  source: (o) => o.source,
+};
+
 function Organizations({ organizations }: { organizations: readonly Organization[] }) {
+  const [sort, onSort] = useSort<OrgSortKey>();
   return (
     <Card title="Организации" action={<Button className="min-h-[34px]" disabled title="Раздел «Организации» — скоро">Добавить свою</Button>}>
       <div className="overflow-x-auto">
         <table className="data-table min-w-[520px]">
           <thead>
             <tr>
-              <th>Название</th>
-              <th>Устройств</th>
-              <th>В сети</th>
-              <th>Сеансов/мес</th>
-              <th>Откуда</th>
+              <SortHeader label="Название" column="name" sort={sort} onSort={onSort} />
+              <SortHeader label="Устройств" column="devices" sort={sort} onSort={onSort} />
+              <SortHeader label="В сети" column="online" sort={sort} onSort={onSort} />
+              <SortHeader label="Сеансов/мес" column="sessions" sort={sort} onSort={onSort} />
+              <SortHeader label="Откуда" column="source" sort={sort} onSort={onSort} />
             </tr>
           </thead>
           <tbody>
-            {organizations.map((org) => (
+            {sortRows(organizations, sort, ORG_SORT).map((org) => (
               <tr key={org.name}>
                 <td className="py-2 font-semibold">{org.name}</td>
                 <td>{org.devices}</td>

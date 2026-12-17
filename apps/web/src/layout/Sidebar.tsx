@@ -46,14 +46,14 @@ function NavEntry({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
       end={item.path === "/"}
       title={collapsed ? item.label : undefined}
       className={({ isActive }) =>
-        `relative flex items-center gap-3 rounded-[10px] py-2 text-[14.5px] transition-colors ${collapsed ? "justify-center px-0" : "px-3"} ${
+        `relative flex items-center gap-2.5 rounded-[9px] py-[7px] text-[13px] transition-colors ${collapsed ? "justify-center px-0" : "px-3"} ${
           isActive ? "bg-brand-soft font-semibold text-brand-darker" : "text-ink hover:bg-page"
         }`
       }
     >
       {({ isActive }) => (
         <>
-          <Icon size={19} strokeWidth={1.75} className={`flex-none ${isActive ? "text-brand" : "text-ink-muted"}`} aria-hidden="true" />
+          <Icon size={17} strokeWidth={1.75} className={`flex-none ${isActive ? "text-brand" : "text-ink-muted"}`} aria-hidden="true" />
           <span className={collapsed ? "sr-only" : "flex-1 truncate"}>{item.label}</span>
           {item.showsUnassigned && <UnassignedCount collapsed={collapsed} />}
           {item.soon && !collapsed && <span className="text-[10px] font-semibold uppercase tracking-wide text-gray-400">скоро</span>}
@@ -110,13 +110,13 @@ function Profile({ collapsed }: { collapsed: boolean }) {
       <div
         role="img"
         aria-label={profile ? `Профиль: ${profile.name}` : "Профиль"}
-        className="grid h-9 w-9 flex-none place-items-center rounded-full bg-brand text-sm font-semibold text-white"
+        className="grid h-8 w-8 flex-none place-items-center rounded-full bg-brand text-[13px] font-semibold text-white"
       >
         {profile?.initials ?? ""}
       </div>
       {!collapsed && profile && (
         <div className="min-w-0 flex-1 leading-tight">
-          <div className="truncate text-sm font-semibold">{profile.name}</div>
+          <div className="truncate text-[13px] font-semibold">{profile.name}</div>
           <div className="truncate text-xs text-ink-muted">{ROLE_LABELS[profile.role]}</div>
         </div>
       )}
@@ -146,9 +146,9 @@ export function Sidebar() {
   return (
     <nav
       aria-label="Разделы"
-      className={`sticky top-0 flex h-screen flex-none flex-col gap-0.5 overflow-y-auto border-r border-line bg-white px-3 py-4 transition-[width] ${collapsed ? "w-[76px]" : "w-[256px]"}`}
+      className={`sticky top-0 flex h-screen flex-none flex-col gap-0.5 overflow-y-auto border-r border-line bg-white px-2.5 py-3 transition-[width] ${collapsed ? "w-[64px]" : "w-[232px]"}`}
     >
-      <Logo compact={collapsed} className={`pb-4 pt-1 ${collapsed ? "justify-center" : "px-2"}`} />
+      <Logo compact={collapsed} className={`pb-3 pt-0.5 ${collapsed ? "justify-center" : "px-2"}`} />
       {MAIN_NAV.map((item) => (
         <NavEntry key={item.path} item={item} collapsed={collapsed} />
       ))}
@@ -162,9 +162,9 @@ export function Sidebar() {
           type="button"
           onClick={toggle}
           title={collapsed ? "Развернуть меню" : undefined}
-          className={`flex items-center gap-3 rounded-[10px] py-2 text-[14px] text-ink hover:bg-page ${collapsed ? "justify-center" : "px-3"}`}
+          className={`flex items-center gap-2.5 rounded-[9px] py-1.5 text-[13px] text-ink hover:bg-page ${collapsed ? "justify-center" : "px-3"}`}
         >
-          <Toggle size={19} strokeWidth={1.75} className="text-ink-muted" aria-hidden="true" />
+          <Toggle size={17} strokeWidth={1.75} className="text-ink-muted" aria-hidden="true" />
           <span className={collapsed ? "sr-only" : ""}>{collapsed ? "Развернуть меню" : "Свернуть"}</span>
         </button>
         <Profile collapsed={collapsed} />

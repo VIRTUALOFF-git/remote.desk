@@ -19,6 +19,8 @@ import { DeviceConsentBlock } from "./DeviceConsentBlock";
 import { DeleteDeviceModal, EditDeviceById, EditDeviceModal } from "./devices/DeviceEditModals";
 import { NEEDS_SERVICE, sessionPath } from "./common";
 import { PageTitle } from "../layout/PageTitle";
+import { sortRows, type SortAccessors } from "../domain/sort";
+import { SortHeader, useSort } from "../ui/SortHeader";
 
 const ACCESS_TONE = { unattended: "green", consent: "blue", "view-only": "gray" } as const satisfies Record<AccessMode, string>;
 
@@ -210,6 +212,17 @@ function DeviceRow({ device, selected, now, onSelect }: { device: Device; select
   );
 }
 
+type DeviceSortKey = "name" | "org" | "os" | "access" | "seen";
+
+/** В сети — «свежее всех», остальные — по времени последней связи. */
+const DEVICE_SORT: SortAccessors<Device, DeviceSortKey> = {
+  name: (d) => d.name,
+  org: (d) => d.org,
+  os: (d) => d.os,
+  access: (d) => ACCESS_LABELS[d.access],
+  seen: (d) => (d.online ? Number.MAX_SAFE_INTEGER : d.lastSeen),
+};
+
 interface TableProps {
   readonly devices: Device[];
   readonly now: number;
@@ -223,6 +236,7 @@ function DeviceTable({ devices, now, selectedId, onSelect: setSelectedId }: Tabl
   const [org, setOrg] = useOrg();
   const [team, setTeam] = useState("");
   const [status, setStatus] = useState<DeviceStatus>("all");
+  const [sort, onSort] = useSort<DeviceSortKey>();
   const [unattendedOnly, setUnattendedOnly] = useState(false);
   const [query, setQuery] = useState(params.get("q") ?? "");
 
@@ -230,7 +244,7 @@ function DeviceTable({ devices, now, selectedId, onSelect: setSelectedId }: Tabl
   const teams = useMemo(() => [...new Set(devices.map((d) => d.team))].sort(), [devices]);
   const beforeStatus = filterDevices(devices, { org, team, unattendedOnly, query });
   const counts = countByStatus(beforeStatus);
-  const shown = filterDevices(beforeStatus, { status });
+  const shown = sortRows(filterDevices(beforeStatus, { status }), sort, DEVICE_SORT);
   // Выбранный ПК удалили или скрыли фильтром — показываем первый из списка.
   const selected = shown.some((d) => d.id === selectedId) ? selectedId : (shown[0]?.id ?? null);
 
@@ -271,11 +285,11 @@ function DeviceTable({ devices, now, selectedId, onSelect: setSelectedId }: Tabl
           <table className="data-table min-w-[900px]">
             <thead>
               <tr>
-                <th>Компьютер</th>
-                <th>Клиент · пользователь</th>
-                <th>Система</th>
-                <th>Доступ</th>
-                <th>Был в сети</th>
+                <SortHeader label="Компьютер" column="name" sort={sort} onSort={onSort} />
+                <SortHeader label="Клиент · пользователь" column="org" sort={sort} onSort={onSort} />
+                <SortHeader label="Система" column="os" sort={sort} onSort={onSort} />
+                <SortHeader label="Доступ" column="access" sort={sort} onSort={onSort} />
+                <SortHeader label="Был в сети" column="seen" sort={sort} onSort={onSort} />
                 <th>
                   <span className="sr-only">Действия</span>
                 </th>
@@ -312,12 +326,12 @@ function SummaryTiles({ overview }: { overview: Overview }) {
       <ConnectCard compact />
       <Card>
         <div className="flex items-center gap-3">
-          <span className="grid h-10 w-10 flex-none place-items-center rounded-xl bg-brand-soft text-brand" aria-hidden="true">
-            <Monitor size={20} strokeWidth={1.75} />
+          <span className="grid h-8 w-8 flex-none place-items-center rounded-[10px] bg-brand-soft text-brand" aria-hidden="true">
+            <Monitor size={17} strokeWidth={1.75} />
           </span>
-          <div className="text-[15px] text-ink">Агенты в сети</div>
+          <div className="text-[13px] text-ink">Агенты в сети</div>
         </div>
-        <div className="text-[28px] font-semibold leading-none">
+        <div className="text-[22px] font-semibold leading-none">
           {overview.devicesOnline} <span className="text-base font-medium text-ink-muted">из {overview.devicesTotal}</span>
         </div>
         <div className="h-1.5 rounded-full bg-gray-100" role="progressbar" aria-label="Доля агентов в сети" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
@@ -326,24 +340,24 @@ function SummaryTiles({ overview }: { overview: Overview }) {
       </Card>
       <Card>
         <div className="flex items-center gap-3">
-          <span className="grid h-10 w-10 flex-none place-items-center rounded-xl bg-blue-50 text-blue-600" aria-hidden="true">
-            <Activity size={20} strokeWidth={1.75} />
+          <span className="grid h-8 w-8 flex-none place-items-center rounded-[10px] bg-blue-50 text-blue-600" aria-hidden="true">
+            <Activity size={17} strokeWidth={1.75} />
           </span>
-          <div className="text-[15px] text-ink">Идут сейчас</div>
+          <div className="text-[13px] text-ink">Идут сейчас</div>
         </div>
-        <div className="text-[28px] font-semibold leading-none">
+        <div className="text-[22px] font-semibold leading-none">
           {live} {plural(live, ["сеанс", "сеанса", "сеансов"])}
         </div>
         <div className="truncate text-[13px] text-ink-muted">{overview.live.map((s) => s.engineer).join(", ") || "никого"}</div>
       </Card>
       <Card>
         <div className="flex items-center gap-3">
-          <span className="grid h-10 w-10 flex-none place-items-center rounded-xl bg-violet-50 text-violet-600" aria-hidden="true">
-            <History size={20} strokeWidth={1.75} />
+          <span className="grid h-8 w-8 flex-none place-items-center rounded-[10px] bg-violet-50 text-violet-600" aria-hidden="true">
+            <History size={17} strokeWidth={1.75} />
           </span>
-          <div className="text-[15px] text-ink">Сегодня</div>
+          <div className="text-[13px] text-ink">Сегодня</div>
         </div>
-        <div className="text-[28px] font-semibold leading-none">
+        <div className="text-[22px] font-semibold leading-none">
           {overview.sessionsToday}{" "}
           <span className="text-base font-medium text-ink-muted">
             / {Math.floor(overview.minutesToday / 60)} ч {overview.minutesToday % 60} м
@@ -353,7 +367,7 @@ function SummaryTiles({ overview }: { overview: Overview }) {
       </Card>
       <section className="flex flex-col gap-3 rounded-card border border-orange-200 bg-orange-50 p-[18px] text-orange-800">
         <div className="text-[13px]">Без заявки</div>
-        <div className="text-[28px] font-semibold leading-none">
+        <div className="text-[22px] font-semibold leading-none">
           {overview.noTicketToday} {plural(overview.noTicketToday, ["сеанс", "сеанса", "сеансов"])}
         </div>
         <button type="button" className="self-start text-[13px] font-semibold underline" onClick={() => navigate("/sessions")}>
