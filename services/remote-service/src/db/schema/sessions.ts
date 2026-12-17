@@ -22,6 +22,9 @@ export const quickCodes = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     usedAt: timestamp("used_at", { withTimezone: true }),
+    /** ID ядра и имя ПК, которые прислала разовая программа при вводе кода (страница «только показ» их не шлёт). */
+    engineId: text("engine_id"),
+    hostname: text("hostname"),
   },
   (table) => [
     uniqueIndex("quick_codes_unused_hash_uq").on(table.codeHash).where(sql`${table.usedAt} is null`),
@@ -75,9 +78,9 @@ export const directPasses = pgTable(
     sessionId: uuid("session_id")
       .notNull()
       .references(() => remoteSessions.id),
-    deviceId: uuid("device_id")
-      .notNull()
-      .references(() => devices.id),
+    /** У разового ПК (по коду) устройства нет — тогда заполнен `engineId`. */
+    deviceId: uuid("device_id").references(() => devices.id),
+    engineId: text("engine_id"),
     engineerId: uuid("engineer_id")
       .notNull()
       .references(() => engineers.id),
@@ -87,6 +90,7 @@ export const directPasses = pgTable(
     decidedAt: timestamp("decided_at", { withTimezone: true }),
   },
   (table) => [
+    check("direct_passes_target_check", sql`${table.deviceId} IS NOT NULL OR ${table.engineId} IS NOT NULL`),
     check(
       "direct_passes_consent_result_check",
       sql`${table.consentResult} IS NULL OR ${table.consentResult} IN ('allowed', 'denied', 'timeout', 'unsupported', 'cancelled', 'unused', 'unknown')`,

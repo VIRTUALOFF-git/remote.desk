@@ -7,10 +7,10 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from "@nestjs/common";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import type { CurrentEngineer } from "../auth/auth.service";
 import type { LoginLimiter } from "../auth/login-limiter";
-import { type ConsentOverride, devices, directPasses, organizations, remoteSessions } from "../db/schema";
+import { type ConsentOverride, devices, directPasses, organizations, quickCodes, remoteSessions } from "../db/schema";
 import type { Clock, Db } from "../db/types";
 import {
   type EnginePassFailure,
@@ -20,7 +20,7 @@ import {
 } from "../devices/engine-sync/engine-pass-client";
 import { liveDevice } from "../devices/devices.service";
 import { isOnline, resolveAskConsent } from "../devices/views";
-import { appendJournal } from "../journal/journal";
+import { appendJournal, type JournalAction } from "../journal/journal";
 import { type SessionView, selectSession } from "./session-view";
 import { type SessionsService, UNATTENDED_DENY_MESSAGES, unattendedDenyReason } from "./sessions.service";
 
@@ -31,6 +31,8 @@ export const DIRECT_PASS_WINDOW_MS = 60 * 1000;
 export const DIRECT_PAIR_LIMIT = 3;
 export const DIRECT_PAIR_WINDOW_MS = 2 * 60 * 1000;
 export const DIRECT_PASS_LIMITERS = Symbol("DIRECT_PASS_LIMITERS");
+/** Пропуск к разовому ПК без итога согласия моложе этого — ждём ответа клиента, второй не выдаём. */
+export const QUICK_PASS_PENDING_MS = 2 * 60 * 1000;
 
 /** Счётчики выдач пропуска (в памяти): на инженера и на пару «инженер + устройство». */
 export interface DirectPassLimiters {
@@ -51,6 +53,16 @@ export interface DirectConnectResult {
   readonly session: SessionView;
   /** На ПК появится окно «Разрешить / Отклонить» — консоль показывает «Ждём разрешения». */
   readonly consentRequired: boolean;
+}
+
+export interface QuickConnectResult {
+  readonly engineId: string;
+  /** Пароль для веб-клиента: `invite:<код>`. Только в ответе, нигде не хранится. */
+  readonly pass: string;
+  readonly expiresAt: string;
+  readonly sessionId: string;
+  /** Для разового ПК всегда true: подключение только после «Разрешить» на ПК. */
+  readonly consentRequired: true;
 }
 
 const BY_ID_AND_PASSWORD = "подключайтесь по ID и паролю";
@@ -97,6 +109,20 @@ const denied = {
       ConflictException,
       `Сервер соединения не умеет спрашивать разрешение у пользователя ПК — ${BY_ID_AND_PASSWORD}`,
     ),
+};
+
+/** Отказы «Открыть сеанс» по коду разовой программы. */
+const quickDenied = {
+  notRedeemed: () => new Denied("not-redeemed", ConflictException, "Клиент ещё не ввёл код"),
+  noProgram: () =>
+    new Denied(
+      "no-program",
+      ConflictException,
+      "Код введён не в разовой программе — попросите клиента скачать программу и ввести новый код",
+    ),
+  closed: () => new Denied("session-closed", ConflictException, "Сеанс по этому коду уже закрыт — создайте новый код"),
+  pending: () =>
+    new Denied("consent-pending", ConflictException, "Ждём ответа клиента в окне «Разрешить» — подождите минуту и попробуйте снова"),
 };
 
 const ENGINE_DENIALS: Readonly<Record<EnginePassFailure, readonly [ExceptionClass, string]>> = {
@@ -192,25 +218,102 @@ export class DirectConnectService {
       });
     } catch (error) {
       if (!(error instanceof Denied)) throw error;
-      await this.journalDenied(engineer, deviceId, error.reason, unattended, ip);
+      const target = { type: "device", id: deviceId, action: "device.direct_pass_denied" } as const;
+      await this.journalDenied(engineer, target, { reason: error.reason, unattended }, ip);
       throw error.response;
     }
   }
 
+  /**
+   * «Открыть сеанс» по коду, введённому в разовой программе: пропуск всегда с согласием
+   * (решение владельца 17.12.2026), строка в `direct_passes` без устройства — итог согласия
+   * разбирает та же фоновая проверка. Повторное нажатие — новый пропуск в тот же сеанс.
+   */
+  async connectQuickCode(engineer: CurrentEngineer, codeId: string, ip: string | null): Promise<QuickConnectResult> {
+    const target = await this.loadQuickCode(engineer, codeId);
+    try {
+      if (this.issuer === null) throw denied.disabled();
+      if (target.sessionId === null) throw quickDenied.notRedeemed();
+      if (target.endedAt !== null) throw quickDenied.closed();
+      if (target.engineId === null) throw quickDenied.noProgram();
+      const { engineId, sessionId } = target;
+      const issuer = this.issuer;
+      // Строка сеанса заблокирована на всё время выдачи: два нажатия подряд не дадут два пропуска,
+      // а закрытие сеанса (инженером или фоновой проверкой) не разминётся с новым пропуском.
+      const pass = await this.db.transaction(async (tx) => {
+        const [session] = await tx
+          .select({ endedAt: remoteSessions.endedAt })
+          .from(remoteSessions)
+          .where(eq(remoteSessions.id, sessionId))
+          .for("update");
+        if (session === undefined || session.endedAt !== null) throw quickDenied.closed();
+        const recent = new Date(this.clock.now().getTime() - QUICK_PASS_PENDING_MS);
+        const [pending] = await tx
+          .select({ id: directPasses.id })
+          .from(directPasses)
+          .where(and(eq(directPasses.sessionId, sessionId), isNull(directPasses.consentResult), gt(directPasses.issuedAt, recent)))
+          .limit(1);
+        if (pending !== undefined) throw quickDenied.pending();
+        this.takeAttempt(engineer.id, `engine:${engineId}`);
+        const issued = await this.issue(issuer, engineId, { consentEngineer: engineer.name });
+        if (!issued.consentRequired) throw denied.consentUnsupported();
+        await tx.insert(directPasses).values({
+          passId: issued.passId,
+          sessionId,
+          engineId,
+          engineerId: engineer.id,
+          consentRequired: true,
+          issuedAt: this.clock.now(),
+        });
+        await appendJournal(tx, {
+          engineerId: engineer.id,
+          action: "quick_code.connect_pass_issued",
+          targetType: "quick_code",
+          targetId: codeId,
+          details: { sessionId, engineId, passId: issued.passId, expiresAt: issued.expiresAt.toISOString() },
+          ip,
+        });
+        return issued;
+      });
+      return { engineId, pass: `invite:${pass.code}`, expiresAt: pass.expiresAt.toISOString(), sessionId, consentRequired: true };
+    } catch (error) {
+      if (!(error instanceof Denied)) throw error;
+      await this.journalDenied(engineer, { type: "quick_code", id: codeId, action: "quick_code.connect_pass_denied" }, { reason: error.reason }, ip);
+      throw error.response;
+    }
+  }
+
+  private async loadQuickCode(engineer: CurrentEngineer, codeId: string) {
+    const [row] = await this.db
+      .select({ engineId: quickCodes.engineId, sessionId: remoteSessions.id, endedAt: remoteSessions.endedAt })
+      .from(quickCodes)
+      .leftJoin(remoteSessions, eq(remoteSessions.quickCodeId, quickCodes.id))
+      .where(and(eq(quickCodes.id, codeId), eq(quickCodes.engineerId, engineer.id)))
+      .limit(1);
+    if (row === undefined) throw new NotFoundException("Код не найден");
+    return row;
+  }
+
   /** Сбой записи отказа в журнал — в лог; инженер всё равно получает исходный понятный ответ. */
-  private async journalDenied(engineer: CurrentEngineer, deviceId: string, reason: string, unattended: boolean, ip: string | null) {
+  private async journalDenied(
+    engineer: CurrentEngineer,
+    target: { readonly type: string; readonly id: string; readonly action: JournalAction },
+    details: Record<string, unknown>,
+    ip: string | null,
+  ) {
+    const reason = String(details.reason);
     try {
       await appendJournal(this.db, {
         engineerId: engineer.id,
-        action: "device.direct_pass_denied",
-        targetType: "device",
-        targetId: deviceId,
-        details: { reason, unattended },
+        action: target.action,
+        targetType: target.type,
+        targetId: target.id,
+        details,
         ip,
       });
     } catch (error) {
       const text = error instanceof Error ? (error.stack ?? error.message) : String(error);
-      this.logger.error(`Не удалось записать отказ в прямом подключении (${reason}) в журнал: ${text}`);
+      this.logger.error(`Не удалось записать отказ (${target.action}, ${reason}) в журнал: ${text}`);
     }
   }
 
@@ -249,9 +352,9 @@ export class DirectConnectService {
   }
 
   /** Сначала проверяем оба счётчика, потом занимаем попытку в обоих — отказ не съедает чужой лимит. */
-  private takeAttempt(engineerId: string, deviceId: string): void {
+  private takeAttempt(engineerId: string, target: string): void {
     const engineerKey = [`engineer:${engineerId}`];
-    const pairKey = [`engineer:${engineerId}:device:${deviceId}`];
+    const pairKey = [`engineer:${engineerId}:device:${target}`];
     if (this.limiters.perDevice.isBlocked(pairKey)) throw denied.deviceRateLimited();
     if (this.limiters.perEngineer.attempt(engineerKey) === null) throw denied.rateLimited();
     this.limiters.perDevice.recordFailure(pairKey);

@@ -105,6 +105,22 @@ export interface IssuedCode {
   readonly expiresAt: number;
 }
 
+/** waiting — ждёт клиента; redeemed — клиент ввёл код; expired — истёк; closed — сеанс по коду закрыт. */
+export type QuickCodeState = "waiting" | "redeemed" | "expired" | "closed";
+
+/** Состояние своего кода: какой ПК ввёл код в разовой программе. */
+export interface QuickCodeStatus {
+  readonly id: string;
+  readonly state: QuickCodeState;
+  /** ID ПК в движке; нет — код ввели не в разовой программе. */
+  readonly engineId?: string;
+  /** Имя ПК от программы клиента — недоверенный текст, выводить только как текст. */
+  readonly hostname?: string;
+  readonly sessionId?: string;
+  /** ID уже есть в системе — как ПК записан у нас. */
+  readonly registeredAs?: { readonly name: string; readonly organizationName?: string };
+}
+
 /** Что сервис даёт для прямого подключения к привязанному ПК. */
 export interface DirectConnectOptions {
   readonly ticket?: string;
@@ -356,6 +372,9 @@ export interface RemoteApi {
   deleteDevice(deviceId: string): Promise<void>;
 
   createQuickCode(ticket?: string): Promise<IssuedCode>;
+  getQuickCode(id: string): Promise<QuickCodeStatus>;
+  /** «Открыть сеанс» с ПК, где ввели код: пропуск всегда с окном «Разрешить» у клиента. */
+  connectQuickCode(id: string): Promise<DirectPass>;
 
   /** id устройства в сервисе, если ПК с таким ID в движке привязан к организации; иначе null. */
   findLinkedDevice(engineId: string): Promise<string | null>;

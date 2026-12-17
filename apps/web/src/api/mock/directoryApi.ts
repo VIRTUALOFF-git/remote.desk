@@ -27,6 +27,8 @@ type DirectoryApi = Pick<
   | "assignDevice"
   | "addDevice"
   | "createQuickCode"
+  | "getQuickCode"
+  | "connectQuickCode"
   | "listJournal"
 >;
 
@@ -142,6 +144,11 @@ export function createMockDirectory(clock: () => number, signedInAtStart: boolea
       issued += 1;
       const code = createQuickCode({ engineer: DEMO_PROFILE.login, ticket, now: clock() });
       return { id: `code-${issued}`, value: code.value, ticket: code.ticket, expiresAt: code.expiresAt };
+    },
+    // В тестовых данных программы клиента нет — код всегда ждёт ввода.
+    getQuickCode: async (id) => ({ id, state: "waiting" }),
+    connectQuickCode: async () => {
+      throw new ApiError(409, "Клиент ещё не ввёл код");
     },
     listJournal: async () => seedJournal(clock()),
   };

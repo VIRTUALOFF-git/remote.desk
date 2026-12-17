@@ -10,7 +10,7 @@ import { NEEDS_SERVICE } from "./common";
 /** Открывает удалённый рабочий стол в новой вкладке, чтобы консоль оставалась под рукой. */
 export type OpenViewer = (target: { id: string; password: string }) => void;
 
-const openInNewTab: OpenViewer = (target) => {
+export const openInNewTab: OpenViewer = (target) => {
   launchViewer(target, {
     storage: window.sessionStorage,
     open: (url) => window.open(url, "_blank"),

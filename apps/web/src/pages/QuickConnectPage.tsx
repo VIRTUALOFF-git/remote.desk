@@ -8,6 +8,8 @@ import { ErrorText, errorMessage } from "../ui/Field";
 import { Select, withAll } from "../ui/Select";
 import { useNow } from "../ui/useNow";
 import { NEEDS_SERVICE } from "./common";
+import { openInNewTab, type OpenViewer } from "./ConnectCard";
+import { QuickProgramSteps } from "./QuickProgramSteps";
 
 const METHODS: Record<QuickMethod, { title: string; text: string }> = {
   "view-only": { title: "Только показ", text: "Через браузер, ничего не скачивать. Видно экран, без управления" },
@@ -167,7 +169,17 @@ function isMethod(value: string | null): value is QuickMethod {
   return value !== null && value in METHODS;
 }
 
-export function QuickConnectPage({ engineer = "current-engineer", clock = Date.now }: { engineer?: string; clock?: () => number }) {
+export function QuickConnectPage({
+  engineer = "current-engineer",
+  clock = Date.now,
+  openViewer = openInNewTab,
+  pollMs,
+}: {
+  engineer?: string;
+  clock?: () => number;
+  openViewer?: OpenViewer;
+  pollMs?: number;
+}) {
   const [params] = useSearchParams();
   const initial = params.get("method");
   const [method, setMethod] = useState<QuickMethod>(isMethod(initial) ? initial : "program");
@@ -246,7 +258,11 @@ export function QuickConnectPage({ engineer = "current-engineer", clock = Date.n
           {code ? (
             <>
               <CodeView code={code} link={link} now={now} onCancel={() => setCode(null)} onRenew={create} />
-              <Steps method={method} />
+              {method === "program" && code.id ? (
+                <QuickProgramSteps key={code.id} codeId={code.id} openViewer={openViewer} pollMs={pollMs} />
+              ) : (
+                <Steps method={method} />
+              )}
             </>
           ) : (
             <Card>

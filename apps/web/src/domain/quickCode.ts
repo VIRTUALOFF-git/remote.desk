@@ -2,13 +2,15 @@
  * Код быстрого подключения: 6 цифр, 15 минут, одноразовый, привязан к инженеру.
  * Настоящий код выдаёт и проверяет remote-service; здесь — те же правила для экрана и тестовых данных.
  */
-import type { IssuedCode } from "../api/types";
+import type { IssuedCode, QuickCodeState } from "../api/types";
 import { secureRandom } from "./random";
 
 export const CODE_TTL_MS = 15 * 60 * 1000;
 const CODE_SPACE = 1_000_000;
 
 export interface QuickCode {
+  /** id кода в сервисе; у кода из тестовых данных может не быть. */
+  readonly id?: string;
   readonly value: string;
   readonly engineer: string;
   readonly ticket?: string;
@@ -30,8 +32,8 @@ export function createQuickCode({ engineer, ticket, now = Date.now(), random = s
 }
 
 /** Код от сервиса → код для экрана. Сервис отдаёт срок; начало — за 15 минут до него. */
-export function fromIssued({ value, ticket, expiresAt }: IssuedCode, engineer: string): QuickCode {
-  return { value, engineer, ticket, createdAt: expiresAt - CODE_TTL_MS, expiresAt };
+export function fromIssued({ id, value, ticket, expiresAt }: IssuedCode, engineer: string): QuickCode {
+  return { id, value, engineer, ticket, createdAt: expiresAt - CODE_TTL_MS, expiresAt };
 }
 
 export function isExpired(code: QuickCode, now: number = Date.now()): boolean {
@@ -66,7 +68,7 @@ export interface ConnectionStep {
 
 const STEP_LABELS: Record<QuickMethod, readonly string[]> = {
   "view-only": ["Код создан", "Клиент открыл ссылку", "Клиент выбирает, что показать", "Экран виден инженеру", "Сеанс записан в заявку"],
-  program: ["Код создан", "Клиент открыл ссылку", "Программа скачана и запущена", "Клиент разрешил подключение", "Сеанс открыт во вкладке"],
+  program: ["Код создан", "Клиент ввёл код в программе", "Вы открыли сеанс", "Клиент нажал «Разрешить»"],
   keep: ["Код создан", "Клиент открыл ссылку", "Агент установлен", "Компьютер появился в списке", "Сеанс открыт во вкладке"],
 };
 
@@ -76,4 +78,11 @@ export function connectionSteps(method: QuickMethod, current: number): Connectio
     label,
     state: index < current ? "done" : index === current ? "current" : "pending",
   }));
+}
+
+/** Текущий шаг разовой программы по состоянию кода в сервисе и тому, открыл ли инженер сеанс. */
+export function programStep(state: QuickCodeState, opened: boolean): number {
+  if (state === "closed") return STEP_LABELS.program.length;
+  if (state === "redeemed") return opened ? 3 : 2;
+  return 1;
 }
