@@ -4,6 +4,7 @@ import type { CurrentEngineer } from "../auth/auth.service";
 import { can } from "../auth/roles";
 import { devices, organizations, remoteSessions } from "../db/schema";
 import { CLOCK, type Clock, DB, type Db, type DbOrTx } from "../db/types";
+import { liveDevice } from "../devices/devices.service";
 import { appendJournal } from "../journal/journal";
 import { type SessionFilter, type SessionView, selectSession, selectSessions } from "./session-view";
 
@@ -54,7 +55,7 @@ export class SessionsService {
       .select({ kind: devices.kind, consentMode: organizations.consentMode })
       .from(devices)
       .leftJoin(organizations, eq(organizations.id, devices.organizationId))
-      .where(eq(devices.id, input.deviceId))
+      .where(liveDevice(input.deviceId))
       .limit(1);
     if (device === undefined) throw new NotFoundException("Устройство не найдено");
 

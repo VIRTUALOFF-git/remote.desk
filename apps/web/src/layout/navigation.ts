@@ -20,7 +20,7 @@ export const MAIN_NAV: readonly NavItem[] = [
   { path: "/unassigned", label: "Неразобранные", showsUnassigned: true },
   { path: "/sessions", label: "Сеансы" },
   { path: "/wall", label: "Стена экранов" },
-  { path: "/organizations", label: "Организации", soon: true },
+  { path: "/organizations", label: "Организации" },
 ];
 
 export const ADMIN_NAV: readonly NavItem[] = [

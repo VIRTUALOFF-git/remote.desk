@@ -4,6 +4,7 @@ import { useLoad } from "../api/ApiContext";
 import type { DeviceDetails, Overview, Route } from "../api/types";
 import { ACCESS_LABELS, ACTION_LABELS, deviceAction, filterDevices, lastSeenLabel, onlinePercent, type AccessMode, type Device } from "../domain/devices";
 import { plural } from "../domain/plural";
+import { announceDevicesChanged, useDevicesVersion } from "../layout/devicesChanged";
 import { useOrg } from "../layout/OrgContext";
 import { Badge } from "../ui/Badge";
 import { Button, ChipToggle } from "../ui/Button";
@@ -13,6 +14,7 @@ import { StateView } from "../ui/StateView";
 import { useNow } from "../ui/useNow";
 import { ConnectCard } from "./ConnectCard";
 import { DeviceConsentBlock } from "./DeviceConsentBlock";
+import { DeleteDeviceModal, EditDeviceModal } from "./devices/DeviceEditModals";
 import { NEEDS_SERVICE, sessionPath } from "./common";
 
 const ACCESS_TONE = { unattended: "green", consent: "blue", "view-only": "gray" } as const satisfies Record<AccessMode, string>;
@@ -28,8 +30,15 @@ function routeText(device: DeviceDetails): string {
   return device.latencyMs ? `${ROUTE_LABEL[device.route]}, ${device.latencyMs} мс` : ROUTE_LABEL[device.route];
 }
 
+type CardDialog = "edit" | "delete" | null;
+
 function DeviceCardBody({ device }: { device: DeviceDetails }) {
   const navigate = useNavigate();
+  const [dialog, setDialog] = useState<CardDialog>(null);
+  const changed = () => {
+    setDialog(null);
+    announceDevicesChanged();
+  };
   const offline = device.online ? undefined : "Компьютер не в сети";
   return (
     <>
@@ -101,12 +110,23 @@ function DeviceCardBody({ device }: { device: DeviceDetails }) {
         <Button className="min-h-9" disabled title={NEEDS_SERVICE}>Разбудить (Wake-on-LAN)</Button>
         <Button className="min-h-9" disabled title={NEEDS_SERVICE}>Перезагрузить</Button>
       </div>
+      <div className="flex flex-wrap gap-2 border-t border-gray-100 pt-3.5">
+        <Button className="min-h-9" onClick={() => setDialog("edit")}>
+          Изменить
+        </Button>
+        <Button className="min-h-9 text-red-700" onClick={() => setDialog("delete")}>
+          Удалить
+        </Button>
+      </div>
+      {dialog === "edit" && <EditDeviceModal device={device} onClose={() => setDialog(null)} onSaved={changed} />}
+      {dialog === "delete" && <DeleteDeviceModal device={device} onClose={() => setDialog(null)} onDeleted={changed} />}
     </>
   );
 }
 
 function DeviceCard({ id }: { id: string }) {
-  const state = useLoad((api) => api.getDevice(id), [id]);
+  const version = useDevicesVersion();
+  const state = useLoad((api) => api.getDevice(id), [id, version]);
   return (
     <aside aria-label="Карточка устройства" className="flex max-w-[420px] flex-[1_1_340px] flex-col gap-4 self-start rounded-card border border-line bg-white p-5 lg:sticky lg:top-6">
       <StateView state={state}>{(device) => <DeviceCardBody device={device} />}</StateView>
@@ -154,19 +174,27 @@ function DeviceRow({ device, selected, now, onSelect }: { device: Device; select
   );
 }
 
-function DeviceTable({ devices, now }: { devices: Device[]; now: number }) {
+interface TableProps {
+  readonly devices: Device[];
+  readonly now: number;
+  /** Выбор хранит страница: после правки список перечитывается, а карточка остаётся той же. */
+  readonly selectedId: string | null;
+  readonly onSelect: (id: string) => void;
+}
+
+function DeviceTable({ devices, now, selectedId, onSelect: setSelectedId }: TableProps) {
   const [params] = useSearchParams();
   const [org, setOrg] = useOrg();
   const [team, setTeam] = useState("");
   const [onlineOnly, setOnlineOnly] = useState(false);
   const [unattendedOnly, setUnattendedOnly] = useState(false);
   const [query, setQuery] = useState(params.get("q") ?? "");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const orgs = useMemo(() => [...new Set(devices.map((d) => d.org))].sort(), [devices]);
   const teams = useMemo(() => [...new Set(devices.map((d) => d.team))].sort(), [devices]);
   const shown = filterDevices(devices, { org, team, onlineOnly, unattendedOnly, query });
-  const selected = selectedId ?? shown[0]?.id ?? null;
+  // Выбранный ПК удалили или скрыли фильтром — показываем первый из списка.
+  const selected = shown.some((d) => d.id === selectedId) ? selectedId : (shown[0]?.id ?? null);
 
   return (
     <div className="flex flex-wrap items-start gap-5">
@@ -274,10 +302,15 @@ function SummaryTiles({ overview }: { overview: Overview }) {
 
 export function DevicesPage({ now }: { now?: number }) {
   const tick = useNow(30_000, { active: now === undefined });
-  const state = useLoad(async (api) => {
-    const [devices, overview] = await Promise.all([api.listDevices(), api.getOverview()]);
-    return { devices, overview };
-  });
+  const version = useDevicesVersion();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const state = useLoad(
+    async (api) => {
+      const [devices, overview] = await Promise.all([api.listDevices(), api.getOverview()]);
+      return { devices, overview };
+    },
+    [version],
+  );
   return (
     <>
       <div>
@@ -288,7 +321,7 @@ export function DevicesPage({ now }: { now?: number }) {
         {({ devices, overview }) => (
           <>
             <SummaryTiles overview={overview} />
-            <DeviceTable devices={devices} now={now ?? tick} />
+            <DeviceTable devices={devices} now={now ?? tick} selectedId={selectedId} onSelect={setSelectedId} />
           </>
         )}
       </StateView>

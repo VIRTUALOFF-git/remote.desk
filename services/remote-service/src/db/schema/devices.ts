@@ -32,6 +32,8 @@ export const organizations = pgTable("organizations", {
   /** Спрашивать разрешение у пользователя ПК при прямом подключении (без пароля). */
   askConsent: boolean("ask_consent").notNull().default(false),
   archived: boolean("archived").notNull().default(false),
+  /** Удалена: скрыта отовсюду, компьютеры ушли в «Неразобранные»; строка нужна истории сеансов. */
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
   createdAt: createdAt(),
 });
 
@@ -74,6 +76,8 @@ export const devices = pgTable(
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
     /** Согласие пользователя ПК: ask — всегда спрашивать, skip — нет, inherit — как у организации. */
     consentOverride: text("consent_override").$type<ConsentOverride>().notNull().default("inherit"),
+    /** Удалён: скрыт из списков, синхронизация его не возвращает; ручное добавление того же ID — возвращает. */
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
   (table) => [

@@ -38,6 +38,7 @@
 | `GET /organizations` | — | `Organization[]` | view |
 | `POST /organizations` | `{ name }` | `Organization` (201) | manage-devices |
 | `PATCH /organizations/:id` | `{ name?, archived?, consentMode?, askConsent? }` | `Organization` | manage-devices; `consentMode` и `askConsent` — manage-policies |
+| `DELETE /organizations/:id` | — | `{ id, devices }` — сколько ПК ушло в «Неразобранные» | manage-devices |
 | `GET /organizations/:id/groups` | — | `Group[]` | view |
 | `POST /organizations/:id/groups` | `{ name }` | `Group` (201) | manage-devices |
 | `PATCH /groups/:id` | `{ name }` | `Group` | manage-devices |
@@ -45,11 +46,13 @@
 | `GET /devices/:id` | — | `Device` | view |
 | `POST /devices` | `{ engineId, name, organizationId, groupId?, kind? }` | `Device` (201); 409 если `engineId` занят | manage-devices |
 | `PATCH /devices/:id` | `{ name?, organizationId?, groupId?, kind?, consentOverride? }` | `Device` | manage-devices; `consentOverride` — manage-policies |
+| `DELETE /devices/:id` | — | `{ id }` | manage-devices |
 
 - `Organization = { id, name, source: "own"|"service-desk", consentMode: "always"|"unattended-servers", askConsent: boolean, archived, devices, online }` — `askConsent` (по умолчанию `false`): спрашивать разрешение у пользователя ПК при прямом подключении.
 - `Group = { id, organizationId, name, devices }`
 - `Device = { id, engineId, name, userName, os, agentVersion, kind: "workstation"|"server", organizationId, organizationName, groupId, groupName, source: "agent"|"manual", online, lastSeenAt, consentOverride: "inherit"|"ask"|"skip", askConsent: boolean }` — `organizationId: null` значит «Неразобранные»; `askConsent` — вычисленный итог согласия (`ask` → да, `skip` → нет, `inherit` → как `askConsent` организации; без организации — нет); `online` = `lastSeenAt` не старше 2 минут. Смена организации сбрасывает группу.
 - Настройки согласия (`2026-12-16-connect-consent.md`): журнал `organization.consent_changed` / `device.consent_changed` с `{ from, to }` — только если значение действительно поменялось; правка одного согласия не пишет `organization.updated` / `device.updated`.
+- Удаление мягкое (`deleted_at`): запись пропадает из всех списков и отвечает 404, но остаётся в базе — история сеансов сохраняет имена. Удалённый ПК синхронизация не возвращает; `POST /devices` с тем же `engineId` возвращает прежнюю запись (журнал `device.restored`). Удаление организации переносит её ПК в «Неразобранные» без группы. Журнал: `device.deleted`, `organization.deleted`.
 - Раз в минуту сервис читает список ПК у сервера соединения (служебный API на `127.0.0.1`, вход логином/паролем администратора сервера соединения из `.env`): новые ID → «Неразобранные», у известных обновляются `lastSeenAt`, версия, система. Сбой чтения — запись в лог, без падения.
 
 ## Сеансы, коды, журнал

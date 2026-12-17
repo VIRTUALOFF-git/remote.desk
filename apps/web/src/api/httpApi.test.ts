@@ -465,3 +465,42 @@ describe("httpApi: what the service does not have yet", () => {
     await expect(fakeServer({}).api.getRecording("s1")).rejects.toThrow(/Записи экрана пока не ведутся/);
   });
 });
+
+describe("httpApi: правка и удаление устройств и клиентов", () => {
+  it("карточка знает клиента и тип — для окна «Изменить»", async () => {
+    const { api } = fakeServer({ ...BASE, "GET /sessions": [] });
+    await expect(api.getDevice("730 118 442")).resolves.toMatchObject({ organizationId: "o1", kind: "server" });
+  });
+
+  it("правит ПК по ID компьютера; клиента шлёт, только если он сменился", async () => {
+    const { api, calls } = fakeServer({ ...BASE, "PATCH /devices/d1": PC });
+    await api.updateDevice("184 220 517", { name: " Бухгалтер ", organizationId: "o1", kind: "server" });
+    await api.updateDevice("184 220 517", { name: "Бухгалтер", organizationId: null, kind: "workstation" });
+    const patches = calls.filter((c) => c.method === "PATCH");
+    expect(patches.map((c) => [c.url, c.body])).toEqual([
+      ["/api/devices/d1", { name: "Бухгалтер", kind: "server" }],
+      ["/api/devices/d1", { name: "Бухгалтер", kind: "workstation", organizationId: null }],
+    ]);
+  });
+
+  it("удаляет ПК по ID компьютера", async () => {
+    const { api, calls } = fakeServer({ ...BASE, "DELETE /devices/d1": { id: "d1" } });
+    await api.deleteDevice("184 220 517");
+    expect(calls.at(-1)).toMatchObject({ method: "DELETE", url: "/api/devices/d1", body: undefined });
+  });
+
+  it("клиенты со счётчиками, переименование и удаление", async () => {
+    const { api, calls } = fakeServer({
+      "GET /organizations": [{ ...ORG, devices: 3, online: 1 }, { ...ORG, id: "o9", archived: true }],
+      "PATCH /organizations/o1": (call: Call) => ({ data: { ...ORG, ...(call.body as object) } }),
+      "DELETE /organizations/o1": { id: "o1", devices: 3 },
+    });
+    await expect(api.listOrgSummaries()).resolves.toEqual([{ id: "o1", name: ORG.name, devices: 3, online: 1 }]);
+    await expect(api.renameOrganization("o1", "  Новое имя ")).resolves.toEqual({ id: "o1", name: "Новое имя" });
+    await expect(api.deleteOrganization("o1")).resolves.toBe(3);
+    expect(calls.slice(1).map((c) => [c.method, c.url, c.body])).toEqual([
+      ["PATCH", "/api/organizations/o1", { name: "Новое имя" }],
+      ["DELETE", "/api/organizations/o1", undefined],
+    ]);
+  });
+});

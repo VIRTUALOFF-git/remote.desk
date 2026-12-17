@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   ForbiddenException,
   Get,
   HttpCode,
@@ -105,6 +106,12 @@ export class OrganizationsController {
     return ok(await this.organizations.update(orgId, body, actorOf(engineer, request)));
   }
 
+  @Delete("organizations/:id")
+  @Requires("manage-devices")
+  async remove(@Param("id", idPipe) orgId: string, @CurrentEngineer() engineer: Engineer, @Req() request: AuthedRequest) {
+    return ok(await this.organizations.remove(orgId, actorOf(engineer, request)));
+  }
+
   @Get("organizations/:id/groups")
   @Requires("view")
   async groups(@Param("id", idPipe) orgId: string) {
@@ -171,5 +178,11 @@ export class DevicesController {
   ) {
     requirePolicies(engineer, body.consentOverride !== undefined);
     return ok(await this.devices.update(deviceId, body, actorOf(engineer, request)));
+  }
+
+  @Delete(":id")
+  @Requires("manage-devices")
+  async remove(@Param("id", idPipe) deviceId: string, @CurrentEngineer() engineer: Engineer, @Req() request: AuthedRequest) {
+    return ok(await this.devices.remove(deviceId, actorOf(engineer, request)));
   }
 }

@@ -232,6 +232,14 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
     },
     listGroups: async (organizationId) => (await http.get<ServerGroup[]>(`/organizations/${seg(organizationId)}/groups`)).map(({ id, name }) => ({ id, name })),
 
+    listOrgSummaries: async () =>
+      (await organizations()).filter((o) => !o.archived).map(({ id, name, devices: count, online }) => ({ id, name, devices: count, online })),
+    renameOrganization: async (id, name) => {
+      const saved = await http.patch<ServerOrganization>(`/organizations/${seg(id)}`, { name: name.trim() });
+      return { id: saved.id, name: saved.name };
+    },
+    deleteOrganization: async (id) => (await http.delete<{ id: string; devices: number }>(`/organizations/${seg(id)}`)).devices,
+
     listOrganizationConsent: async () => (await organizations()).filter((o) => !o.archived).map(toOrgConsent),
     setOrganizationConsent: async (organizationId, askConsent) =>
       toOrgConsent(await http.patch<ServerOrganization>(`/organizations/${seg(organizationId)}`, { askConsent })),
@@ -248,6 +256,17 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
       const normalized = normalizeEngineId(engineId);
       if (!normalized) throw new ApiError(400, "ID компьютера — от 8 до 12 цифр");
       await http.post("/devices", { engineId: normalized, name: name.trim(), organizationId, kind });
+    },
+
+    updateDevice: async (deviceId, { name, organizationId, kind }) => {
+      const { device } = await locate(deviceId);
+      const moved = organizationId !== device.organizationId;
+      // Группа принадлежит клиенту: при смене клиента сервис сам её сбросит.
+      await http.patch(`/devices/${seg(device.id)}`, { name: name.trim(), kind, ...(moved ? { organizationId } : {}) });
+    },
+    deleteDevice: async (deviceId) => {
+      const { device } = await locate(deviceId);
+      await http.delete(`/devices/${seg(device.id)}`);
     },
 
     createQuickCode: async (ticket) => {

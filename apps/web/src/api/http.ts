@@ -37,6 +37,7 @@ export interface Http {
   get<T>(path: string, query?: Query): Promise<T>;
   post<T>(path: string, body?: unknown): Promise<T>;
   patch<T>(path: string, body: unknown): Promise<T>;
+  delete<T>(path: string): Promise<T>;
 }
 
 export interface HttpOptions {
@@ -113,5 +114,6 @@ export function createHttp({ baseUrl = "/api", fetch: send = globalThis.fetch.bi
     get: (path, query) => request("GET", withQuery(path, query)),
     post: (path, body) => request("POST", path, body),
     patch: (path, body) => request("PATCH", path, body),
+    delete: (path) => request("DELETE", path),
   };
 }

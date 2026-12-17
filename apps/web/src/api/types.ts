@@ -77,6 +77,19 @@ export interface Assignment {
   readonly groupId?: string;
 }
 
+/** Правка ПК из карточки: имя, клиент (null — в «Неразобранные») и тип. */
+export interface DeviceEdit {
+  readonly name: string;
+  readonly organizationId: string | null;
+  readonly kind: DeviceKind;
+}
+
+/** Клиент на экране «Организации»: сколько у него компьютеров и сколько в сети. */
+export interface OrgSummary extends OrgRef {
+  readonly devices: number;
+  readonly online: number;
+}
+
 export interface NewDevice {
   readonly engineId: string;
   readonly name: string;
@@ -189,6 +202,9 @@ export interface DeviceDetails extends Device {
   readonly recent: readonly { readonly when: string; readonly engineer: string; readonly durationMin: number; readonly recorded: boolean }[];
   /** Согласие пользователя ПК; нет — ПК не привязан к клиенту, правило не действует. */
   readonly consent?: DeviceConsent;
+  /** Для окна «Изменить»: id клиента в сервисе (нет — ПК в «Неразобранных») и тип. */
+  readonly organizationId?: string;
+  readonly kind?: DeviceKind;
 }
 
 export type RecordingEventKind = "consent" | "action" | "script" | "snapshot" | "file" | "end";
@@ -319,6 +335,11 @@ export interface RemoteApi {
   listOrganizations(): Promise<OrgRef[]>;
   createOrganization(name: string): Promise<OrgRef>;
   listGroups(organizationId: string): Promise<GroupRef[]>;
+  /** Клиенты со счётчиками компьютеров (экран «Организации»). */
+  listOrgSummaries(): Promise<OrgSummary[]>;
+  renameOrganization(id: string, name: string): Promise<OrgRef>;
+  /** Удаляет клиента; его компьютеры уходят в «Неразобранные». Возвращает, сколько их ушло. */
+  deleteOrganization(id: string): Promise<number>;
 
   /** Клиенты и их правило «спрашивать разрешение» (менять может только админ). */
   listOrganizationConsent(): Promise<OrgConsent[]>;
@@ -329,6 +350,10 @@ export interface RemoteApi {
   listUnassigned(): Promise<UnassignedDevice[]>;
   assignDevice(id: string, assignment: Assignment): Promise<void>;
   addDevice(device: NewDevice): Promise<void>;
+  /** deviceId — ID компьютера в движке, как во всех экранах. */
+  updateDevice(deviceId: string, edit: DeviceEdit): Promise<void>;
+  /** Убирает ПК из списков; история сеансов остаётся. Вернуть — «Добавить ПК по ID». */
+  deleteDevice(deviceId: string): Promise<void>;
 
   createQuickCode(ticket?: string): Promise<IssuedCode>;
 

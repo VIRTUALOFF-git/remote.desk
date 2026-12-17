@@ -1,0 +1,124 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { App } from "../../App";
+import { createMockApi } from "../../api/mockApi";
+import { FIXED_NOW, renderWithApi } from "../../test/render";
+
+describe("правка и удаление устройств", () => {
+  async function openDevice() {
+    const user = userEvent.setup();
+    const api = createMockApi(() => FIXED_NOW);
+    renderWithApi(<App />, { api, route: "/devices" });
+    const list = await screen.findByRole("region", { name: "Список устройств" });
+    await user.click(await within(list).findByRole("button", { name: /^SRV-1C ID/ }));
+    const card = await screen.findByRole("complementary", { name: "Карточка устройства" });
+    await within(card).findByRole("heading", { name: "SRV-1C" });
+    return { user, api, list, card };
+  }
+
+  it("меняет имя компьютера и показывает новое", async () => {
+    const { user, api, card } = await openDevice();
+    const update = vi.spyOn(api, "updateDevice");
+    await user.click(within(card).getByRole("button", { name: "Изменить" }));
+    const dialog = await screen.findByRole("dialog", { name: "Изменить компьютер" });
+    const field = within(dialog).getByLabelText("Имя компьютера");
+    await user.clear(field);
+    await user.type(field, "SRV-1C-NEW");
+    await user.click(within(dialog).getByRole("button", { name: "Сохранить" }));
+    expect(update).toHaveBeenCalledWith("730 118 442", { name: "SRV-1C-NEW", organizationId: "org-1", kind: "server" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    const fresh = await screen.findByRole("complementary", { name: "Карточка устройства" });
+    expect(await within(fresh).findByRole("heading", { name: "SRV-1C-NEW" })).toBeInTheDocument();
+  });
+
+  it("пустое имя не отправляет", async () => {
+    const { user, api, card } = await openDevice();
+    const update = vi.spyOn(api, "updateDevice");
+    await user.click(within(card).getByRole("button", { name: "Изменить" }));
+    const dialog = await screen.findByRole("dialog", { name: "Изменить компьютер" });
+    await user.clear(within(dialog).getByLabelText("Имя компьютера"));
+    await user.click(within(dialog).getByRole("button", { name: "Сохранить" }));
+    expect(await within(dialog).findByText("Введите имя компьютера")).toBeInTheDocument();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("удаляет компьютер после подтверждения; отмена ничего не делает", async () => {
+    const { user, api, card } = await openDevice();
+    const remove = vi.spyOn(api, "deleteDevice");
+    await user.click(within(card).getByRole("button", { name: "Удалить" }));
+    let dialog = await screen.findByRole("dialog", { name: "Удалить «SRV-1C»?" });
+    expect(dialog).toHaveTextContent("История сеансов");
+    await user.click(within(dialog).getByRole("button", { name: "Отмена" }));
+    expect(remove).not.toHaveBeenCalled();
+
+    await user.click(within(card).getByRole("button", { name: "Удалить" }));
+    dialog = await screen.findByRole("dialog", { name: "Удалить «SRV-1C»?" });
+    await user.click(within(dialog).getByRole("button", { name: "Удалить" }));
+    expect(remove).toHaveBeenCalledWith("730 118 442");
+    const list = await screen.findByRole("region", { name: "Список устройств" });
+    await within(list).findByRole("button", { name: /^ACC-PC01 ID/ });
+    expect(within(list).queryByRole("button", { name: /^SRV-1C ID/ })).not.toBeInTheDocument();
+  });
+
+  it("ошибка удаления видна в окне", async () => {
+    const { user, api, card } = await openDevice();
+    vi.spyOn(api, "deleteDevice").mockRejectedValue(new Error("Нет связи"));
+    await user.click(within(card).getByRole("button", { name: "Удалить" }));
+    const dialog = await screen.findByRole("dialog", { name: "Удалить «SRV-1C»?" });
+    await user.click(within(dialog).getByRole("button", { name: "Удалить" }));
+    expect(await within(dialog).findByText("Нет связи")).toBeInTheDocument();
+  });
+});
+
+describe("экран «Организации»", () => {
+  async function openPage() {
+    const user = userEvent.setup();
+    const api = createMockApi(() => FIXED_NOW);
+    renderWithApi(<App />, { api, route: "/organizations" });
+    const list = await screen.findByRole("region", { name: "Список организаций" });
+    await within(list).findAllByRole("row");
+    return { user, api, list };
+  }
+
+  it("показывает клиентов со счётчиками", async () => {
+    const { list } = await openPage();
+    const row = (await within(list).findByRole("button", { name: /Переименовать: ООО «Пример»/ })).closest("tr") as HTMLElement;
+    expect(row).toHaveTextContent("3 компьютера · в сети 2");
+  });
+
+  it("переименовывает клиента", async () => {
+    const { user, api, list } = await openPage();
+    const rename = vi.spyOn(api, "renameOrganization");
+    await user.click(await within(list).findByRole("button", { name: "Переименовать: ООО «Пример»" }));
+    const dialog = await screen.findByRole("dialog", { name: "Переименовать организацию" });
+    const field = within(dialog).getByLabelText("Название");
+    await user.clear(field);
+    await user.type(field, "ООО «Новый пример»");
+    await user.click(within(dialog).getByRole("button", { name: "Сохранить" }));
+    expect(rename).toHaveBeenCalledWith("org-1", "ООО «Новый пример»");
+    expect(await screen.findByRole("status")).toHaveTextContent("Название сохранено");
+    expect(await within(list).findByText("ООО «Новый пример»")).toBeInTheDocument();
+  });
+
+  it("удаляет клиента, говорит, сколько ПК ушло в «Неразобранные»", async () => {
+    const { user, api, list } = await openPage();
+    const remove = vi.spyOn(api, "deleteOrganization");
+    await user.click(await within(list).findByRole("button", { name: "Удалить: ООО «Пример»" }));
+    const dialog = await screen.findByRole("dialog", { name: "Удалить «ООО «Пример»»?" });
+    expect(dialog).toHaveTextContent("3 компьютера перейдут в «Неразобранные»");
+    await user.click(within(dialog).getByRole("button", { name: "Удалить" }));
+    expect(remove).toHaveBeenCalledWith("org-1");
+    expect(await screen.findByRole("status")).toHaveTextContent("«ООО «Пример»» удалена, 3 компьютера — в «Неразобранных»");
+    const fresh = await screen.findByRole("region", { name: "Список организаций" });
+    expect(within(fresh).queryByText("ООО «Пример»")).not.toBeInTheDocument();
+  });
+
+  it("создаёт новую организацию", async () => {
+    const { user, list } = await openPage();
+    await user.click(screen.getByRole("button", { name: "Новая организация" }));
+    const dialog = await screen.findByRole("dialog", { name: "Новая организация" });
+    await user.type(within(dialog).getByLabelText("Название"), "ИП Тестов");
+    await user.click(within(dialog).getByRole("button", { name: "Создать" }));
+    expect(await within(list).findByText("ИП Тестов")).toBeInTheDocument();
+  });
+});

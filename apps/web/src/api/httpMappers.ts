@@ -69,7 +69,8 @@ export function toDetails(device: ServerDevice, organization: ServerOrganization
     ...toDevice(device, organization, busy),
     route: "none",
     agent: device.agentVersion ?? "нет данных",
-    ...(device.organizationId ? { consent: consentOf(device) } : {}),
+    ...(device.organizationId ? { consent: consentOf(device), organizationId: device.organizationId } : {}),
+    kind: device.kind,
     recent: recent.map((session) => ({
       when: whenLabel(time(session.startedAt), now),
       engineer: session.engineerName,

@@ -1,12 +1,13 @@
 import { sameEngineId } from "../domain/engineId";
 import { secureRandom } from "../domain/random";
 import { ApiError } from "./http";
-import type { DeviceDetails, RemoteApi, SecurityOption } from "./types";
+import type { DeviceDetails, DeviceEdit, RemoteApi, SecurityOption } from "./types";
 import { overviewAt, recordingFor, sessionWindowFor, sessionsAt } from "./mock/activity";
 import { INITIAL_SECURITY, settingsWith, wallDevice, wallFor } from "./mock/admin";
 import { GUEST, MINUTE, ORGS, devicesAt, toDevice } from "./mock/devices";
 import { createMockConsent } from "./mock/consentApi";
 import { createMockDirectory } from "./mock/directoryApi";
+import { SEED_ORGS } from "./mock/directory";
 
 const PASS_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 const PASS_LENGTH = 8;
@@ -27,9 +28,22 @@ export interface MockOptions {
  */
 export function createMockApi(clock: () => number = Date.now, { signedIn = true }: MockOptions = {}): RemoteApi {
   let security: readonly SecurityOption[] = INITIAL_SECURITY;
+  /** Правки и удаления ПК в тестовой реализации — в памяти. */
+  let removed: ReadonlySet<string> = new Set();
+  let edits: ReadonlyMap<string, DeviceEdit> = new Map();
+
+  const withEdit = (device: DeviceDetails): DeviceDetails => {
+    const seedOrg = SEED_ORGS.find((o) => o.name === device.org);
+    const base = { ...device, organizationId: seedOrg?.id, kind: device.access === "unattended" ? ("server" as const) : ("workstation" as const) };
+    const edit = edits.get(device.id);
+    if (!edit) return base;
+    const org = SEED_ORGS.find((o) => o.id === edit.organizationId);
+    return { ...base, name: edit.name, kind: edit.kind, organizationId: org?.id, org: org?.name ?? "Неразобранные" };
+  };
+  const devicesNow = (): DeviceDetails[] => devicesAt(clock()).filter((d) => !removed.has(d.id)).map(withEdit);
 
   const findDevice = (id: string): DeviceDetails => {
-    const found = devicesAt(clock()).find((d) => d.id === id) ?? (id === GUEST.id ? GUEST : wallDevice(id));
+    const found = devicesNow().find((d) => d.id === id) ?? (id === GUEST.id ? GUEST : wallDevice(id));
     if (!found) throw new ApiError(404, "Компьютер не найден");
     return found;
   };
@@ -43,7 +57,16 @@ export function createMockApi(clock: () => number = Date.now, { signedIn = true 
     ...createMockDirectory(clock, signedIn),
     getIntegration: async () => ({ connected: true, lastSyncAt: clock() - 2 * MINUTE }),
     getOverview: async () => overviewAt(clock(), devicesAt(clock())),
-    listDevices: async () => devicesAt(clock()).map(toDevice),
+    listDevices: async () => devicesNow().map(toDevice),
+    updateDevice: async (deviceId, edit) => {
+      if (!devicesNow().some((d) => d.id === deviceId)) throw new ApiError(404, "Компьютер не найден");
+      if (!edit.name.trim()) throw new ApiError(400, "Введите имя компьютера");
+      edits = new Map([...edits, [deviceId, { ...edit, name: edit.name.trim() }]]);
+    },
+    deleteDevice: async (deviceId) => {
+      if (!devicesNow().some((d) => d.id === deviceId)) throw new ApiError(404, "Компьютер не найден");
+      removed = new Set([...removed, deviceId]);
+    },
     ...consentApi,
     getDevice: async (id) => withConsent(findDevice(id)),
     listSessions: async () => sessionsAt(clock()),

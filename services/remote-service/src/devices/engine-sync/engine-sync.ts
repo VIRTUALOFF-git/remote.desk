@@ -74,6 +74,8 @@ async function importNew(tx: DbOrTx, device: EngineDevice, now: Date): Promise<b
 /**
  * Сверяет список ПК сервера соединения с базой: новые ID — в «Неразобранные» (source agent),
  * у известных — «был в сети», версия программы и система. Имя, организацию и группу не трогает.
+ * Удалённые ПК не возвращает (новую строку с тем же ID не заводит), но «был в сети» у них обновляет —
+ * чтобы после возврата вручную ПК сразу показывался верно.
  */
 export async function syncDevices(db: Db, list: readonly EngineDevice[], now: Date): Promise<SyncResult> {
   let imported = 0;

@@ -38,6 +38,9 @@ const GROUP_OTHER_ORG = "Группа относится к другой орг�
 const GROUP_NEEDS_ORG = "Группу можно выбрать только у устройства с организацией";
 const engineIdTaken = (engineId: string) => `Компьютер с ID ${engineId} уже есть в списке`;
 
+/** Устройство с этим id, если оно не удалено. */
+export const liveDevice = (id: string): SQL => and(eq(devices.id, id), isNull(devices.deletedAt)) as SQL;
+
 /** Экранирует %, _ и \ для поиска по подстроке. */
 export function likePattern(q: string): string {
   return `%${q.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
@@ -52,7 +55,7 @@ export class DevicesService {
   ) {}
 
   async list(filter: DeviceFilter): Promise<DeviceView[]> {
-    const conditions: SQL[] = [];
+    const conditions: SQL[] = [isNull(devices.deletedAt)];
     if (filter.organizationId !== undefined) conditions.push(eq(devices.organizationId, filter.organizationId));
     if (filter.unassigned === true) conditions.push(isNull(devices.organizationId));
     if (filter.q !== undefined && filter.q !== "") {
@@ -76,8 +79,13 @@ export class DevicesService {
     try {
       return await this.db.transaction(async (tx) => {
         await this.checkPlacement(tx, input.organizationId, input.groupId ?? null);
-        const [taken] = await tx.select({ id: devices.id }).from(devices).where(eq(devices.engineId, input.engineId));
-        if (taken !== undefined) throw new ConflictException(engineIdTaken(input.engineId));
+        const [taken] = await tx
+          .select({ id: devices.id, deletedAt: devices.deletedAt })
+          .from(devices)
+          .where(eq(devices.engineId, input.engineId))
+          .for("update");
+        if (taken !== undefined && taken.deletedAt === null) throw new ConflictException(engineIdTaken(input.engineId));
+        if (taken !== undefined) return this.restore(tx, taken.id, input, actor);
         const [created] = await tx
           .insert(devices)
           .values({
@@ -109,7 +117,7 @@ export class DevicesService {
   async update(id: string, changes: DeviceChanges, actor: Actor): Promise<DeviceView> {
     return this.db.transaction(async (tx) => {
       // Блокируем строку: «было» в журнале должно совпасть с тем, что меняем.
-      const [current] = await tx.select().from(devices).where(eq(devices.id, id)).for("update").limit(1);
+      const [current] = await tx.select().from(devices).where(liveDevice(id)).for("update").limit(1);
       if (current === undefined) throw new NotFoundException(DEVICE_NOT_FOUND);
 
       const organizationId = changes.organizationId === undefined ? current.organizationId : changes.organizationId;
@@ -149,10 +157,60 @@ export class DevicesService {
     });
   }
 
-  /** Организация существует, группа (если есть) — из неё же. */
+  /** Удаление: ПК пропадает из списков, сеансы и журнал о нём остаются. */
+  async remove(id: string, actor: Actor): Promise<{ id: string }> {
+    return this.db.transaction(async (tx) => {
+      const [removed] = await tx
+        .update(devices)
+        .set({ deletedAt: this.clock.now() })
+        .where(liveDevice(id))
+        .returning();
+      if (removed === undefined) throw new NotFoundException(DEVICE_NOT_FOUND);
+      await appendJournal(tx, {
+        engineerId: actor.engineerId,
+        action: "device.deleted",
+        targetType: "device",
+        targetId: id,
+        details: { engineId: removed.engineId, name: removed.name, organizationId: removed.organizationId },
+        ip: actor.ip,
+      });
+      return { id };
+    });
+  }
+
+  /** Тот же ID добавили вручную после удаления: возвращаем прежнюю строку — с ней связана история сеансов. */
+  private async restore(tx: DbOrTx, id: string, input: NewDevice, actor: Actor): Promise<DeviceView> {
+    await tx
+      .update(devices)
+      .set({
+        deletedAt: null,
+        name: input.name,
+        organizationId: input.organizationId,
+        groupId: input.groupId ?? null,
+        kind: input.kind ?? "workstation",
+        consentOverride: "inherit",
+      })
+      .where(eq(devices.id, id));
+    await appendJournal(tx, {
+      engineerId: actor.engineerId,
+      action: "device.restored",
+      targetType: "device",
+      targetId: id,
+      details: { ...input },
+      ip: actor.ip,
+    });
+    return this.view(tx, id);
+  }
+
+  /** Организация существует и не удалена, группа (если есть) — из неё же. */
   private async checkPlacement(tx: DbOrTx, organizationId: string | null, groupId: string | null): Promise<void> {
     if (organizationId !== null) {
-      const [org] = await tx.select({ id: organizations.id }).from(organizations).where(eq(organizations.id, organizationId));
+      const [org] = await tx
+        .select({ id: organizations.id })
+        .from(organizations)
+        .where(and(eq(organizations.id, organizationId), isNull(organizations.deletedAt)))
+        // Общая блокировка: удаление организации ждёт, пока ПК в неё не положат (и наоборот).
+        .for("share");
       if (org === undefined) throw new NotFoundException(ORG_NOT_FOUND);
     }
     if (groupId === null) return;
@@ -176,7 +234,7 @@ export class DevicesService {
   }
 
   private async view(db: DbOrTx, id: string): Promise<DeviceView> {
-    const [row] = await this.selectWithNames(db).where(eq(devices.id, id)).limit(1);
+    const [row] = await this.selectWithNames(db).where(liveDevice(id)).limit(1);
     if (row === undefined) throw new NotFoundException(DEVICE_NOT_FOUND);
     return toDeviceView(row, this.clock.now());
   }

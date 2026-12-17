@@ -18,6 +18,7 @@ import {
   type EnginePassIssuer,
   type IssuePassOptions,
 } from "../devices/engine-sync/engine-pass-client";
+import { liveDevice } from "../devices/devices.service";
 import { isOnline, resolveAskConsent } from "../devices/views";
 import { appendJournal } from "../journal/journal";
 import { type SessionView, selectSession } from "./session-view";
@@ -228,7 +229,7 @@ export class DirectConnectService {
       })
       .from(devices)
       .leftJoin(organizations, eq(organizations.id, devices.organizationId))
-      .where(eq(devices.id, deviceId))
+      .where(liveDevice(deviceId))
       .limit(1);
     if (device === undefined) throw new NotFoundException("Устройство не найдено");
     return device;

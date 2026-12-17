@@ -12,6 +12,7 @@ export type JournalAction =
   | "organization.created"
   | "organization.updated"
   | "organization.consent_changed"
+  | "organization.deleted"
   | "group.created"
   | "group.updated"
   | "device.created"
@@ -19,6 +20,8 @@ export type JournalAction =
   | "device.assigned"
   | "device.imported"
   | "device.consent_changed"
+  | "device.deleted"
+  | "device.restored"
   // Прямое подключение к привязанным ПК (код пропуска в журнал не пишется).
   | "device.direct_pass_issued"
   | "device.direct_pass_denied"

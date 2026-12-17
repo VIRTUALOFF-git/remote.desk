@@ -9,6 +9,7 @@ import { DownloadPage } from "./pages/DownloadPage";
 import { EngineersPage } from "./pages/engineers/EngineersPage";
 import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
+import { OrganizationsPage } from "./pages/organizations/OrganizationsPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { QuickConnectPage } from "./pages/QuickConnectPage";
 import { SessionsPage } from "./pages/SessionsPage";
@@ -37,6 +38,7 @@ export function App() {
               <Route path="sessions" element={<SessionsPage />} />
               <Route path="wall" element={<WallPage />} />
               <Route path="engineers" element={<EngineersPage />} />
+              <Route path="organizations" element={<OrganizationsPage />} />
               {ALL_NAV.filter((item) => item.section).map((item) => (
                 <Route key={item.path} path={item.path.slice(1)} element={<SettingsPage section={item.section} />} />
               ))}

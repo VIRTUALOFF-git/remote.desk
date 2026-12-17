@@ -20,6 +20,9 @@ type DirectoryApi = Pick<
   | "listOrganizations"
   | "createOrganization"
   | "listGroups"
+  | "listOrgSummaries"
+  | "renameOrganization"
+  | "deleteOrganization"
   | "listUnassigned"
   | "assignDevice"
   | "addDevice"
@@ -43,6 +46,12 @@ export function createMockDirectory(clock: () => number, signedInAtStart: boolea
   const engineerById = (id: string): Engineer => {
     const found = engineers.find((e) => e.id === id);
     if (!found) throw new ApiError(404, "Инженер не найден");
+    return found;
+  };
+
+  const orgById = (id: string): OrgRef => {
+    const found = orgs.find((o) => o.id === id);
+    if (!found) throw new ApiError(404, "Организация не найдена");
     return found;
   };
 
@@ -97,6 +106,24 @@ export function createMockDirectory(clock: () => number, signedInAtStart: boolea
       const org = orgs.find((o) => o.id === organizationId);
       const teams = [...new Set(devicesAt(clock()).filter((d) => d.org === org?.name).map((d) => d.team))];
       return teams.map((name, index) => ({ id: `${organizationId}-g${index + 1}`, name }));
+    },
+
+    listOrgSummaries: async () =>
+      orgs.map((org) => {
+        const own = devicesAt(clock()).filter((d) => d.org === org.name);
+        return { ...org, devices: own.length, online: own.filter((d) => d.online).length };
+      }),
+    renameOrganization: async (id, raw) => {
+      const name = raw.trim();
+      if (!name) throw new ApiError(400, "Введите название организации");
+      const renamed = { ...orgById(id), name };
+      orgs = orgs.map((o) => (o.id === id ? renamed : o));
+      return renamed;
+    },
+    deleteOrganization: async (id) => {
+      const org = orgById(id);
+      orgs = orgs.filter((o) => o.id !== id);
+      return devicesAt(clock()).filter((d) => d.org === org.name).length;
     },
 
     listUnassigned: async () => [...unassigned],

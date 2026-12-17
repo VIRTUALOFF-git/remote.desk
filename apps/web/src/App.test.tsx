@@ -19,7 +19,7 @@ describe("console shell", () => {
   });
 
   it("opens a section that is not in the mockup as a placeholder", async () => {
-    renderWithApi(<App />, { route: "/organizations" });
+    renderWithApi(<App />, { route: "/audit" });
     expect(await screen.findByText(/в разработке/)).toBeInTheDocument();
   });
 

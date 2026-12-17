@@ -1,5 +1,5 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { asc, count, eq, gte, isNotNull, sql } from "drizzle-orm";
+import { and, asc, count, eq, gte, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
 import { deviceGroups, devices, organizations } from "../db/schema";
 import { CLOCK, type Clock, DB, type Db } from "../db/types";
 import { appendJournal } from "../journal/journal";
@@ -20,6 +20,9 @@ export interface OrganizationChanges {
 
 const ORG_NOT_FOUND = "Организация не найдена";
 const GROUP_NOT_FOUND = "Группа не найдена";
+/** Организация с этим id, если она не удалена. */
+const liveOrganization = (id: string): SQL => and(eq(organizations.id, id), isNull(organizations.deletedAt)) as SQL;
+
 const groupExists = (name: string) => `Группа «${name}» в этой организации уже есть`;
 
 /** Организации и группы устройств. Каждое изменение — в журнал в той же транзакции. */
@@ -31,7 +34,7 @@ export class OrganizationsService {
   ) {}
 
   async list(): Promise<OrganizationView[]> {
-    const rows = await this.db.select().from(organizations).orderBy(asc(organizations.name));
+    const rows = await this.db.select().from(organizations).where(isNull(organizations.deletedAt)).orderBy(asc(organizations.name));
     const counts = await this.organizationCounts();
     return rows.map((row) => toOrganizationView(row, counts.get(row.id) ?? NO_COUNTS));
   }
@@ -55,7 +58,7 @@ export class OrganizationsService {
   async update(id: string, changes: OrganizationChanges, actor: Actor): Promise<OrganizationView> {
     const row = await this.db.transaction(async (tx) => {
       // Блокируем строку: «было» для журнала согласия должно совпасть с тем, что меняем.
-      const [current] = await tx.select().from(organizations).where(eq(organizations.id, id)).for("update").limit(1);
+      const [current] = await tx.select().from(organizations).where(liveOrganization(id)).for("update").limit(1);
       if (current === undefined) throw new NotFoundException(ORG_NOT_FOUND);
       const [updated] = await tx.update(organizations).set(changes).where(eq(organizations.id, id)).returning();
       const { askConsent, ...other } = changes;
@@ -85,6 +88,32 @@ export class OrganizationsService {
     return toOrganizationView(row, counts.get(id) ?? NO_COUNTS);
   }
 
+  /**
+   * Удаление клиента: его компьютеры уходят в «Неразобранные» (без группы), сам он пропадает из списков.
+   * Удалённые раньше ПК остаются привязаны — так история их сеансов сохраняет название клиента.
+   */
+  async remove(id: string, actor: Actor): Promise<{ id: string; devices: number }> {
+    return this.db.transaction(async (tx) => {
+      const [current] = await tx.select().from(organizations).where(liveOrganization(id)).for("update").limit(1);
+      if (current === undefined) throw new NotFoundException(ORG_NOT_FOUND);
+      const moved = await tx
+        .update(devices)
+        .set({ organizationId: null, groupId: null })
+        .where(and(eq(devices.organizationId, id), isNull(devices.deletedAt)))
+        .returning({ id: devices.id });
+      await tx.update(organizations).set({ deletedAt: this.clock.now() }).where(eq(organizations.id, id));
+      await appendJournal(tx, {
+        engineerId: actor.engineerId,
+        action: "organization.deleted",
+        targetType: "organization",
+        targetId: id,
+        details: { name: current.name, devices: moved.length, deviceIds: moved.map((d) => d.id) },
+        ip: actor.ip,
+      });
+      return { id, devices: moved.length };
+    });
+  }
+
   async listGroups(organizationId: string): Promise<GroupView[]> {
     await this.requireOrganization(organizationId);
     const rows = await this.db
@@ -95,7 +124,7 @@ export class OrganizationsService {
         devices: count(devices.id),
       })
       .from(deviceGroups)
-      .leftJoin(devices, eq(devices.groupId, deviceGroups.id))
+      .leftJoin(devices, and(eq(devices.groupId, deviceGroups.id), isNull(devices.deletedAt)))
       .where(eq(deviceGroups.organizationId, organizationId))
       .groupBy(deviceGroups.id)
       .orderBy(asc(deviceGroups.name));
@@ -124,6 +153,13 @@ export class OrganizationsService {
   async renameGroup(id: string, name: string, actor: Actor): Promise<GroupView> {
     const row = await this.uniqueGroupName(name, () =>
       this.db.transaction(async (tx) => {
+        // Группы удалённой организации не правим.
+        const [group] = await tx
+          .select({ id: deviceGroups.id })
+          .from(deviceGroups)
+          .innerJoin(organizations, eq(organizations.id, deviceGroups.organizationId))
+          .where(and(eq(deviceGroups.id, id), isNull(organizations.deletedAt)));
+        if (group === undefined) throw new NotFoundException(GROUP_NOT_FOUND);
         const [updated] = await tx.update(deviceGroups).set({ name }).where(eq(deviceGroups.id, id)).returning();
         if (updated === undefined) throw new NotFoundException(GROUP_NOT_FOUND);
         await appendJournal(tx, {
@@ -137,12 +173,15 @@ export class OrganizationsService {
         return updated;
       }),
     );
-    const [{ value }] = await this.db.select({ value: count() }).from(devices).where(eq(devices.groupId, id));
+    const [{ value }] = await this.db
+      .select({ value: count() })
+      .from(devices)
+      .where(and(eq(devices.groupId, id), isNull(devices.deletedAt)));
     return { ...row, devices: value };
   }
 
   async requireOrganization(id: string): Promise<typeof organizations.$inferSelect> {
-    const [row] = await this.db.select().from(organizations).where(eq(organizations.id, id)).limit(1);
+    const [row] = await this.db.select().from(organizations).where(liveOrganization(id)).limit(1);
     if (row === undefined) throw new NotFoundException(ORG_NOT_FOUND);
     return row;
   }
@@ -166,7 +205,12 @@ export class OrganizationsService {
         online: count(sql`case when ${gte(devices.lastSeenAt, since)} then 1 end`),
       })
       .from(devices)
-      .where(onlyId === undefined ? isNotNull(devices.organizationId) : eq(devices.organizationId, onlyId))
+      .where(
+        and(
+          isNull(devices.deletedAt),
+          onlyId === undefined ? isNotNull(devices.organizationId) : eq(devices.organizationId, onlyId),
+        ),
+      )
       .groupBy(devices.organizationId);
     return new Map(rows.map((row) => [row.organizationId as string, { devices: row.devices, online: row.online }]));
   }
