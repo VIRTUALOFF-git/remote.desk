@@ -125,8 +125,19 @@ void TestStorage() {
 void TestCleanEngineerName() {
   using DB = DeviceDBManager;
   Expect(DB::CleanEngineerName("Иван Петров") == "Иван Петров", "plain name is kept");
-  Expect(DB::CleanEngineerName(std::string("Иван\x01\n\tПетров\x7f")) == "ИванПетров",
+  Expect(DB::CleanEngineerName(std::string("Иван\x01Петров\x7f")) == "ИванПетров",
          "ASCII control characters are removed");
+  Expect(DB::CleanEngineerName(std::string("Иван\n\tПетров")) == "Иван Петров",
+         "line breaks and tabs become one space, as in the PC program");
+  Expect(DB::CleanEngineerName("A\xE2\x80\x8B" "B\xE2\x80\x8C" "C\xE2\x80\x8D" "D") == "ABCD",
+         "zero-width space, non-joiner and joiner are removed");
+  Expect(DB::CleanEngineerName("A\xE2\x81\xA0" "B\xEF\xBB\xBF" "C") == "ABC",
+         "word joiner and BOM are removed");
+  Expect(DB::CleanEngineerName("  Иван \xC2\xA0\xE3\x80\x80  Петров \t ") == "Иван Петров",
+         "spaces are collapsed and trimmed at both ends");
+  Expect(DB::CleanEngineerName(" \xE2\x80\x8B \t").empty(), "blank name becomes empty");
+  Expect(DB::CleanEngineerName(std::string(63, 'a') + " b") == std::string(63, 'a'),
+         "cut does not leave a trailing space");
   Expect(DB::CleanEngineerName("A\xC2\x85" "B") == "AB", "C1 control characters are removed");
   Expect(DB::CleanEngineerName("A\xE2\x80\xAE" "B\xE2\x81\xA6" "C") == "ABC",
          "text direction overrides are removed");
@@ -178,6 +189,17 @@ void TestConsentStorage() {
     state = db.ReadServicePassState("c2");
     Expect(state && state->state == "consent_unsupported", "unsupported state is stored");
     Expect(db.ReadServicePasses(host, 10).empty(), "unsupported pass is burnt");
+    // Инженер ушёл во время ожидания: consent_cancelled со временем ухода.
+    auto cancel = MakePass("c8", "CONSENT8", Now() + 120);
+    cancel.consent_required = true;
+    db.StoreServicePass(host, cancel, 10);
+    Expect(db.ClaimServicePassForConsent(host, "c8") &&
+               db.FinishServicePass(host, "c8", "consent_pending", "consent_cancelled"),
+           "pending pass is cancelled");
+    const auto cancelled = db.ReadServicePassState("c8");
+    Expect(cancelled && cancelled->state == "consent_cancelled" &&
+               cancelled->decided_at >= Now() - 5,
+           "cancelled state with the time of leaving");
   }
   // Перезапуск сервера: незавершённое ожидание считается неотвеченным.
   {

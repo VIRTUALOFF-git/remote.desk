@@ -243,8 +243,51 @@ void TestEngineerLeaves() {
   const auto cancel = f.LastConsentTo(f.host_connection);
   Expect(cancel.value("action", "") == "cancel" && cancel.value("request_id", "") == request_id,
          "PC gets cancel when the engineer leaves");
-  Expect(f.State("l1") == "expired", "pass is burnt without a decision");
+  Expect(f.State("l1") == "consent_cancelled", "pass is consent_cancelled, not expired");
+  const auto left = f.db->ReadServicePassState("l1");
+  Expect(left && left->decided_at >= Now() - 5, "time of leaving is stored as decided_at");
   Expect(!f.Reply(f.host_connection, request_id, "allow"), "allow after leave is ignored");
+}
+
+// Соединение инженера пропало, а ПК ответил раньше, чем сервер это заметил.
+void TestEngineerGoneBeforeReply() {
+  ConsentFixture f;
+  f.Pass("g1", "GONE2345");
+  auto engineer = f.Controller("C-engineer");
+  f.Join(engineer, "C-engineer", "GONE2345");
+  const auto request_id = f.LastConsentTo(f.host_connection).value("request_id", "");
+  f.sent.clear();  // Журнал отправок тоже держит соединение.
+  engineer.reset();
+  f.connections.pop_back();  // Последнее соединение — инженер: оно закрылось.
+  Expect(f.Reply(f.host_connection, request_id, "allow"), "reply is accepted");
+  Expect(f.State("g1") == "consent_cancelled", "gone engineer: pass is consent_cancelled");
+  const auto state = f.db->ReadServicePassState("g1");
+  Expect(state && state->decided_at >= Now() - 5, "gone engineer: decision time is stored");
+}
+
+// Разрешили, но войти не удалось (ПК уже не в комнате) — инженеру явный отказ.
+void TestAllowedButNotAdmitted() {
+  ConsentFixture f;
+  f.Pass("x1", "FAIL2345");
+  auto engineer = f.Controller("C-engineer");
+  f.Join(engineer, "C-engineer", "FAIL2345", "join-x");
+  const auto request_id = f.LastConsentTo(f.host_connection).value("request_id", "");
+  f.transmission->ReleaseTransmission(f.host.device_id);
+  f.sent.clear();
+  Expect(f.Reply(f.host_connection, request_id, "allow"), "PC allows");
+  Expect(!f.Joined(engineer), "engineer is not admitted");
+  const auto answer = f.LastTo(engineer);
+  Expect(answer.value("type", "") == "user_join_transmission" &&
+             answer.value("status", "") == "failed" &&
+             answer.value("reason", "") == "consent_join_failed" &&
+             answer.value("request_id", "") == "join-x" &&
+             !answer.value("error_code", "").empty(),
+         "engineer gets an explicit consent_join_failed answer");
+  int answers = 0;
+  for (const auto& [to, message] : f.sent)
+    if (to == engineer && message.value("type", "") == "user_join_transmission") ++answers;
+  Expect(answers == 1, "engineer gets exactly one answer");
+  Expect(f.State("x1") == "consent_allowed", "decision is still recorded as allowed");
 }
 
 void TestNoConsentUnchanged() {
@@ -265,6 +308,8 @@ int main() {
   TestDeny();
   TestTimeout();
   TestEngineerLeaves();
+  TestEngineerGoneBeforeReply();
+  TestAllowedButNotAdmitted();
   TestNoConsentUnchanged();
   if (failures > 0) {
     std::cerr << failures << " failure(s)" << std::endl;

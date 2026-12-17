@@ -1239,7 +1239,9 @@ AdminHttpResponse AdminController::HandleService(const AdminHttpRequest& request
   return HandleServicePass(request);
 }
 
-// GET /api/service/passes/{pass_id} — состояние пропуска (итог согласия).
+// GET /api/service/passes/{pass_id} — состояние пропуска (итог согласия):
+// issued, used, expired, consent_pending, consent_allowed, consent_denied,
+// consent_timeout, consent_cancelled, consent_unsupported.
 AdminHttpResponse AdminController::HandleServicePassState(const AdminHttpRequest& request) {
   const auto id = ServicePassStateId(ResourcePath(request.resource));
   if (id.empty()) return ErrorResponse(404, "not_found");

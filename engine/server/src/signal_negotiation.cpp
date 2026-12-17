@@ -840,6 +840,13 @@ void SignalNegotiation::AdmitGuest(websocketpp::connection_hdl hdl,
   websocketpp::connection_hdl host_hdl =
       transmission_manager_->GetWsHandle(host_id);
 
+  // После согласия пользователя ПК пропуск уже погашен, а инженер ждёт ответа:
+  // любой отказ — явный, с понятной причиной consent_join_failed.
+  const auto refuse = [&](json message, const char* code, const char* reason) {
+    SetFailure(message, code, reason);
+    if (pass_consumed) message["reason"] = "consent_join_failed";
+    send_msg_(hdl, std::move(message));
+  };
   if (host_id.empty() || host_hdl.expired()) {
     LOG_WARN("Remote [{}] is unavailable, cannot join transmission",
              transmission_id.c_str());
@@ -847,8 +854,7 @@ void SignalNegotiation::AdmitGuest(websocketpp::connection_hdl hdl,
                     {"transmission_id", transmission_id},
                     {"status", "failed"}};
     if (!request_id.empty()) message["request_id"] = request_id;
-    SetFailure(message, "REMOTE_UNAVAILABLE", "Remote unavailable");
-    send_msg_(hdl, message);
+    refuse(std::move(message), "REMOTE_UNAVAILABLE", "Remote unavailable");
     return;
   }
 
@@ -856,7 +862,9 @@ void SignalNegotiation::AdmitGuest(websocketpp::connection_hdl hdl,
   // The generation guard rejects a concurrent use, replacement or revocation.
   const DeliveryKey key{transmission_id, user_id};
   // A duplicate can finish hashing after the first copy has already joined.
-  if (AlreadyDelivered(key, hdl, request_id)) return;
+  // После согласия повтор уже отсечён ожиданием (ResumeConsentWait), а молча
+  // выйти здесь нельзя: инженер получает либо вход, либо явный отказ.
+  if (!pass_consumed && AlreadyDelivered(key, hdl, request_id)) return;
   std::optional<int> remaining;
   const auto authorize = [&] {
     if (!temporary) return true;
@@ -886,8 +894,7 @@ void SignalNegotiation::AdmitGuest(websocketpp::connection_hdl hdl,
   };
   if (!transmission_manager_->BindGuestToTransmission(
           user_id, transmission_id, hdl, authorize)) {
-    SetFailure(failure, "AUTHENTICATION_FAILED", "Authentication failed");
-    send_msg_(hdl, failure);
+    refuse(std::move(failure), "AUTHENTICATION_FAILED", "Authentication failed");
     return;
   }
 

@@ -135,7 +135,8 @@ bool SignalNegotiation::connect_consent(websocketpp::connection_hdl hdl, const j
 
   const bool guest_here = !request.guest.expired() &&
       transmission_manager_->GetUserId(request.guest) == request.guest_id;
-  const auto state = !guest_here ? "expired"
+  // Инженер ушёл, а ПК ответил раньше, чем сервер это заметил, — тоже отмена.
+  const auto state = !guest_here ? "consent_cancelled"
                      : decision == "allow" ? "consent_allowed" : "consent_denied";
   if (!device_db_manager_->FinishServicePass(request.device, request.pass_id, "consent_pending",
                                              state)) {
@@ -172,7 +173,8 @@ void SignalNegotiation::TickConsents(std::chrono::steady_clock::time_point now) 
   }
 }
 
-// Ушёл подключающийся — ПК закрывает окно. Ушёл ПК — ждём срока (consent_timeout).
+// Ушёл подключающийся — ПК закрывает окно, итог consent_cancelled со временем
+// ухода. Ушёл ПК — ждём срока (consent_timeout).
 void SignalNegotiation::ForgetConsents(websocketpp::connection_hdl hdl) {
   consent_hosts_.erase(hdl);
   for (auto it = consent_requests_.begin(); it != consent_requests_.end();) {
@@ -184,7 +186,7 @@ void SignalNegotiation::ForgetConsents(websocketpp::connection_hdl hdl) {
     const auto id = it->first;
     it = consent_requests_.erase(it);
     device_db_manager_->FinishServicePass(request.device, request.pass_id, "consent_pending",
-                                          "expired");
+                                          "consent_cancelled");
     LOG_INFO("Service pass [{}] for device [{}]: engineer left before the answer",
              request.pass_id, request.device);
     send_msg_(request.host, CancelMessage(id));

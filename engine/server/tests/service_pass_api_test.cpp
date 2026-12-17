@@ -253,6 +253,20 @@ int main() {
                decided["decided_at"].is_number_integer() &&
                decided["decided_at"].get<int64_t>() >= Now() - 5,
            "decided pass reports state and time");
+    // Инженер ушёл во время ожидания — отдельное состояние со временем ухода.
+    const auto cancelled_id = nlohmann::json::parse(
+        controller.Handle(Request(online, R"({"consent":{"required":true,"engineer":"X"}})"))
+            .body, nullptr, false).value("pass_id", "");
+    Expect(db.ClaimServicePassForConsent(online, cancelled_id) &&
+               db.FinishServicePass(online, cancelled_id, "consent_pending",
+                                    "consent_cancelled"),
+           "pass is cancelled");
+    const auto cancelled = nlohmann::json::parse(
+        controller.Handle(PassStatus(cancelled_id)).body, nullptr, false);
+    Expect(cancelled.value("state", "") == "consent_cancelled" &&
+               cancelled["decided_at"].is_number_integer() &&
+               cancelled["decided_at"].get<int64_t>() >= Now() - 5,
+           "cancelled pass reports consent_cancelled and the time of leaving");
     Expect(controller.Handle(PassStatus(std::string(32, 'a'))).status == 404,
            "unknown pass returns 404");
     Expect(controller.Handle(PassStatus("..%2Fx")).status == 404, "malformed pass id returns 404");

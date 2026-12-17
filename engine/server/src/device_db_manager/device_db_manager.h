@@ -132,8 +132,9 @@ class DeviceDBManager {
     bool consent_required = false;  // Спросить разрешение у пользователя ПК.
     std::string engineer;           // Имя инженера для окна на ПК (уже очищено).
   };
-  // Состояние пропуска для remote-service: issued, used, expired,
-  // consent_pending, consent_allowed, consent_denied, consent_timeout,
+  // Состояние пропуска для remote-service: issued, used, expired (не
+  // предъявили до срока), consent_pending, consent_allowed, consent_denied,
+  // consent_timeout, consent_cancelled (инженер ушёл, не дождавшись ответа),
   // consent_unsupported. decided_at — 0, если итога нет.
   struct ServicePassState {
     std::string state;
@@ -142,7 +143,8 @@ class DeviceDBManager {
   // Итоги пропусков хранятся не меньше 15 минут после срока или решения.
   static constexpr int64_t kServicePassResultSeconds = 900;
   static constexpr size_t kMaxEngineerNameLength = 64;  // Символов, не байт.
-  // Убирает управляющие символы (и знаки смены направления текста),
+  // Как программа на ПК: убирает управляющие символы, знаки нулевой ширины
+  // и смены направления текста, схлопывает пробелы и обрезает края, затем
   // обрезает до kMaxEngineerNameLength символов по границе UTF-8.
   static std::string CleanEngineerName(const std::string& name);
   // Предел живых пропусков на один ПК — общий для выдачи и проверки при входе:
@@ -161,7 +163,7 @@ class DeviceDBManager {
   // командой; повторно предъявить его уже нельзя). false — уже не действует.
   bool ClaimServicePassForConsent(const std::string& device, const std::string& id);
   // Итог по пропуску: из issued (consent_unsupported) или из consent_pending
-  // (consent_allowed/denied/timeout, expired — подключающийся ушёл). Пропуск
+  // (consent_allowed/denied/timeout, consent_cancelled — подключающийся ушёл). Пропуск
   // гасится в любом случае. false — пропуск уже не в нужном состоянии.
   bool FinishServicePass(const std::string& device, const std::string& id,
                          const std::string& from_state, const std::string& to_state);

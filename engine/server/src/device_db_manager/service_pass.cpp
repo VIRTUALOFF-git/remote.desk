@@ -48,17 +48,29 @@ uint32_t DecodeUtf8(const std::string& text, size_t at, size_t length) {
   return point;
 }
 
-// Управляющие символы и знаки смены направления (ими можно подменить вид имени).
+// Управляющие символы, знаки нулевой ширины и смены направления (ими можно
+// подменить вид имени). Тот же набор, что в окне согласия программы на ПК.
 bool IsHiddenCharacter(uint32_t point) {
   return point < 0x20 || (point >= 0x7F && point <= 0x9F) ||
-         (point >= 0x200E && point <= 0x200F) || (point >= 0x202A && point <= 0x202E) ||
-         (point >= 0x2066 && point <= 0x2069) || point == 0x061C;
+         (point >= 0x200B && point <= 0x200F) || (point >= 0x202A && point <= 0x202E) ||
+         point == 0x2060 || (point >= 0x2066 && point <= 0x2069) ||
+         point == 0x061C || point == 0xFEFF;
+}
+
+// Пробелы (и переносы строк, табуляция) схлопываются в один обычный пробел.
+bool IsSpaceCharacter(uint32_t point) {
+  return point == ' ' || point == '\t' || point == '\n' || point == '\r' || point == 0xA0 ||
+         (point >= 0x2000 && point <= 0x200A) || point == 0x2028 || point == 0x2029 ||
+         point == 0x3000;
 }
 }  // namespace
 
+// Как в программе на ПК: пробелы схлопываются, по краям обрезаются; обрезка —
+// по kMaxEngineerNameLength символов на границе UTF-8, без пробела в конце.
 std::string DeviceDBManager::CleanEngineerName(const std::string& name) {
   std::string cleaned;
   size_t characters = 0;
+  bool pending_space = false;
   for (size_t at = 0; at < name.size() && characters < kMaxEngineerNameLength;) {
     const size_t length = Utf8Length(static_cast<unsigned char>(name[at]));
     const uint32_t point = length == 0 || at + length > name.size()
@@ -67,11 +79,21 @@ std::string DeviceDBManager::CleanEngineerName(const std::string& name) {
       ++at;  // Битый байт пропускаем.
       continue;
     }
-    if (!IsHiddenCharacter(point)) {
-      cleaned.append(name, at, length);
-      ++characters;
-    }
+    const size_t start = at;
     at += length;
+    if (IsSpaceCharacter(point)) {
+      pending_space = !cleaned.empty();
+      continue;
+    }
+    if (IsHiddenCharacter(point)) continue;
+    if (pending_space) {
+      if (characters + 1 >= kMaxEngineerNameLength) break;
+      cleaned += ' ';
+      ++characters;
+      pending_space = false;
+    }
+    cleaned.append(name, start, length);
+    ++characters;
   }
   return cleaned;
 }
