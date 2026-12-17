@@ -5,13 +5,13 @@
 /* Таблицы как в Service Desk: серые заголовки, высокие строки, тонкие разделители, подсветка при наведении. */
 @layer components {
   :where(.data-table) {
-    @apply w-full border-collapse text-[12.5px];
+    @apply w-full border-collapse text-[12px];
   }
   :where(.data-table thead th) {
-    @apply whitespace-nowrap border-b border-line bg-white py-2.5 pr-3 text-left text-[12px] font-semibold text-ink-muted;
+    @apply whitespace-nowrap border-b border-line bg-white py-2 pr-3 text-left text-[11.5px] font-semibold text-ink-muted;
   }
   :where(.data-table tbody td) {
-    @apply py-[9px] pr-3 align-middle;
+    @apply py-2 pr-3 align-middle;
   }
   :where(.data-table thead th:first-child),
   :where(.data-table tbody td:first-child) {
@@ -32,6 +32,10 @@
 
 @layer base {
   /* Зелёный по умолчанию; выбранный в «Оформлении» цвет перекрывает их (src/ui/accent.ts). */
+  /* Масштаб как в Service Desk: rem-размеры Tailwind (text-sm, p-4, h-9…) от 14.5px, а не от 16px. */
+  html {
+    font-size: 14.5px;
+  }
   :root {
     --brand: 0 163 94;
     --brand-dark: 0 133 77;

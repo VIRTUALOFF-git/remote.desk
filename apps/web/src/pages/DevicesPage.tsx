@@ -365,7 +365,7 @@ function SummaryTiles({ overview }: { overview: Overview }) {
         </div>
         <div className="text-[13px] text-ink-muted">время уходит в заявки</div>
       </Card>
-      <section className="flex flex-col gap-3 rounded-card border border-orange-200 bg-orange-50 p-[18px] text-orange-800">
+      <section className="flex flex-col gap-3 rounded-card border border-orange-200 bg-orange-50 p-[14px] text-orange-800">
         <div className="text-[13px]">Без заявки</div>
         <div className="text-[22px] font-semibold leading-none">
           {overview.noTicketToday} {plural(overview.noTicketToday, ["сеанс", "сеанса", "сеансов"])}

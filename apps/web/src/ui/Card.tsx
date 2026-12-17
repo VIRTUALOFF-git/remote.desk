@@ -16,10 +16,10 @@ export function Card({
   label?: string;
 }) {
   return (
-    <section aria-label={label} className={`flex flex-col gap-3 rounded-card border border-line bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] ${className}`}>
+    <section aria-label={label} className={`flex flex-col gap-3 rounded-card border border-line bg-white p-[14px] shadow-[0_1px_2px_rgba(16,24,40,0.04)] ${className}`}>
       {(title || action) && (
         <div className="flex items-center gap-3">
-          {title && <h2 className="flex-1 text-base font-semibold">{title}</h2>}
+          {title && <h2 className="flex-1 text-[14px] font-semibold">{title}</h2>}
           {action}
         </div>
       )}
@@ -62,7 +62,7 @@ export function Stat({
         </span>
       )}
       <div className="text-[22px] font-semibold leading-none">
-        {value} {suffix && <span className="text-[15px] font-medium text-ink-muted">{suffix}</span>}
+        {value} {suffix && <span className="text-[13px] font-medium text-ink-muted">{suffix}</span>}
       </div>
       <div>
         <div className="text-[13px] text-ink">{label}</div>

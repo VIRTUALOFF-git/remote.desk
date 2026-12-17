@@ -20,9 +20,9 @@ export function PageTitle({ title, subtitle, actions }: { title: ReactNode; subt
   const slots = useContext(SlotsContext);
   const heading = (
     <div className="min-w-0">
-      <h1 className="truncate text-[16px] font-semibold leading-tight">{title}</h1>
+      <h1 className="truncate text-[15px] font-semibold leading-tight">{title}</h1>
       {subtitle && (
-        <p className="truncate text-[12.5px] text-ink-muted" title={subtitle}>
+        <p className="truncate text-[12px] text-ink-muted" title={subtitle}>
           {subtitle}
         </p>
       )}

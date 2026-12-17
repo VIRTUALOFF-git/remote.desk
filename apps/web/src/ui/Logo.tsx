@@ -6,10 +6,10 @@ export function Logo({ className = "", compact = false }: { className?: string; 
         src="/logo.png"
         alt=""
         draggable={false}
-        className="h-[32px] w-auto shrink-0 select-none object-contain"
+        className="h-[30px] w-auto shrink-0 select-none object-contain"
       />
       <div className={compact ? "sr-only" : "min-w-0 leading-tight"}>
-        <div className="truncate text-[13px] font-bold">VIRTUAL OFFICE</div>
+        <div className="truncate text-[12.5px] font-bold">VIRTUAL OFFICE</div>
         <div className="truncate text-[11px] text-ink-muted">Remote</div>
       </div>
     </div>

@@ -87,7 +87,7 @@ function Player({ recording }: { recording: Recording }) {
 export function RecordingPanel({ session }: { session: SessionRecord }) {
   const state = useLoad((api) => api.getRecording(session.id), [session.id]);
   return (
-    <aside aria-label="Просмотр записи" className="flex max-w-[460px] flex-[1_1_360px] flex-col gap-3.5 self-start rounded-card border border-line bg-white p-[18px]">
+    <aside aria-label="Просмотр записи" className="flex max-w-[460px] flex-[1_1_360px] flex-col gap-3.5 self-start rounded-card border border-line bg-white p-[14px]">
       <h2 className="font-bold">
         Запись · {session.device} · {new Date(session.startedAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}
       </h2>

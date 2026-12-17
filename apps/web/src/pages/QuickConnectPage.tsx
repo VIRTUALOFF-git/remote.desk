@@ -149,7 +149,7 @@ function ClientPreview({ method, link, code, engineer }: { method: QuickMethod; 
             <div className="flex items-center gap-2 bg-ink px-3.5 py-2.5 text-[13px] font-semibold text-white">
               Помощь VIRTUALOFF <span className="ml-auto font-normal text-gray-400">подписано</span>
             </div>
-            <div className="flex flex-col gap-3 p-[18px]">
+            <div className="flex flex-col gap-3 p-[14px]">
               <div className="text-[13px] font-semibold">Код от инженера</div>
               <div className="rounded-control border-2 border-brand px-3 py-1.5 text-2xl font-bold tracking-[0.14em]">{code ? formatCode(code) : "— — —"}</div>
               <p className="text-[13px] text-ink-muted">Подключение только к серверу VIRTUALOFF. Ввести чужой адрес здесь нельзя.</p>

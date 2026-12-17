@@ -34,7 +34,7 @@ export function Tabs<T extends string>({
             aria-controls={`${idPrefix}-panel`}
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(tab.id)}
-            className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-[13.5px] font-medium transition-colors ${
+            className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-[13px] font-medium transition-colors ${
               active ? "border-brand text-brand" : "border-transparent text-ink-muted hover:text-ink"
             }`}
           >

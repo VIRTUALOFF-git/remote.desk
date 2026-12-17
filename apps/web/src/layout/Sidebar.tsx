@@ -46,17 +46,17 @@ function NavEntry({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
       end={item.path === "/"}
       title={collapsed ? item.label : undefined}
       className={({ isActive }) =>
-        `relative flex items-center gap-2.5 rounded-[9px] py-[7px] text-[13px] transition-colors ${collapsed ? "justify-center px-0" : "px-3"} ${
+        `relative flex items-center gap-2.5 rounded-[8px] py-[6px] text-[12.5px] transition-colors ${collapsed ? "justify-center px-0" : "px-3"} ${
           isActive ? "bg-brand-soft font-semibold text-brand-darker" : "text-ink hover:bg-page"
         }`
       }
     >
       {({ isActive }) => (
         <>
-          <Icon size={17} strokeWidth={1.75} className={`flex-none ${isActive ? "text-brand" : "text-ink-muted"}`} aria-hidden="true" />
+          <Icon size={16} strokeWidth={1.75} className={`flex-none ${isActive ? "text-brand" : "text-ink-muted"}`} aria-hidden="true" />
           <span className={collapsed ? "sr-only" : "flex-1 truncate"}>{item.label}</span>
           {item.showsUnassigned && <UnassignedCount collapsed={collapsed} />}
-          {item.soon && !collapsed && <span className="text-[10px] font-semibold uppercase tracking-wide text-gray-400">скоро</span>}
+          {item.soon && !collapsed && <span className="text-[9px] font-semibold uppercase tracking-wide text-gray-400">скоро</span>}
         </>
       )}
     </NavLink>
@@ -146,7 +146,7 @@ export function Sidebar() {
   return (
     <nav
       aria-label="Разделы"
-      className={`sticky top-0 flex h-screen flex-none flex-col gap-0.5 overflow-y-auto border-r border-line bg-white px-2.5 py-3 transition-[width] ${collapsed ? "w-[64px]" : "w-[232px]"}`}
+      className={`sticky top-0 flex h-screen flex-none flex-col gap-0.5 overflow-y-auto [scrollbar-width:thin] border-r border-line bg-white px-2.5 py-3 transition-[width] ${collapsed ? "w-[60px]" : "w-[224px]"}`}
     >
       <Logo compact={collapsed} className={`pb-3 pt-0.5 ${collapsed ? "justify-center" : "px-2"}`} />
       {MAIN_NAV.map((item) => (
@@ -162,9 +162,9 @@ export function Sidebar() {
           type="button"
           onClick={toggle}
           title={collapsed ? "Развернуть меню" : undefined}
-          className={`flex items-center gap-2.5 rounded-[9px] py-1.5 text-[13px] text-ink hover:bg-page ${collapsed ? "justify-center" : "px-3"}`}
+          className={`flex items-center gap-2.5 rounded-[8px] py-[6px] text-[12.5px] text-ink hover:bg-page ${collapsed ? "justify-center" : "px-3"}`}
         >
-          <Toggle size={17} strokeWidth={1.75} className="text-ink-muted" aria-hidden="true" />
+          <Toggle size={16} strokeWidth={1.75} className="text-ink-muted" aria-hidden="true" />
           <span className={collapsed ? "sr-only" : ""}>{collapsed ? "Развернуть меню" : "Свернуть"}</span>
         </button>
         <Profile collapsed={collapsed} />
