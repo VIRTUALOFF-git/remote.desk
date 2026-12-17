@@ -15,7 +15,7 @@ export default {
         line: { DEFAULT: "#E8ECF2", soft: "#EEF1F5" },
         ink: { DEFAULT: "#111827", muted: "#525A68" },
       },
-      fontFamily: { sans: ["Inter", "system-ui", "sans-serif"] },
+      fontFamily: { sans: ["Inter Variable", "Inter", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"] },
       borderRadius: { card: "14px", control: "10px", item: "12px" },
       boxShadow: { card: "0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.06)" },
     },
