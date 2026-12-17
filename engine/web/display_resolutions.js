@@ -100,6 +100,8 @@
         host_name: window.I18N ? window.I18N.t("host.webBrowser") : "Web browser", display_num: 0, displays: [], platform: "unknown",
         // Browser viewers can control the privacy screen (session window button).
         supports_privacy_screen: true,
+        // The browser draws the pointer itself (see remote_cursor.js).
+        supports_cursor_image: true,
         preferred_display_resolutions: this.store.load(),
       } });
     }

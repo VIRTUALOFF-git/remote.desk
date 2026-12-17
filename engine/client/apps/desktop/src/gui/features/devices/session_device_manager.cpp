@@ -417,9 +417,10 @@ int SessionDeviceManager::InitializeScreenCapturer() {
 bool SessionDeviceManager::ShouldCaptureCursor() const {
   std::shared_lock lock(owner_.connection_status_mutex_);
   return std::any_of(owner_.connection_status_.begin(),
-                     owner_.connection_status_.end(), [](const auto& entry) {
+                     owner_.connection_status_.end(), [this](const auto& entry) {
     return entry.second == MiniRtcConnectionConnected &&
-           PrivacySessionPolicy::IsWebController(entry.first);
+           PrivacySessionPolicy::IsWebController(entry.first) &&
+           !owner_.cursor_image_controllers_.contains(entry.first);
   });
 }
 

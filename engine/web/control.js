@@ -480,6 +480,7 @@
         this.state.normalizedPos = { x: 0.5, y: 0.5 };
         this.displayId = 0;
         this.cursorSequence = null;
+        this.resetLocalCursor();
         this.lastMouseInputAt = -Infinity;
         this.virtualMouse.hostPointerMissing = false;
         this.virtualMouse.layout();
@@ -501,10 +502,60 @@
       this.dataChannel = channel;
     }
 
+    // A host that delivers cursor bitmaps to this viewer keeps the pointer out
+    // of the video; the browser then shows it locally with zero delay.
+    cursorImages() {
+      if (!this.cursorImageCache && window.VirtualoffRemoteCursor) {
+        this.cursorImageCache = new window.VirtualoffRemoteCursor.CursorImageCache({
+          onready: (id) => {
+            if (this.lastCursorState?.image_id === id) this.updateLocalCursor(this.lastCursorState);
+          },
+        });
+      }
+      return this.cursorImageCache || null;
+    }
+
+    attachCursorImageChannel(channel) {
+      channel.binaryType = "arraybuffer";
+      channel.addEventListener("message", ({ data }) => {
+        if (channel.readyState !== "open") return;
+        try {
+          if (data instanceof ArrayBuffer) data = new TextDecoder().decode(data);
+          if (typeof data !== "string" || data.length > 70 * 1024) return;
+          this.cursorImages()?.add(JSON.parse(data));
+        } catch (_) { /* A malformed bitmap keeps the standard cursor. */ }
+      });
+    }
+
+    resetLocalCursor() {
+      this.localCursor = false;
+      this.lastCursorState = null;
+      this.localCursorCss = "none";
+      this.cursorImageCache?.clear();
+    }
+
+    updateLocalCursor(state) {
+      if (state.display_id !== this.displayId && state.display_id !== -1) {
+        // The pointer is on another monitor: do not leave its old shape here.
+        state = { render_mode: 4 };
+      }
+      if (typeof state.image_id === "string" && state.image_id !== "0") this.localCursor = true;
+      this.lastCursorState = state;
+      if (!this.localCursor || !window.VirtualoffRemoteCursor) return;
+      this.localCursorCss = window.VirtualoffRemoteCursor.cursorCss(state, this.cursorImages());
+      const style = this.elements.video.style;
+      if (style.cursor && !this.state.pointerLocked) style.cursor = this.localCursorCss;
+    }
+
+    videoCursor() {
+      return this.localCursor && this.localCursorCss ? this.localCursorCss : "none";
+    }
+
     receiveCursorState(state) {
       if (!Number.isInteger(state?.seq) || state.seq < 0 || state.seq > 0xffffffff ||
           (this.cursorSequence !== null && ((state.seq - this.cursorSequence) | 0) <= 0)) return;
       this.cursorSequence = state.seq;
+      this.updateLocalCursor(state);
       // Web streams include the cursor even when the native stream uses a
       // separate cursor. Only replace an explicitly suppressed or absent pointer.
       if ((state.display_id === this.displayId || state.display_id === -1) && state.render_mode !== CursorRenderMode.unknown) {
@@ -554,7 +605,7 @@
         const channel = this.motionChannel;
         if (!this.pendingMotion || channel?.readyState !== "open") return;
         if (channel.bufferedAmount > 512) {
-          this.motionTimer = setTimeout(flush, 16);
+          this.motionTimer = setTimeout(flush, 8);
           return;
         }
         const latest = this.pendingMotion;
@@ -567,7 +618,8 @@
           // The next position supersedes a failed datagram; never queue old moves.
         }
       };
-      const wait = Math.max(0, 16 - (Date.now() - this.lastMotionAt));
+      // Up to 125 moves per second: smooth on 120 Hz mice, light for the host.
+      const wait = Math.max(0, 8 - (Date.now() - this.lastMotionAt));
       if (wait) this.motionTimer = setTimeout(flush, wait);
       else flush();
     }
@@ -936,7 +988,7 @@
       if (!this.state.videoRect) return;
       // Web video frames already include the host cursor. Keep the browser
       // pointer available over letterboxing and local controls.
-      if (!this.state.pointerLocked) this.elements.video.style.cursor = this.isInsideVideo(x, y) ? "none" : "";
+      if (!this.state.pointerLocked) this.elements.video.style.cursor = this.isInsideVideo(x, y) ? this.videoCursor() : "";
       const useClientDelta = previous && !this.state.pointerLocked;
       const dx = useClientDelta ? x - previous.x : event.movementX;
       const dy = useClientDelta ? y - previous.y : event.movementY;

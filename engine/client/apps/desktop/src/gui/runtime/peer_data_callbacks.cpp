@@ -735,11 +735,19 @@ void PeerEventHandler::OnReceiveDataBuffer(
           }
         }
         runtime->incoming_controllers_changed_ = true;
-        if (source_id == runtime->control_data_label_) {
+        if (source_id == runtime->control_data_label_ || source_id == kWebControlStream) {
+          // A browser that draws the pointer itself gets it as a separate
+          // bitmap; the video for it is then captured without the cursor.
+          const bool had = runtime->cursor_image_controllers_.contains(remote_id);
           if (remote_action.i.supports_cursor_image)
             runtime->cursor_image_controllers_.insert(remote_id);
           else
             runtime->cursor_image_controllers_.erase(remote_id);
+          if (PrivacySessionPolicy::IsWebController(remote_id) &&
+              had != remote_action.i.supports_cursor_image)
+            runtime->devices_.MarkCursorCaptureDirty();
+        }
+        if (source_id == runtime->control_data_label_) {
           if (remote_action.i.supports_video_codec_status)
             runtime->codec_status_controllers_.insert(remote_id);
           else

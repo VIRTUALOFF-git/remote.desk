@@ -268,7 +268,7 @@
       // Numeric control actions share the negotiated input epoch sequence.
       control.send({ type: 3, host_info: { host_name: tr("host.webBrowser"), display_num: 0,
         displays: [], supports_file_browser: !!this.local?.handle, platform: "unknown",
-        supports_privacy_screen: true } });
+        supports_privacy_screen: true, supports_cursor_image: true } });
     }
     selectLocal(local) {
       if (this.closed) return;

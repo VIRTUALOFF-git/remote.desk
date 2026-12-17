@@ -157,6 +157,9 @@ public:
   // The same snapshot in the wire's host information form.
   std::vector<HostDisplay> host_display_list() const;
 
+  // Re-evaluates on the device thread whether the video includes the cursor.
+  void MarkCursorCaptureDirty() { cursor_capture_dirty_.store(true, std::memory_order_relaxed); }
+
 private:
 #if defined(__linux__) && !defined(__OHOS__)
   uint64_t wayland_failed_epoch_ = 0;

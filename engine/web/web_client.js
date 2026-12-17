@@ -357,8 +357,9 @@ class BrowserIceDiagnostics {
 }
 
 // The desktop/mobile wire format: quality 0/1/2, preference 0/1/2.
-// Match mobile choices, with quality priority and 30 fps as Web defaults.
-const DEFAULT_VIDEO_SETTINGS = Object.freeze({ quality: 2, frame_rate: 30, preference: 1 });
+// Web defaults: 60 fps halves the wait for the next frame, and the balanced
+// priority lowers resolution a little instead of freezing on a weak network.
+const DEFAULT_VIDEO_SETTINGS = Object.freeze({ quality: 2, frame_rate: 60, preference: 2 });
 const STANDARD_FRAME_RATES = Object.freeze([30, 60]);
 const HIGH_REFRESH_FRAME_RATES = Object.freeze([...STANDARD_FRAME_RATES, 120, 144]);
 class BrowserVideoSettings {
@@ -1494,7 +1495,9 @@ function createPeerConnection() {
   peer.ontrack = ({ track, receiver }) => {
     if (peer !== pc) return;
     if (track.kind === "video" && receiver && "jitterBufferTarget" in receiver) {
-      try { receiver.jitterBufferTarget = 20; } catch (err) {}
+      // Show each frame as soon as it is decoded: interactive control needs
+      // the freshest picture more than perfectly even motion.
+      try { receiver.jitterBufferTarget = 0; } catch (err) {}
     }
     // Handle audio tracks
     if (track.kind === "audio" && elements.audio) {
@@ -1578,6 +1581,10 @@ function createPeerConnection() {
     if (peer.virtualoffClipboard?.attach(channel)) return;
     if (channel.label === "virtualoff-qos-v1") {
       qos.attach(channel);
+      return;
+    }
+    if (channel.label === "cursor_image") {
+      control.attachCursorImageChannel?.(channel);
       return;
     }
     if (channel.label === "virtualoff-input-v1") {
