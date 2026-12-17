@@ -28,6 +28,7 @@ namespace virtualoff {
 
 class UpdateChecker;
 class ConnectConsentWindow;
+class OneTimeProgram;
 class UnattendedPower;
 namespace updater { class Controller; }
 
@@ -271,6 +272,10 @@ private:
   std::unique_ptr<SlintUi> ui_;
 #ifdef _WIN32
   std::unique_ptr<ConnectConsentWindow> consent_window_;
+#endif
+#if _WIN32 && VIRTUALOFF_PORTABLE
+  // VIRTUALOFF: разовая программа — окно ввода кода вместо главного окна.
+  std::unique_ptr<OneTimeProgram> one_time_;
 #endif
   std::shared_ptr<std::function<void()>> drain_keyboard_;
   std::unique_ptr<UpdateChecker> update_checker_;

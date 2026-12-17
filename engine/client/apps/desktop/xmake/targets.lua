@@ -178,7 +178,8 @@ function setup_targets()
         add_defines("VIRTUALOFF_PORTABLE=1")
         add_includedirs("apps/desktop/src", "apps/desktop/src/path_manager")
         add_files("apps/desktop/tests/path_manager_portable_test.cpp",
-            "apps/desktop/src/path_manager/path_manager.cpp")
+            "apps/desktop/src/path_manager/path_manager.cpp",
+            "apps/desktop/src/path_manager/one_time_data.cpp")
         if is_os("windows") then
             add_files("apps/desktop/src/platform/windows/path_backend.cpp")
             add_syslinks("Shell32", "Ole32")
@@ -231,6 +232,18 @@ function setup_targets()
         add_includedirs("apps/desktop/src/gui")
         add_files("apps/desktop/src/gui/runtime/connect_consent.cpp",
             "apps/desktop/tests/connect_consent_test.cpp")
+
+    -- VIRTUALOFF: разовая программа по коду — проверка ввода кода, тело запроса
+    -- redeem и разбор ответа в текст для пользователя (без окон и сети).
+    target("one_time_code_test")
+        set_kind("binary")
+        set_languages("c++20")
+        set_default(false)
+        add_packages("nlohmann_json")
+        add_includedirs("apps/desktop/src/gui")
+        add_files("apps/desktop/src/gui/runtime/connect_consent.cpp",
+            "apps/desktop/src/gui/features/one_time/one_time_code.cpp",
+            "apps/desktop/tests/one_time_code_test.cpp")
 
     target("single_instance")
         set_kind("object")
@@ -730,6 +743,26 @@ function setup_targets()
             end
     end
 
+    if is_os("windows") and is_config("VIRTUALOFF_PORTABLE", true) then
+        -- VIRTUALOFF: разовая программа по коду — запрос POST /api/quick-codes/redeem.
+        -- Адрес сервиса зашивается при сборке только в этот файл.
+        target("one_time_redeem")
+            set_kind("object")
+            set_languages("c++20")
+            add_packages("cpp-httplib", "nlohmann_json")
+            add_deps("rd_log", "https_proxy")
+            add_includedirs("apps/desktop/src", "apps/desktop/src/gui")
+            local service_url = get_config("VIRTUALOFF_SERVICE_URL")
+            service_url = type(service_url) == "string" and service_url:match("^%s*(.-)%s*$") or ""
+            if service_url ~= "" and
+                    not service_url:match("^https://[%w%.%-:%[%]]+[%w%./%-_~]*$") then
+                raise("VIRTUALOFF_SERVICE_URL must be an https:// address without query, spaces or quotes")
+            end
+            add_files("apps/desktop/src/gui/features/one_time/one_time_code.cpp")
+            add_files("apps/desktop/src/gui/features/one_time/one_time_redeem.cpp",
+                {defines = "VIRTUALOFF_SERVICE_URL=\"" .. service_url .. "\""})
+    end
+
     target("version_checker")
         set_kind("object")
         add_packages("cpp-httplib")
@@ -826,6 +859,11 @@ function setup_targets()
             add_files("apps/desktop/src/platform/windows/unlock/windows_unlock.cpp")
             -- VIRTUALOFF: окно согласия на подключение (пока только Windows).
             add_files("apps/desktop/src/gui/features/consent/*.cpp")
+            if is_config("VIRTUALOFF_PORTABLE", true) then
+                -- VIRTUALOFF: разовая программа — окно ввода кода вместо главного окна.
+                add_deps("one_time_redeem")
+                add_files("apps/desktop/src/gui/features/one_time/one_time_program.cpp")
+            end
             add_syslinks("Credui", "Crypt32", "Cfgmgr32", {public = true})
             add_syslinks("Wtsapi32", "Shell32", "Ole32", "Gdi32", "User32")
             add_links("opengl32")

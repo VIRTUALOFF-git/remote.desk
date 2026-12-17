@@ -1,0 +1,209 @@
+// VIRTUALOFF: главное окно разовой программы — ввод кода от инженера
+// (docs/specs/2026-12-17-one-time-program.md). Цвета и шрифт — как в
+// Service Desk (AGENTS.md), не зависят от темы программы.
+
+global OneTimeColors {
+    out property <color> green: #00A35E;
+    out property <color> green-dark: #00854D;
+    out property <color> green-darkest: #00663B;
+    out property <color> page: #F6F7F9;
+    out property <color> card: #FFFFFF;
+    out property <color> edge: #E8ECF2;
+    out property <color> text: #111827;
+    out property <color> muted: #525A68;
+    out property <color> error: #C62828;
+}
+
+component OneTimeButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback clicked;
+
+    height: 40px;
+    border-radius: 10px;
+    background: !root.enabled ? OneTimeColors.edge
+        : touch.pressed ? OneTimeColors.green-darkest
+        : touch.has-hover ? OneTimeColors.green-dark : OneTimeColors.green;
+    animate background { duration: 100ms; }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+
+    Text {
+        text: root.text;
+        color: root.enabled ? #FFFFFF : OneTimeColors.muted;
+        font-size: 14px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component OneTimeCodeDialog inherits Window {
+    default-font-family: "Inter";
+    title: "Помощь VIRTUAL OFFICE";
+    icon: @image-url("../../../resources/linux/virtualoff_256x256.png");
+    preferred-width: 420px;
+    preferred-height: 380px;
+    min-width: 360px;
+    min-height: 380px;
+    background: OneTimeColors.page;
+    forward-focus: input;
+
+    // Код в поле: только цифры, не больше шести (чистит C++ через normalize-code).
+    in-out property <string> code;
+    // Кнопка активна: 6 цифр, есть свой ID, адрес сервиса задан, запрос не идёт.
+    in property <bool> can-submit;
+    in property <bool> busy;
+    // 0 — обычный текст, 1 — успех, 2 — ошибка.
+    in property <int> tone;
+    in property <string> lead;
+    in property <string> name;
+    in property <string> tail;
+    // «ID этого компьютера: …» — чтобы клиент мог продиктовать его инженеру.
+    in property <string> footer;
+    pure callback normalize-code(string) -> string;
+    callback code-edited();
+    callback submit();
+
+    property <color> tone-color: root.tone == 2 ? OneTimeColors.error
+        : root.tone == 1 ? OneTimeColors.green-darkest : OneTimeColors.muted;
+
+    Rectangle {
+        x: 16px;
+        y: 16px;
+        width: parent.width - 32px;
+        height: parent.height - 32px;
+        border-radius: 14px;
+        border-width: 1px;
+        border-color: OneTimeColors.edge;
+        background: OneTimeColors.card;
+
+        VerticalLayout {
+            padding: 20px;
+            spacing: 8px;
+
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 10px;
+                        height: 10px;
+                        border-radius: 5px;
+                        background: OneTimeColors.green;
+                    }
+                }
+                Text {
+                    text: "Помощь VIRTUAL OFFICE";
+                    color: OneTimeColors.text;
+                    font-size: 18px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+            }
+
+            Rectangle { height: 6px; }
+
+            Text {
+                text: "Код от инженера";
+                color: OneTimeColors.muted;
+                font-size: 12px;
+                font-weight: 600;
+            }
+
+            Rectangle {
+                height: 52px;
+                border-radius: 10px;
+                border-width: input.has-focus ? 2px : 1px;
+                border-color: input.has-focus ? OneTimeColors.green : OneTimeColors.edge;
+                background: OneTimeColors.card;
+
+                if root.code == "": Text {
+                    x: 14px;
+                    width: parent.width - 28px;
+                    height: parent.height;
+                    text: "000000";
+                    color: OneTimeColors.edge;
+                    font-size: 26px;
+                    font-weight: 600;
+                    letter-spacing: 6px;
+                    vertical-alignment: center;
+                }
+                input := TextInput {
+                    x: 14px;
+                    width: parent.width - 28px;
+                    height: parent.height;
+                    text <=> root.code;
+                    input-type: InputType.number;
+                    enabled: !root.busy;
+                    color: OneTimeColors.text;
+                    font-size: 26px;
+                    font-weight: 600;
+                    letter-spacing: 6px;
+                    vertical-alignment: center;
+                    selection-foreground-color: #FFFFFF;
+                    selection-background-color: OneTimeColors.green;
+                    accessible-label: "Код от инженера";
+                    edited => {
+                        // Чистим сразу, чтобы лишние знаки не успели показаться.
+                        let formatted = root.normalize-code(self.text);
+                        self.text = formatted;
+                        self.set-selection-offsets(formatted.character-count, formatted.character-count);
+                        root.code-edited();
+                    }
+                    accepted => {
+                        if root.can-submit { root.submit(); }
+                    }
+                }
+            }
+
+            // Подсказка или итог. Имя инженера — отдельной строкой, жирным.
+            VerticalLayout {
+                spacing: 2px;
+                min-height: 72px;
+                alignment: start;
+                Text {
+                    text: root.lead;
+                    color: root.tone-color;
+                    font-size: 13px;
+                    wrap: word-wrap;
+                }
+                if root.name != "": Text {
+                    text: root.name;
+                    color: OneTimeColors.text;
+                    font-size: 16px;
+                    font-weight: 700;
+                    overflow: elide;
+                }
+                if root.tail != "": Text {
+                    text: root.tail;
+                    color: root.tone-color;
+                    font-size: 13px;
+                    wrap: word-wrap;
+                }
+            }
+
+            OneTimeButton {
+                text: root.busy ? "Проверяем…" : "Продолжить";
+                enabled: root.can-submit;
+                clicked => { root.submit(); }
+            }
+
+            Text {
+                text: root.footer;
+                color: OneTimeColors.muted;
+                font-size: 11px;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+        }
+    }
+}

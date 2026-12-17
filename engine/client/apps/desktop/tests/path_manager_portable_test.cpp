@@ -1,46 +1,20 @@
+// VIRTUALOFF: переносная сборка — разовая программа. Данные и журналы живут во
+// временной папке %TEMP%\virtualoff-once-<случайное> и стираются при выходе.
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string>
 
+#include "one_time_data.h"
 #include "path_manager.h"
-
-#ifdef _WIN32
-#include <windows.h>
-#elif defined(__APPLE__)
-#include <limits.h>
-#include <mach-o/dyld.h>
-#else
-#include <limits.h>
-#include <unistd.h>
-#endif
 
 namespace {
 
-std::filesystem::path GetExecutableDirectory() {
-#ifdef _WIN32
-  wchar_t buffer[MAX_PATH] = {};
-  DWORD length = GetModuleFileNameW(nullptr, buffer, MAX_PATH);
-  if (length == 0 || length == MAX_PATH) {
-    return {};
-  }
-  return std::filesystem::path(buffer).parent_path();
-#elif defined(__APPLE__)
-  char buffer[PATH_MAX] = {};
-  uint32_t size = sizeof(buffer);
-  if (_NSGetExecutablePath(buffer, &size) != 0) {
-    return {};
-  }
-  return std::filesystem::weakly_canonical(buffer).parent_path();
-#else
-  char buffer[PATH_MAX] = {};
-  ssize_t length = readlink("/proc/self/exe", buffer, sizeof(buffer) - 1);
-  if (length <= 0) {
-    return {};
-  }
-  buffer[length] = '\0';
-  return std::filesystem::path(buffer).parent_path();
-#endif
+bool Expect(bool condition, const char* message) {
+  if (condition) return true;
+  std::cerr << "FAIL: " << message << '\n';
+  return false;
 }
 
 bool ExpectEqual(const char* name, const std::filesystem::path& actual,
@@ -55,23 +29,55 @@ bool ExpectEqual(const char* name, const std::filesystem::path& actual,
   return false;
 }
 
+bool ChecksFolderNames(const std::filesystem::path& temp) {
+  bool ok = true;
+  const std::string name = virtualoff::MakeOneTimeDirName(0x0123456789abcdefULL);
+  ok &= Expect(name == "virtualoff-once-0123456789abcdef", "folder name format");
+  ok &= Expect(virtualoff::IsOneTimeDataDir(temp / name, temp), "own folder is recognized");
+  ok &= Expect(!virtualoff::IsOneTimeDataDir(temp, temp), "temp itself is not ours");
+  ok &= Expect(!virtualoff::IsOneTimeDataDir(temp / "virtualoff-once-xyz", temp),
+               "wrong suffix is not ours");
+  ok &= Expect(!virtualoff::IsOneTimeDataDir(temp / "other" / name, temp),
+               "nested folder is not ours");
+  ok &= Expect(!virtualoff::IsOneTimeDataDir(temp / name / "..", temp), "dot-dot is not ours");
+  ok &= Expect(!virtualoff::IsOneTimeDataDir({}, temp), "empty path is not ours");
+  return ok;
+}
+
+bool RemovesDataButKeepsLogs(const std::filesystem::path& root) {
+  std::filesystem::create_directories(root / "data");
+  std::filesystem::create_directories(root / "logs");
+  std::ofstream(root / "data" / "config.ini") << "x";
+  std::ofstream(root / "logs" / "virtualoff.log") << "x";
+  std::string error;
+  bool ok = Expect(virtualoff::RemoveOneTimeDataExceptLogs(root, error), "data is removed");
+  ok &= Expect(!std::filesystem::exists(root / "data"), "data folder is gone");
+  ok &= Expect(std::filesystem::exists(root / "logs" / "virtualoff.log"), "open log is kept");
+  ok &= Expect(!virtualoff::RemoveOneTimeDataExceptLogs(root / "logs", error),
+               "a foreign folder is never removed");
+  std::error_code ignored;
+  std::filesystem::remove_all(root, ignored);
+  return ok;
+}
+
 }  // namespace
 
 int main() {
-  const std::filesystem::path exe_dir = GetExecutableDirectory();
-  if (exe_dir.empty()) {
-    std::cerr << "failed to resolve executable directory\n";
-    return 1;
-  }
-
-  virtualoff::PathManager path_manager("Virtualoff");
-  const std::filesystem::path expected_data = exe_dir / "data";
-  const std::filesystem::path expected_logs = exe_dir / "logs";
+  const std::filesystem::path temp = std::filesystem::temp_directory_path();
+  const std::filesystem::path root = virtualoff::OneTimeDataRoot();
 
   bool ok = true;
-  ok &= ExpectEqual("config path", path_manager.GetConfigPath(), expected_data);
-  ok &= ExpectEqual("cache path", path_manager.GetCachePath(), expected_data);
-  ok &= ExpectEqual("log path", path_manager.GetLogPath(), expected_logs);
+  ok &= ChecksFolderNames(temp);
+  ok &= Expect(virtualoff::IsOneTimeDataDir(root, temp), "data root is a one-time temp folder");
+  ok &= ExpectEqual("stable root", virtualoff::OneTimeDataRoot(), root);
 
-  return ok ? 0 : 1;
+  virtualoff::PathManager path_manager("Virtualoff");
+  ok &= ExpectEqual("config path", path_manager.GetConfigPath(), root / "data");
+  ok &= ExpectEqual("cache path", path_manager.GetCachePath(), root / "data");
+  ok &= ExpectEqual("log path", path_manager.GetLogPath(), root / "logs");
+
+  ok &= RemovesDataButKeepsLogs(root);
+  if (!ok) return 1;
+  std::cout << "path_manager_portable_test: ok\n";
+  return 0;
 }

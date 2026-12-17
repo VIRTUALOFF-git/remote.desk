@@ -4,9 +4,12 @@
 #include <memory>
 
 namespace virtualoff {
-HttpProxyResult GetViaProxy(const HttpProxyRoute& proxy, const std::string& url,
+namespace {
+// VIRTUALOFF: общий путь для GET и POST (JSON) через прокси программы.
+// json_body == nullptr — обычный GET.
+HttpProxyResult Transfer(const HttpProxyRoute& proxy, const std::string& url,
     bool redirects, long timeout_seconds, const std::function<bool(const char*, size_t)>& receive,
-    const std::function<bool()>& cancelled) {
+    const std::function<bool()>& cancelled, const std::string* json_body) {
   static const auto initialized = curl_global_init(CURL_GLOBAL_DEFAULT);
   if (!proxy.valid || proxy.url.empty() || initialized != CURLE_OK) return {};
   std::unique_ptr<CURL, decltype(&curl_easy_cleanup)> handle(curl_easy_init(), curl_easy_cleanup);
@@ -29,6 +32,13 @@ HttpProxyResult GetViaProxy(const HttpProxyRoute& proxy, const std::string& url,
 #endif
   if (!proxy.username.empty() && (!set(CURLOPT_PROXYUSERNAME, proxy.username.c_str()) ||
       !set(CURLOPT_PROXYPASSWORD, proxy.password.c_str()) || !set(CURLOPT_PROXYAUTH, static_cast<long>(CURLAUTH_BASIC)))) return {};
+  std::unique_ptr<curl_slist, decltype(&curl_slist_free_all)> headers(nullptr, curl_slist_free_all);
+  if (json_body) {
+    headers.reset(curl_slist_append(nullptr, "Content-Type: application/json"));
+    if (!headers || !set(CURLOPT_HTTPHEADER, headers.get()) ||
+        !set(CURLOPT_POSTFIELDS, json_body->c_str()) ||
+        !set(CURLOPT_POSTFIELDSIZE_LARGE, static_cast<curl_off_t>(json_body->size()))) return {};
+  }
   using Receiver = std::function<bool(const char*, size_t)>;
   if (!set(CURLOPT_WRITEDATA, &receive) || !set(CURLOPT_WRITEFUNCTION,
       +[](char* bytes, size_t unit, size_t count, void* arg) -> size_t {
@@ -46,5 +56,18 @@ HttpProxyResult GetViaProxy(const HttpProxyRoute& proxy, const std::string& url,
   result.ok = code == CURLE_OK && result.status == 200;
   result.certificate_error = code == CURLE_PEER_FAILED_VERIFICATION;
   return result;
+}
+}  // namespace
+
+HttpProxyResult GetViaProxy(const HttpProxyRoute& proxy, const std::string& url,
+    bool redirects, long timeout_seconds, const std::function<bool(const char*, size_t)>& receive,
+    const std::function<bool()>& cancelled) {
+  return Transfer(proxy, url, redirects, timeout_seconds, receive, cancelled, nullptr);
+}
+
+HttpProxyResult PostJsonViaProxy(const HttpProxyRoute& proxy, const std::string& url,
+    const std::string& body, long timeout_seconds,
+    const std::function<bool(const char*, size_t)>& receive) {
+  return Transfer(proxy, url, false, timeout_seconds, receive, {}, &body);
 }
 }  // namespace virtualoff

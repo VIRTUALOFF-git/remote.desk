@@ -36,6 +36,9 @@
 
 #include "config_center.h"
 #include "path_manager.h"
+#if defined(_WIN32) && VIRTUALOFF_PORTABLE
+#include "one_time_data.h"
+#endif
 #include "platform/autostart_backend.h"
 #include "platform/instance_activation.h"
 #include "platform/single_instance.h"
@@ -248,6 +251,37 @@ int HandleServiceCliCommand(const std::string& command) {
   return 1;
 }
 
+}  // namespace
+#endif
+
+#if defined(_WIN32) && VIRTUALOFF_PORTABLE
+namespace {
+// VIRTUALOFF: разовая программа при выходе стирает свою временную папку.
+// Настройки и ключи — сразу; журналы (файл ещё открыт) — отдельный скрытый
+// процесс через несколько секунд после выхода. Ошибки — в журнал, выход не срываем.
+class OneTimeDataCleanup {
+ public:
+  OneTimeDataCleanup() = default;
+  OneTimeDataCleanup(const OneTimeDataCleanup&) = delete;
+  OneTimeDataCleanup& operator=(const OneTimeDataCleanup&) = delete;
+  ~OneTimeDataCleanup() {
+    try {
+      const auto dir = virtualoff::OneTimeDataRoot();
+      if (dir.empty()) return;
+      const auto logger = virtualoff::get_logger();
+      std::string error;
+      if (!virtualoff::RemoveOneTimeDataExceptLogs(dir, error))
+        logger->warn("Could not remove one-time program data: {}", error);
+      if (virtualoff::ScheduleOneTimeDataRemoval(dir, error))
+        logger->info("One-time program data removed; logs are removed after exit");
+      else
+        logger->warn("Could not schedule removal of one-time program logs: {}", error);
+      logger->flush();
+    } catch (...) {
+      // Уборка — по возможности: исключение из деструктора завершило бы процесс.
+    }
+  }
+};
 }  // namespace
 #endif
 
@@ -558,6 +592,11 @@ int main(int argc, char* argv[]) {
   }
   return exit_code;
 #elif defined(_WIN32)
+#if VIRTUALOFF_PORTABLE
+  // Объявлен после захвата единственного экземпляра: второй запуск, который
+  // лишь активирует первый, не трогает его данные.
+  OneTimeDataCleanup one_time_cleanup;
+#endif
   try {
     return RunApplication(argc, argv, login_launch);
   } catch (const std::exception& error) {

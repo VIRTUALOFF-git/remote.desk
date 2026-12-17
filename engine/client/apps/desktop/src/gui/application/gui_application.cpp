@@ -46,6 +46,9 @@
 #ifdef _WIN32
 #include "features/consent/connect_consent_window.h"
 #endif
+#if _WIN32 && VIRTUALOFF_PORTABLE
+#include "features/one_time/one_time_program.h"
+#endif
 #include "features/feedback/diagnostic_export.h"
 #include "features/file_transfer/transfer_notification_layout.h"
 #include "features/file_transfer/transfer_notification_state.h"
@@ -1898,11 +1901,26 @@ int GuiApplication::Run(bool login_launch) {
 #endif
   const bool minimized_to_tray =
       login_launch && tray_supported && MinimizeMainWindowToTray();
+#if _WIN32 && VIRTUALOFF_PORTABLE
+  // VIRTUALOFF: переносная сборка — разовая программа по коду. Главное окно
+  // остаётся скрытым (работает как обычно, но не показывается); вместо него
+  // окно «Помощь VIRTUAL OFFICE». ShowMainWindow() показывает его же.
+  one_time_ = std::make_unique<OneTimeProgram>(OneTimeProgram::Hooks{
+      [this] {
+        platform::WindowsRuntimeDaemon::Instance().Shutdown(false);
+        exit_ = true;
+      },
+      [this] { return config_center_->GetUpdateProxy(); }});
+#endif
   if (ui_->login_launch_tray.Begin(login_launch, tray_supported,
                                    minimized_to_tray,
                                    std::chrono::steady_clock::now()) ==
       LoginLaunchTrayPolicy::Action::kShowMainWindow) {
+#if _WIN32 && VIRTUALOFF_PORTABLE
+    ShowMainWindow();
+#else
     PresentInitialMainWindow();
+#endif
   }
   UpdateTickInterval();
   slint::run_event_loop(slint::EventLoopMode::RunUntilQuit);
@@ -2285,6 +2303,14 @@ void GuiApplication::ShowMainWindow(const std::string& activation_token) {
     return;
   }
   ui_->login_launch_tray.Cancel();
+#if _WIN32 && VIRTUALOFF_PORTABLE
+  // VIRTUALOFF: в разовой программе главное окно — окно ввода кода
+  // (запуск, значок в трее, повторный запуск программы).
+  if (one_time_) {
+    one_time_->Show();
+    return;
+  }
+#endif
   ui_->main->show();
   ui_->main->window().set_minimized(false);
 #if _WIN32
@@ -4301,6 +4327,14 @@ void GuiApplication::Tick() {
   }
   SyncClipboardNotification();
   SyncConnectConsent();
+#if _WIN32 && VIRTUALOFF_PORTABLE
+  if (one_time_) {
+    // Свой ID отдаём только после входа на сервер соединения: до этого
+    // кнопка «Продолжить» ждёт («Подключаемся к серверу…»).
+    const bool online = signal_connected_.load() && !server_switching_.load() && client_id_[0];
+    one_time_->Tick(online ? std::string_view(client_id_) : std::string_view{});
+  }
+#endif
   SyncFileTransferNotifications();
 #if defined(__APPLE__)
   // Native hide/show may complete after its callback. Re-evaluate after all
@@ -10944,6 +10978,9 @@ void GuiApplication::Cleanup() {
   ui_->clipboard_notification.reset();
 #ifdef _WIN32
   consent_window_.reset();
+#endif
+#if _WIN32 && VIRTUALOFF_PORTABLE
+  one_time_.reset();
 #endif
   ui_->timer.stop();
   ui_->video_timer.stop();
