@@ -1,17 +1,12 @@
 import {
   Building2,
-  Download,
   History,
   Inbox,
   LayoutGrid,
   Monitor,
   MonitorPlay,
-  Palette,
-  Plug,
   ScrollText,
-  Server,
-  ShieldCheck,
-  UserCog,
+  Settings,
   Users,
   Zap,
   type LucideIcon,
@@ -24,15 +19,41 @@ export interface NavItem {
   readonly icon: LucideIcon;
   /** Раздел ещё не сделан — показываем заглушку. */
   readonly soon?: boolean;
-  /** Раздел страницы настроек, к которому прокрутить. */
-  readonly section?: SettingsSection;
   /** Пункт виден только администратору. */
   readonly adminOnly?: boolean;
   /** Рядом с пунктом — счётчик «Неразобранных». */
   readonly showsUnassigned?: boolean;
 }
 
-export type SettingsSection = "policies" | "roles" | "installers" | "servers" | "appearance";
+export type SettingsSection = "policies" | "roles" | "installers" | "integrations" | "servers" | "appearance";
+
+/** Разделы настроек: в меню их нет — только вкладки на странице «Настройки». */
+export const SETTINGS_SECTIONS: readonly { readonly id: SettingsSection; readonly label: string }[] = [
+  { id: "policies", label: "Правила по клиентам" },
+  { id: "roles", label: "Права и безопасность" },
+  { id: "installers", label: "Установщики" },
+  { id: "integrations", label: "Интеграции" },
+  { id: "servers", label: "Серверы" },
+  { id: "appearance", label: "Оформление" },
+];
+
+export function isSettingsSection(value: string | undefined): value is SettingsSection {
+  return SETTINGS_SECTIONS.some((section) => section.id === value);
+}
+
+export function settingsPath(section: SettingsSection): string {
+  return `/settings/${section}`;
+}
+
+/** Старые адреса разделов настроек — ведут на нужную вкладку (закладки и ссылки не ломаются). */
+export const LEGACY_SETTINGS_PATHS: Readonly<Record<string, SettingsSection>> = {
+  "/policies": "policies",
+  "/users": "roles",
+  "/installers": "installers",
+  "/integrations": "integrations",
+  "/servers": "servers",
+  "/appearance": "appearance",
+};
 
 export const MAIN_NAV: readonly NavItem[] = [
   { path: "/", label: "Главная", icon: LayoutGrid },
@@ -47,12 +68,7 @@ export const MAIN_NAV: readonly NavItem[] = [
 export const ADMIN_NAV: readonly NavItem[] = [
   { path: "/engineers", label: "Инженеры", icon: Users, adminOnly: true },
   { path: "/audit", label: "Журнал и записи", icon: ScrollText, soon: true },
-  { path: "/users", label: "Пользователи и роли", icon: UserCog, section: "roles" },
-  { path: "/policies", label: "Политики доступа", icon: ShieldCheck, section: "policies" },
-  { path: "/installers", label: "Установщики агента", icon: Download, section: "installers" },
-  { path: "/integrations", label: "Интеграции", icon: Plug, soon: true },
-  { path: "/servers", label: "Серверы", icon: Server, section: "servers" },
-  { path: "/appearance", label: "Оформление", icon: Palette, section: "appearance" },
+  { path: "/settings", label: "Настройки", icon: Settings },
 ];
 
 export const ALL_NAV: readonly NavItem[] = [...MAIN_NAV, ...ADMIN_NAV];

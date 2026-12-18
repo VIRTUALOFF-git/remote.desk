@@ -1,3 +1,4 @@
+import { App } from "../App";
 import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
@@ -5,7 +6,6 @@ import { FIXED_NOW, failingApi, renderWithApi } from "../test/render";
 import { createMockApi } from "../api/mockApi";
 import { SessionWindowPage } from "./session/SessionWindowPage";
 import { WallPage } from "./WallPage";
-import { SettingsPage } from "./settings/SettingsPage";
 
 function renderSession(route: string, api = createMockApi(() => FIXED_NOW)) {
   return renderWithApi(
@@ -312,7 +312,7 @@ describe("wall", () => {
 describe("settings", () => {
   it("shows policies, roles, installers and servers on their tabs", async () => {
     const user = userEvent.setup();
-    renderWithApi(<SettingsPage section="servers" />);
+    renderWithApi(<App />, { route: "/settings/servers" });
     expect(await screen.findByRole("tab", { name: "Серверы" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText(/% напрямую/)).toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: "Правила по клиентам" }));
@@ -325,7 +325,7 @@ describe("settings", () => {
 
   it("saves a security switch", async () => {
     const user = userEvent.setup();
-    renderWithApi(<SettingsPage section="roles" />);
+    renderWithApi(<App />, { route: "/settings/roles" });
     const switches = await screen.findAllByRole("switch");
     const before = switches[0].getAttribute("aria-checked");
     await user.click(switches[0]);
@@ -335,7 +335,7 @@ describe("settings", () => {
 
   it("keeps the switch and explains when saving fails", async () => {
     const user = userEvent.setup();
-    renderWithApi(<SettingsPage section="roles" />, { api: failingApi("setSecurityOption", "нет прав") });
+    renderWithApi(<App />, { route: "/settings/roles", api: failingApi("setSecurityOption", "нет прав") });
     const switches = await screen.findAllByRole("switch");
     const before = switches[0].getAttribute("aria-checked");
     await user.click(switches[0]);

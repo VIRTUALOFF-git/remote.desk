@@ -30,6 +30,25 @@ describe("console shell", () => {
     expect(screen.getByRole("tab", { name: "Правила по клиентам" })).toHaveAttribute("aria-selected", "true");
   });
 
+  it("в меню один пункт «Настройки», разделы настроек — только вкладками", async () => {
+    const user = userEvent.setup();
+    renderWithApi(<App />);
+    const nav = await screen.findByRole("navigation", { name: "Разделы" });
+    for (const hidden of ["Пользователи и роли", "Политики доступа", "Установщики агента", "Интеграции", "Серверы", "Оформление"]) {
+      expect(within(nav).queryByRole("link", { name: hidden })).not.toBeInTheDocument();
+    }
+    await user.click(within(nav).getByRole("link", { name: "Настройки" }));
+    expect(await screen.findByRole("tab", { name: "Правила по клиентам" })).toHaveAttribute("aria-selected", "true");
+    await user.click(screen.getByRole("tab", { name: "Интеграции" }));
+    expect(screen.getByRole("tab", { name: "Интеграции" })).toHaveAttribute("aria-selected", "true");
+    expect(within(nav).getByRole("link", { name: "Настройки" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("открывает вкладку настроек по ссылке /settings/servers", async () => {
+    renderWithApi(<App />, { route: "/settings/servers" });
+    expect(await screen.findByRole("tab", { name: "Серверы" })).toHaveAttribute("aria-selected", "true");
+  });
+
   it("searches devices from the header", async () => {
     const user = userEvent.setup();
     renderWithApi(<App />);

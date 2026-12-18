@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { useApi, useLoad } from "../../api/ApiContext";
 import type { Cell, SecurityOption, ServerStatus, Settings } from "../../api/types";
 import { routeShare, versionGroups } from "../../domain/settings";
-import { ALL_NAV, type SettingsSection } from "../../layout/navigation";
+import { SETTINGS_SECTIONS, isSettingsSection, settingsPath, type SettingsSection } from "../../layout/navigation";
 import { TONES } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
@@ -201,13 +201,7 @@ function Servers({ settings }: { settings: Settings }) {
   );
 }
 
-const SETTINGS_TABS: readonly TabItem<SettingsSection>[] = [
-  { id: "policies", label: "Правила по клиентам" },
-  { id: "roles", label: "Права и безопасность" },
-  { id: "installers", label: "Установщики" },
-  { id: "servers", label: "Серверы" },
-  { id: "appearance", label: "Оформление" },
-];
+const SETTINGS_TABS: readonly TabItem<SettingsSection>[] = SETTINGS_SECTIONS;
 
 function TabContent({ tab, settings }: { tab: SettingsSection; settings: Settings }) {
   switch (tab) {
@@ -227,6 +221,8 @@ function TabContent({ tab, settings }: { tab: SettingsSection; settings: Setting
       );
     case "installers":
       return <Installers settings={settings} />;
+    case "integrations":
+      return <Integrations />;
     case "servers":
       return <Servers settings={settings} />;
     case "appearance":
@@ -234,19 +230,32 @@ function TabContent({ tab, settings }: { tab: SettingsSection; settings: Setting
   }
 }
 
-/** Разделы настроек — вкладками, как в Service Desk; пункт меню открывает свою вкладку. */
-function SettingsView({ settings, section }: { settings: Settings; section?: SettingsSection }) {
+/** Связь с Service Desk: сейчас только состояние, подключение — следующим шагом. */
+function Integrations() {
+  const state = useLoad((api) => api.getIntegration());
+  return (
+    <Card title="Service Desk">
+      <StateView state={state}>
+        {(integration) => (
+          <p className="text-[13px] leading-relaxed text-ink-muted">
+            {integration.connected
+              ? "Связан: клиенты и оборудование берутся из Service Desk, итоги сеансов уходят туда же."
+              : "Не подключён — сервис работает сам по себе, итоги сеансов копятся в очереди."}
+          </p>
+        )}
+      </StateView>
+      <Button className="self-start" disabled title={NEEDS_SERVICE}>
+        Настроить подключение
+      </Button>
+    </Card>
+  );
+}
+
+/** Разделы настроек — вкладками, как в Service Desk; вкладка видна в адресе (/settings/servers). */
+function SettingsView({ settings, tab }: { settings: Settings; tab: SettingsSection }) {
   const navigate = useNavigate();
-  const [tab, setTab] = useState<SettingsSection>(section ?? "policies");
-  useEffect(() => {
-    if (section) setTab(section);
-  }, [section]);
-  const choose = (id: SettingsSection) => {
-    setTab(id);
-    const path = ALL_NAV.find((item) => item.section === id)?.path;
-    // replace: стрелки на клавиатуре листают вкладки — не засоряем историю «Назад».
-    if (path) navigate(path, { replace: true });
-  };
+  // replace: стрелки на клавиатуре листают вкладки — не засоряем историю «Назад».
+  const choose = (id: SettingsSection) => navigate(settingsPath(id), { replace: true });
   return (
     <>
       <Tabs label="Разделы настроек" tabs={SETTINGS_TABS} value={tab} onChange={choose} idPrefix="settings" />
@@ -257,13 +266,15 @@ function SettingsView({ settings, section }: { settings: Settings; section?: Set
   );
 }
 
-/** Экран 7: правила, права ролей, безопасность, установщики и серверы — на одной странице, как в макете. */
-export function SettingsPage({ section }: { section?: SettingsSection }) {
+/** Экран 7: все настройки — вкладками на одной странице; в левом меню только пункт «Настройки». */
+export function SettingsPage() {
+  const { section } = useParams();
+  const tab = isSettingsSection(section) ? section : "policies";
   const state = useLoad((api) => api.getSettings());
   return (
     <>
-      <PageTitle title="Настройки удалённого доступа" subtitle="Правила по клиентам, права сотрудников, установка агента, серверы соединения и оформление." />
-      <StateView state={state}>{(settings) => <SettingsView settings={settings} section={section} />}</StateView>
+      <PageTitle title="Настройки удалённого доступа" subtitle="Правила по клиентам, права сотрудников, установка агента, интеграции, серверы соединения и оформление." />
+      <StateView state={state}>{(settings) => <SettingsView settings={settings} tab={tab} />}</StateView>
     </>
   );
 }

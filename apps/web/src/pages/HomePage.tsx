@@ -144,7 +144,7 @@ function OverviewView({ data: { overview, profile, integration }, now, openViewe
         subtitle={
           integration.connected
             ? "Сервис работает сам по себе. Service Desk подключён как источник организаций, оборудования и заявок."
-            : "Сервис работает сам по себе. Service Desk можно подключить в разделе «Интеграции»."
+            : "Сервис работает сам по себе. Service Desk можно подключить в «Настройках» на вкладке «Интеграции»."
         }
       />
       <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-4">

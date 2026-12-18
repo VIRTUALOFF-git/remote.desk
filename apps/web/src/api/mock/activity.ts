@@ -42,7 +42,7 @@ export function overviewAt(now: number, devices: readonly DeviceDetails[]): Over
     ],
     attention: [
       { id: "a-1", level: "critical", text: "1 сеанс сегодня без заявки", action: { label: "привязать", to: "/sessions" } },
-      { id: "a-2", level: "warning", text: "Агент на NAS-01 устарел", action: { label: "обновить", to: "/installers" } },
+      { id: "a-2", level: "warning", text: "Агент на NAS-01 устарел", action: { label: "обновить", to: "/settings/installers" } },
       { id: "a-3", level: "warning", text: "KASSA-02 не в сети 2 ч, есть открытая заявка" },
       { id: "a-4", level: "info", text: "1 разовый ПК предлагает сделать постоянным" },
     ],

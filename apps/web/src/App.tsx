@@ -1,8 +1,8 @@
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthContext";
 import { RequireAuth } from "./auth/RequireAuth";
 import { AppLayout } from "./layout/AppLayout";
-import { ALL_NAV } from "./layout/navigation";
+import { ALL_NAV, LEGACY_SETTINGS_PATHS, settingsPath } from "./layout/navigation";
 import { OrgProvider } from "./layout/OrgContext";
 import { DevicesPage } from "./pages/DevicesPage";
 import { DownloadPage } from "./pages/DownloadPage";
@@ -39,8 +39,10 @@ export function App() {
               <Route path="wall" element={<WallPage />} />
               <Route path="engineers" element={<EngineersPage />} />
               <Route path="organizations" element={<OrganizationsPage />} />
-              {ALL_NAV.filter((item) => item.section).map((item) => (
-                <Route key={item.path} path={item.path.slice(1)} element={<SettingsPage section={item.section} />} />
+              <Route path="settings" element={<SettingsPage />} />
+              <Route path="settings/:section" element={<SettingsPage />} />
+              {Object.entries(LEGACY_SETTINGS_PATHS).map(([path, section]) => (
+                <Route key={path} path={path.slice(1)} element={<Navigate to={settingsPath(section)} replace />} />
               ))}
               {ALL_NAV.filter((item) => item.soon).map((item) => (
                 <Route key={item.path} path={item.path.slice(1)} element={<PlaceholderPage title={item.label} />} />
