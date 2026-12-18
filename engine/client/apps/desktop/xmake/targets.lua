@@ -248,6 +248,11 @@ function setup_targets()
     target("single_instance")
         set_kind("object")
         add_includedirs("apps/desktop/src", {public = true})
+        -- VIRTUALOFF: у разовой программы своё имя для запрета второго запуска.
+        if is_config("VIRTUALOFF_PORTABLE", true) then
+            add_defines("VIRTUALOFF_PORTABLE=1")
+        end
+        add_files("apps/desktop/src/platform/instance_application.cpp")
         if is_os("windows") then
             add_files("apps/desktop/src/platform/windows/single_instance.cpp")
             add_files("apps/desktop/src/platform/windows/gui/instance_activation.cpp")
@@ -256,6 +261,27 @@ function setup_targets()
             add_files("apps/desktop/src/platform/common/posix_single_instance.cpp")
             add_files("apps/desktop/src/platform/common/posix_instance_activation.cpp")
         end
+
+    -- VIRTUALOFF: разовая и установленная программы запускаются рядом.
+    for _, variant in ipairs({{"instance_application_test", true},
+                              {"instance_application_installed_test", false}}) do
+        target(variant[1])
+            set_kind("binary")
+            set_default(false)
+            set_policy("build.ccache", false)
+            add_includedirs("apps/desktop/src")
+            if variant[2] then
+                add_defines("VIRTUALOFF_PORTABLE=1")
+            end
+            add_files("apps/desktop/tests/instance_application_test.cpp",
+                "apps/desktop/src/platform/instance_application.cpp")
+            if is_os("windows") then
+                add_files("apps/desktop/src/platform/windows/single_instance.cpp")
+                add_syslinks("Advapi32")
+            else
+                add_files("apps/desktop/src/platform/common/posix_single_instance.cpp")
+            end
+    end
 
     target("repository_structure_test")
         set_kind("binary")

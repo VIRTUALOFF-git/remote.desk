@@ -15,11 +15,15 @@ namespace virtualoff::platform {
 enum class InstanceRole { kLauncher, kClient, kServiceCli };
 enum class InstanceResult { kAcquired, kAlreadyRunning, kError };
 
+// VIRTUALOFF: имя программы для запрета второго запуска. У разовой программы
+// (переносная сборка) — своё, чтобы она запускалась и рядом с установленной.
+std::string DefaultInstanceApplication();
+
 // Per-user ownership, independent of the install/portable directory. The OS
 // releases ownership on process exit, including crashes; no PID files to age out.
 class SingleInstanceGuard {
  public:
-  explicit SingleInstanceGuard(std::string application = "Virtualoff");
+  explicit SingleInstanceGuard(std::string application = DefaultInstanceApplication());
   ~SingleInstanceGuard();
   SingleInstanceGuard(const SingleInstanceGuard&) = delete;
   SingleInstanceGuard& operator=(const SingleInstanceGuard&) = delete;

@@ -59,6 +59,9 @@ function Build-Variant {
     # Разовая программа: ввод кода, запрос и ответ сервиса, временная папка данных.
     Invoke-Test "one_time_code_test"
     Invoke-Test "path_manager_portable_test"
+    # Разовая программа запускается и рядом с установленной.
+    Invoke-Test "instance_application_test"
+    Invoke-Test "instance_application_installed_test"
   }
   if ($Portable) {
     & $pkgScript -Version $Version -Arch x64 -Portable

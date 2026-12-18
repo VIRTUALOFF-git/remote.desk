@@ -15,6 +15,8 @@
 
 #include <string>
 
+#include "platform/single_instance.h"
+
 namespace virtualoff::platform {
 
 // Created only by the interactive GUI, on its event-loop thread. Requests can
@@ -22,7 +24,7 @@ namespace virtualoff::platform {
 // itself.
 class InstanceActivationReceiver {
  public:
-  explicit InstanceActivationReceiver(std::string application = "Virtualoff");
+  explicit InstanceActivationReceiver(std::string application = DefaultInstanceApplication());
   ~InstanceActivationReceiver();
   InstanceActivationReceiver(const InstanceActivationReceiver&) = delete;
   InstanceActivationReceiver& operator=(const InstanceActivationReceiver&) =
@@ -52,7 +54,7 @@ class InstanceActivationReceiver {
 // Targets the current user's GUI on the current desktop, including a daemon
 // child. Waits briefly for startup/restart, without waiting on its UI thread.
 bool RequestInstanceActivation(std::string& error,
-                               const std::string& application = "Virtualoff");
+                               const std::string& application = DefaultInstanceApplication());
 
 }  // namespace virtualoff::platform
 
