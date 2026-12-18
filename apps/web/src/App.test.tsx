@@ -229,6 +229,67 @@ describe("quick connect", () => {
     expect(screen.queryByRole("region", { name: "Код для клиента" })).not.toBeInTheDocument();
   });
 
+  it("program: shows the client's PC after the code is entered and opens the session with consent", async () => {
+    const user = userEvent.setup();
+    const api = createMockApi(() => FIXED_NOW);
+    vi.spyOn(api, "createQuickCode").mockResolvedValue({ id: "c1", value: "482913", expiresAt: FIXED_NOW + 10 * 60_000 });
+    const status = vi
+      .spyOn(api, "getQuickCode")
+      .mockResolvedValue({ id: "c1", state: "redeemed", engineId: "123456789", hostname: "BUH-01", sessionId: "s1" });
+    const connect = vi.spyOn(api, "connectQuickCode").mockResolvedValue({
+      engineId: "123456789",
+      pass: "invite:Qw3Er5Ty",
+      expiresAt: FIXED_NOW + 120_000,
+      sessionId: "s1",
+      consentRequired: true,
+    });
+    const openViewer = vi.fn();
+    renderWithApi(<QuickConnectPage clock={() => FIXED_NOW} openViewer={openViewer} />, { api });
+    await user.click(screen.getByRole("button", { name: "Создать код" }));
+    expect(await screen.findByText(/ПК BUH-01 · ID 123 456 789/)).toBeInTheDocument();
+    expect(status).toHaveBeenCalledWith("c1");
+    await user.click(screen.getByRole("button", { name: "Открыть сеанс" }));
+    expect(connect).toHaveBeenCalledWith("c1");
+    expect(openViewer).toHaveBeenCalledWith({ id: "123456789", password: "invite:Qw3Er5Ty" });
+    expect(await screen.findByText(/нажать «Разрешить»/)).toBeInTheDocument();
+  });
+
+  it("program: open session is disabled until the client enters the code; errors are shown", async () => {
+    const user = userEvent.setup();
+    const api = createMockApi(() => FIXED_NOW);
+    vi.spyOn(api, "createQuickCode").mockResolvedValue({ id: "c2", value: "111222", expiresAt: FIXED_NOW + 10 * 60_000 });
+    const status = vi.spyOn(api, "getQuickCode").mockResolvedValueOnce({ id: "c2", state: "waiting" });
+    renderWithApi(<QuickConnectPage clock={() => FIXED_NOW} pollMs={20} />, { api });
+    await user.click(screen.getByRole("button", { name: "Создать код" }));
+    expect(await screen.findByRole("button", { name: "Открыть сеанс" })).toBeDisabled();
+    status.mockResolvedValue({ id: "c2", state: "redeemed", engineId: "555", hostname: "PC", sessionId: "s2" });
+    vi.spyOn(api, "connectQuickCode").mockRejectedValue(new ApiError(409, "Сервер соединения не знает этот ПК"));
+    const open = await screen.findByRole("button", { name: "Открыть сеанс" }, { timeout: 2000 });
+    await vi.waitFor(() => expect(open).toBeEnabled());
+    await user.click(open);
+    expect(await screen.findByText("Сервер соединения не знает этот ПК")).toBeInTheDocument();
+  });
+
+  it("program: warns when the ID is already registered and disables the button once the session is closed", async () => {
+    const user = userEvent.setup();
+    const api = createMockApi(() => FIXED_NOW);
+    vi.spyOn(api, "createQuickCode").mockResolvedValue({ id: "c3", value: "333444", expiresAt: FIXED_NOW + 10 * 60_000 });
+    const status = vi.spyOn(api, "getQuickCode").mockResolvedValue({
+      id: "c3",
+      state: "redeemed",
+      engineId: "100200300",
+      hostname: "BUH-01",
+      sessionId: "s3",
+      registeredAs: { name: "Касса-1", organizationName: "Ромашка" },
+    });
+    renderWithApi(<QuickConnectPage clock={() => FIXED_NOW} pollMs={20} />, { api });
+    await user.click(screen.getByRole("button", { name: "Создать код" }));
+    expect(await screen.findByText(/В системе этот ID записан как «Касса-1» \(Ромашка\)/)).toBeInTheDocument();
+    status.mockResolvedValue({ id: "c3", state: "closed", engineId: "100200300", sessionId: "s3" });
+    await vi.waitFor(() => expect(screen.getByRole("button", { name: "Открыть сеанс" })).toBeDisabled(), { timeout: 2000 });
+    expect(screen.getByText(/Сеанс по коду закрыт/)).toBeInTheDocument();
+  });
+
   it("switches the connection method", async () => {
     const user = userEvent.setup();
     renderWithApi(<QuickConnectPage clock={() => FIXED_NOW} />);

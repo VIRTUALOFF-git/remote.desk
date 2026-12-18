@@ -40,6 +40,14 @@ function setup_options_and_dependencies(enable_dependencies)
         set_description("Build VIRTUALOFF Remote as a portable package that stores data beside the executable")
     option_end()
 
+    -- VIRTUALOFF: адрес сервиса (remote-service) для разовой программы по коду.
+    -- Зашивается при сборке; пусто — окно кода сообщает «собрана без адреса».
+    option("VIRTUALOFF_SERVICE_URL")
+        set_default("")
+        set_showmenu(true)
+        set_description("Service base URL (https://...) for the one-time program; empty disables code redemption")
+    option_end()
+
     -- Keep options discoverable when switching back from a CLI-only build.
     if enable_dependencies == false then
         return

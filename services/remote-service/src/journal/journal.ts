@@ -38,6 +38,8 @@ export type JournalAction =
   | "session.consent_cancelled"
   | "quick_code.issued"
   | "quick_code.redeemed"
+  | "quick_code.connect_pass_issued"
+  | "quick_code.connect_pass_denied"
   | "quick_code.redeem_failed";
 
 export interface JournalEntry {

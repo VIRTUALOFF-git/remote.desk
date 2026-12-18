@@ -110,9 +110,12 @@ void GuiApplication::CheckPortableWindowsService() {
   if (registration == ServiceRegistrationState::query_failed) {
     LOG_WARN("Could not validate portable service registration, error={}", error);
   }
+  // VIRTUALOFF: переносная сборка — разовая программа по коду: службу Windows
+  // не ставим и сами не предлагаем (ни установку, ни починку).
+  constexpr bool kOfferPortableService = false;
   // Suppressing an optional first-install prompt must never hide a broken
   // registration left behind by a portable upgrade.
-  if (portable_service_installed_ ||
+  if (!kOfferPortableService || portable_service_installed_ ||
       (!portable_service_needs_repair_ && portable_service_prompt_suppressed_)) {
     return;
   }

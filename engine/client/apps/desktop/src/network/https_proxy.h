@@ -24,5 +24,10 @@ struct HttpProxyResult {
 HttpProxyResult GetViaProxy(const HttpProxyRoute& proxy, const std::string& url,
     bool redirects, long timeout_seconds, const std::function<bool(const char*, size_t)>& receive,
     const std::function<bool()>& cancelled = {});
+// VIRTUALOFF: POST с телом JSON, без перенаправлений. status заполняется и при
+// ответах 4xx (ok тогда false); status 0 — до сервера не дошли.
+HttpProxyResult PostJsonViaProxy(const HttpProxyRoute& proxy, const std::string& url,
+    const std::string& body, long timeout_seconds,
+    const std::function<bool(const char*, size_t)>& receive);
 }  // namespace virtualoff
 #endif

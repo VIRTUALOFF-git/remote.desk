@@ -46,6 +46,11 @@ jobs:
 
       - name: Сборка
         shell: pwsh
+        env:
+          # Адрес сервиса для разовой программы — переменная репозитория
+          # (Settings → Variables), в коде его нет. Пусто — программа скажет
+          # «собрана без адреса сервиса».
+          VIRTUALOFF_SERVICE_URL: ${{ vars.VIRTUALOFF_SERVICE_URL }}
         run: ./engine/office-test/build-windows.ps1 -Version $env:APP_VERSION
 
       - name: Контрольные суммы

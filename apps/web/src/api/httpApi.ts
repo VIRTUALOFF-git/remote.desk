@@ -33,7 +33,8 @@ import type {
   ServerOrganization,
   ServerSession,
 } from "./serverTypes";
-import type { DirectConnectOptions, DirectPass, RemoteApi, Role, SessionWindow } from "./types";
+import type { ServerQuickCodeStatus, ServerQuickPass } from "./serverTypes";
+import type { DirectConnectOptions, DirectPass, QuickCodeStatus, RemoteApi, Role, SessionWindow } from "./types";
 
 export interface HttpApiOptions extends HttpOptions {
   readonly clock?: () => number;
@@ -51,6 +52,19 @@ const isOpen = (session: ServerSession): boolean => !session.endedAt;
 interface Located {
   readonly device: ServerDevice;
   readonly organization: ServerOrganization | undefined;
+}
+
+function toQuickCodeStatus(status: ServerQuickCodeStatus): QuickCodeStatus {
+  return {
+    id: status.id,
+    state: status.state,
+    engineId: status.engineId ?? undefined,
+    hostname: status.hostname ?? undefined,
+    sessionId: status.sessionId ?? undefined,
+    registeredAs: status.registeredAs
+      ? { name: status.registeredAs.name, organizationName: status.registeredAs.organizationName ?? undefined }
+      : undefined,
+  };
 }
 
 function toDirectPass(issued: ServerDirectPass): DirectPass {
@@ -279,6 +293,11 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
       return found && isLinkedDevice(found) ? found.id : null;
     },
     connectDirect: async (deviceId, options) => toDirectPass(await issuePass(deviceId, options)),
+    getQuickCode: async (id) => toQuickCodeStatus(await http.get<ServerQuickCodeStatus>(`/quick-codes/${seg(id)}`)),
+    connectQuickCode: async (id) => {
+      const issued = await http.post<ServerQuickPass>(`/quick-codes/${seg(id)}/connect`, {});
+      return { ...issued, engineId: issued.engineId.replace(/[\s-]+/g, ""), expiresAt: Date.parse(issued.expiresAt) };
+    },
     listJournal: async () => (await http.get<ServerJournalEntry[]>("/journal", { limit: PAGE })).map(toJournalRecord),
   };
 }

@@ -2,7 +2,7 @@ import { HttpException, NotFoundException } from "@nestjs/common";
 import { and, desc, eq, gt, inArray, isNull, lte } from "drizzle-orm";
 import type { CurrentEngineer } from "../auth/auth.service";
 import type { LoginLimiter } from "../auth/login-limiter";
-import { engineers, quickCodes, remoteSessions } from "../db/schema";
+import { devices, engineers, organizations, quickCodes, remoteSessions } from "../db/schema";
 import type { Clock, Db, DbOrTx } from "../db/types";
 import { appendJournal } from "../journal/journal";
 import { generateCode, hashCode, isUniqueViolation } from "./quick-code";
@@ -36,6 +36,29 @@ export interface ActiveCode {
 export interface RedeemLimits {
   readonly perIp: LoginLimiter;
   readonly global: LoginLimiter;
+}
+
+/** Что прислала разовая программа вместе с кодом. Страница «только показ» не шлёт ничего. */
+export interface RedeemClient {
+  readonly engineId: string | null;
+  readonly hostname: string | null;
+}
+
+const NO_CLIENT: RedeemClient = { engineId: null, hostname: null };
+
+/** waiting — ждёт клиента; redeemed — клиент ввёл код; expired — истёк, не введён; closed — сеанс по коду закрыт. */
+export type QuickCodeState = "waiting" | "redeemed" | "expired" | "closed";
+
+export interface QuickCodeStatus {
+  readonly id: string;
+  readonly ticket: string | null;
+  readonly expiresAt: string;
+  readonly state: QuickCodeState;
+  readonly engineId: string | null;
+  readonly hostname: string | null;
+  readonly sessionId: string | null;
+  /** ID уже есть в системе — как этот ПК записан у нас (имени от программы клиента верить нельзя). */
+  readonly registeredAs: { readonly name: string; readonly organizationName: string | null } | null;
 }
 
 export interface Redeemed {
@@ -83,8 +106,48 @@ export class QuickCodesService {
     return rows.map((row) => ({ ...row, expiresAt: row.expiresAt.toISOString() }));
   }
 
+  /** Состояние своего кода для страницы «Быстрое подключение». Чужой или неизвестный — 404. */
+  async status(engineer: CurrentEngineer, id: string): Promise<QuickCodeStatus> {
+    const [row] = await this.db
+      .select({
+        id: quickCodes.id,
+        ticket: quickCodes.ticket,
+        expiresAt: quickCodes.expiresAt,
+        usedAt: quickCodes.usedAt,
+        engineId: quickCodes.engineId,
+        hostname: quickCodes.hostname,
+        sessionId: remoteSessions.id,
+        endedAt: remoteSessions.endedAt,
+      })
+      .from(quickCodes)
+      .leftJoin(remoteSessions, eq(remoteSessions.quickCodeId, quickCodes.id))
+      .where(and(eq(quickCodes.id, id), eq(quickCodes.engineerId, engineer.id)))
+      .limit(1);
+    if (row === undefined) throw new NotFoundException("Код не найден");
+    return {
+      registeredAs: row.engineId === null ? null : await this.registeredAs(row.engineId),
+      id: row.id,
+      ticket: row.ticket,
+      expiresAt: row.expiresAt.toISOString(),
+      state: stateOf(row, this.clock.now()),
+      engineId: row.engineId,
+      hostname: row.hostname,
+      sessionId: row.sessionId,
+    };
+  }
+
+  private async registeredAs(engineId: string): Promise<QuickCodeStatus["registeredAs"]> {
+    const [device] = await this.db
+      .select({ name: devices.name, organizationName: organizations.name })
+      .from(devices)
+      .leftJoin(organizations, and(eq(organizations.id, devices.organizationId), isNull(organizations.deletedAt)))
+      .where(and(eq(devices.engineId, engineId), isNull(devices.deletedAt)))
+      .limit(1);
+    return device ?? null;
+  }
+
   /** Открытый путь: клиент вводит код. Каждая попытка считается — и удачная, и нет. */
-  async redeem(code: string, ip: string | null): Promise<Redeemed> {
+  async redeem(code: string, ip: string | null, client: RedeemClient = NO_CLIENT): Promise<Redeemed> {
     const ipKeys = [`ip:${ip ?? "unknown"}`];
     if (this.limits.perIp.isBlocked(ipKeys) || this.limits.global.isBlocked(["all"])) {
       throw new HttpException("Слишком много попыток. Подождите 15 минут", 429);
@@ -92,7 +155,7 @@ export class QuickCodesService {
     this.limits.perIp.recordFailure(ipKeys);
     this.limits.global.recordFailure(["all"]);
 
-    const result = await this.db.transaction((tx) => this.consume(tx, hashCode(this.secret, code), ip));
+    const result = await this.db.transaction((tx) => this.consume(tx, hashCode(this.secret, code), ip, client));
     if (result !== null) return result;
     await appendJournal(this.db, { engineerId: null, action: "quick_code.redeem_failed", ip });
     throw new NotFoundException("Код неверный, истёк или уже использован");
@@ -132,12 +195,12 @@ export class QuickCodesService {
    * Гасит код условным UPDATE … WHERE used_at IS NULL: из двух одновременных вводов
    * строку получит только один, второй увидит 0 строк. Код выключенного инженера не подходит.
    */
-  private async consume(tx: DbOrTx, codeHash: string, ip: string | null): Promise<Redeemed | null> {
+  private async consume(tx: DbOrTx, codeHash: string, ip: string | null, client: RedeemClient): Promise<Redeemed | null> {
     const now = this.clock.now();
     const activeEngineers = tx.select({ id: engineers.id }).from(engineers).where(eq(engineers.active, true));
     const [used] = await tx
       .update(quickCodes)
-      .set({ usedAt: now })
+      .set({ usedAt: now, engineId: client.engineId, hostname: client.hostname })
       .where(
         and(
           eq(quickCodes.codeHash, codeHash),
@@ -158,7 +221,7 @@ export class QuickCodesService {
       action: "quick_code.redeemed",
       targetType: "quick_code",
       targetId: used.id,
-      details: { sessionId: session.id },
+      details: { sessionId: session.id, engineId: client.engineId, hostname: client.hostname },
       ip,
     });
     await appendJournal(tx, {
@@ -172,4 +235,12 @@ export class QuickCodesService {
     const [owner] = await tx.select({ name: engineers.name }).from(engineers).where(eq(engineers.id, used.engineerId));
     return { sessionId: session.id, engineerName: owner.name };
   }
+}
+
+function stateOf(
+  row: { usedAt: Date | null; expiresAt: Date; sessionId: string | null; endedAt: Date | null },
+  now: Date,
+): QuickCodeState {
+  if (row.usedAt === null) return row.expiresAt > now ? "waiting" : "expired";
+  return row.sessionId !== null && row.endedAt === null ? "redeemed" : "closed";
 }

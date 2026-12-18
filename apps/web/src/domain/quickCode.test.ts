@@ -1,4 +1,4 @@
-import { CODE_TTL_MS, clientLink, connectionSteps, createQuickCode, formatCode, fromIssued, isExpired, remainingLabel } from "./quickCode";
+import { CODE_TTL_MS, clientLink, connectionSteps, createQuickCode, formatCode, fromIssued, isExpired, programStep, remainingLabel } from "./quickCode";
 
 describe("quick connect code", () => {
   it("has exactly six digits, including leading zeros", () => {
@@ -53,9 +53,18 @@ describe("client link", () => {
 describe("connection steps", () => {
   it("marks steps before the current one as done", () => {
     const steps = connectionSteps("program", 1);
-    expect(steps.map((s) => s.state)).toEqual(["done", "current", "pending", "pending", "pending"]);
+    expect(steps.map((s) => s.state)).toEqual(["done", "current", "pending", "pending"]);
     expect(steps[0].label).toBe("Код создан");
-    expect(steps[2].label).toBe("Программа скачана и запущена");
+    expect(steps[1].label).toBe("Клиент ввёл код в программе");
+  });
+
+  it("moves the program flow by the code state from the service", () => {
+    expect(programStep("waiting", false)).toBe(1);
+    expect(programStep("expired", false)).toBe(1);
+    expect(programStep("redeemed", false)).toBe(2);
+    expect(programStep("redeemed", true)).toBe(3);
+    expect(programStep("closed", true)).toBe(4);
+    expect(connectionSteps("program", 4).every((step) => step.state === "done")).toBe(true);
   });
 
   it("describes the browser-only and permanent flows differently", () => {
@@ -65,10 +74,10 @@ describe("connection steps", () => {
 });
 
 describe("code issued by the service", () => {
-  it("keeps the value, ticket and expiry and counts the start back from the expiry", () => {
+  it("keeps the id, value, ticket and expiry and counts the start back from the expiry", () => {
     const expiresAt = 1_000_000_000;
     expect(fromIssued({ id: "c1", value: "482913", ticket: "10495", expiresAt }, "ivan")).toEqual({
-      value: "482913", engineer: "ivan", ticket: "10495", createdAt: expiresAt - CODE_TTL_MS, expiresAt,
+      id: "c1", value: "482913", engineer: "ivan", ticket: "10495", createdAt: expiresAt - CODE_TTL_MS, expiresAt,
     });
   });
 });

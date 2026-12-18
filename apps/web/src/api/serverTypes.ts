@@ -105,3 +105,24 @@ export interface ServerJournalEntry {
   readonly details: unknown;
   readonly ip: string | null;
 }
+
+/** `GET /quick-codes/:id`. */
+export interface ServerQuickCodeStatus {
+  readonly id: string;
+  readonly ticket: string | null;
+  readonly expiresAt: string;
+  readonly state: "waiting" | "redeemed" | "expired" | "closed";
+  readonly engineId: string | null;
+  readonly hostname: string | null;
+  readonly sessionId: string | null;
+  readonly registeredAs: { readonly name: string; readonly organizationName: string | null } | null;
+}
+
+/** `POST /quick-codes/:id/connect`. */
+export interface ServerQuickPass {
+  readonly engineId: string;
+  readonly pass: string;
+  readonly expiresAt: string;
+  readonly sessionId: string;
+  readonly consentRequired: true;
+}
