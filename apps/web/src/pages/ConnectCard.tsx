@@ -52,7 +52,7 @@ const CONNECT_HINT: Record<Exclude<ConnectTarget["kind"], "device">, string> = {
 };
 
 const FIELD =
-  "h-[46px] rounded-control border border-gray-700 bg-gray-800 px-3 text-[15px] text-white placeholder:text-gray-400";
+  "h-[38px] rounded-control border border-gray-700 bg-gray-800 px-3 text-[13px] text-white placeholder:text-gray-400";
 
 /**
  * Тёмная карточка «Подключиться»: по ID устройства открывает удалённый рабочий стол.
@@ -93,7 +93,7 @@ export function ConnectCard({ compact = false, openViewer = openInNewTab }: { co
   };
 
   return (
-    <section className="col-span-full flex flex-col gap-3 rounded-card border border-ink bg-ink p-[18px] text-white sm:col-span-2">
+    <section className="col-span-full flex flex-col gap-3 rounded-card border border-ink bg-ink p-[14px] text-white sm:col-span-2">
       <label htmlFor="connect-id" className="text-[13px] font-semibold text-gray-300">
         {compact ? "Быстрое подключение" : "Подключиться"}
       </label>
@@ -127,7 +127,7 @@ export function ConnectCard({ compact = false, openViewer = openInNewTab }: { co
           title="Для компьютеров, привязанных к клиенту, пароль не нужен"
           className={`${FIELD} min-w-[110px] flex-[1_1_110px] tracking-wider placeholder:tracking-normal`}
         />
-        <Button type="submit" variant="primary" className="min-h-[46px]" disabled={busy}>
+        <Button type="submit" variant="primary" className="min-h-[38px]" disabled={busy}>
           {busy ? "Подключаемся…" : "Подключиться"}
         </Button>
       </form>

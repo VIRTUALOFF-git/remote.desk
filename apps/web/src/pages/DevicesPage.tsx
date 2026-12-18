@@ -1,8 +1,10 @@
+import { Activity, History, Monitor } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useLoad } from "../api/ApiContext";
 import type { DeviceDetails, Overview, Route } from "../api/types";
-import { ACCESS_LABELS, ACTION_LABELS, deviceAction, filterDevices, lastSeenLabel, onlinePercent, type AccessMode, type Device } from "../domain/devices";
+import { ACCESS_LABELS, ACTION_LABELS, countByStatus, deviceAction, filterDevices, lastSeenLabel, onlinePercent, type AccessMode, type Device, type DeviceStatus } from "../domain/devices";
+import { FilterPills } from "../ui/FilterPills";
 import { plural } from "../domain/plural";
 import { announceDevicesChanged, useDevicesVersion } from "../layout/devicesChanged";
 import { useOrg } from "../layout/OrgContext";
@@ -14,8 +16,11 @@ import { StateView } from "../ui/StateView";
 import { useNow } from "../ui/useNow";
 import { ConnectCard } from "./ConnectCard";
 import { DeviceConsentBlock } from "./DeviceConsentBlock";
-import { DeleteDeviceModal, EditDeviceModal } from "./devices/DeviceEditModals";
+import { DeleteDeviceModal, EditDeviceById, EditDeviceModal } from "./devices/DeviceEditModals";
 import { NEEDS_SERVICE, sessionPath } from "./common";
+import { PageTitle } from "../layout/PageTitle";
+import { sortRows, type SortAccessors } from "../domain/sort";
+import { SortHeader, useSort } from "../ui/SortHeader";
 
 const ACCESS_TONE = { unattended: "green", consent: "blue", "view-only": "gray" } as const satisfies Record<AccessMode, string>;
 
@@ -82,7 +87,7 @@ function DeviceCardBody({ device }: { device: DeviceDetails }) {
         <dd>{device.agent}</dd>
       </dl>
       {device.consent && <DeviceConsentBlock deviceId={device.id} initial={device.consent} />}
-      <div className="border-t border-gray-100 pt-3.5">
+      <div className="pt-3.5">
         <div className="mb-2 text-[13px] font-semibold">Открытая заявка по компьютеру</div>
         {device.ticket ? (
           <div className="rounded-control border border-line px-2.5 py-2 text-[13px]">
@@ -92,7 +97,7 @@ function DeviceCardBody({ device }: { device: DeviceDetails }) {
           <p className="text-[13px] text-ink-muted">Открытых заявок нет</p>
         )}
       </div>
-      <div className="border-t border-gray-100 pt-3.5">
+      <div className="pt-3.5">
         <div className="mb-2 text-[13px] font-semibold">Последние сеансы</div>
         {device.recent.length === 0 && <p className="text-[13px] text-ink-muted">Сеансов ещё не было</p>}
         {device.recent.map((s) => (
@@ -110,7 +115,7 @@ function DeviceCardBody({ device }: { device: DeviceDetails }) {
         <Button className="min-h-9" disabled title={NEEDS_SERVICE}>Разбудить (Wake-on-LAN)</Button>
         <Button className="min-h-9" disabled title={NEEDS_SERVICE}>Перезагрузить</Button>
       </div>
-      <div className="flex flex-wrap gap-2 border-t border-gray-100 pt-3.5">
+      <div className="flex flex-wrap gap-2 pt-3.5">
         <Button className="min-h-9" onClick={() => setDialog("edit")}>
           Изменить
         </Button>
@@ -136,12 +141,23 @@ function DeviceCard({ id }: { id: string }) {
 
 function DeviceRow({ device, selected, now, onSelect }: { device: Device; selected: boolean; now: number; onSelect: () => void }) {
   const navigate = useNavigate();
+  const [dialog, setDialog] = useState<CardDialog>(null);
+  const changed = () => {
+    setDialog(null);
+    announceDevicesChanged();
+  };
   const action = deviceAction(device);
   const dot = !device.online ? "bg-gray-300" : device.busy ? "bg-amber-500" : "bg-emerald-500";
   return (
-    <tr className={`border-t border-gray-100 ${selected ? "bg-brand-soft/60 shadow-[inset_3px_0_0_#00A35E]" : "hover:bg-gray-50"}`}>
+    <tr
+      className={`cursor-pointer ${selected ? "bg-brand-soft/60 shadow-[inset_3px_0_0_rgb(var(--brand))]" : "hover:bg-gray-50"}`}
+      // Щелчок в любом месте строки выбирает ПК; щелчки внутри открытого окна строку не трогают.
+      onClick={(event) => {
+        if (!(event.target as Element).closest("[role=dialog]")) onSelect();
+      }}
+    >
       <td className="py-2.5 pl-4">
-        <button type="button" aria-pressed={selected} className="flex items-center gap-2.5 text-left" onClick={onSelect}>
+        <button type="button" aria-pressed={selected} className="flex items-center gap-2.5 text-left">
           <span className={`h-2.5 w-2.5 flex-none rounded-full ${dot}`} aria-hidden="true" />
           <span>
             <b>{device.name}</b>
@@ -158,7 +174,29 @@ function DeviceRow({ device, selected, now, onSelect }: { device: Device; select
         <AccessBadge access={device.access} />
       </td>
       <td className="text-[13px] text-ink-muted">{device.busy ? "в сеансе" : lastSeenLabel(device, now)}</td>
-      <td className="pr-4 text-right">
+      <td className="whitespace-nowrap pr-4 text-right">
+        <Button
+          className="mr-1.5 min-h-[34px] px-2.5"
+          title="Изменить"
+          aria-label={`Изменить: ${device.name}`}
+          onClick={() => setDialog("edit")}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
+          </svg>
+        </Button>
+        <Button
+          className="mr-1.5 min-h-[34px] px-2.5 text-red-700"
+          title="Удалить"
+          aria-label={`Удалить: ${device.name}`}
+          onClick={() => setDialog("delete")}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" />
+          </svg>
+        </Button>
+        {dialog === "edit" && <EditDeviceById deviceId={device.id} onClose={() => setDialog(null)} onSaved={changed} />}
+        {dialog === "delete" && <DeleteDeviceModal device={device} onClose={() => setDialog(null)} onDeleted={changed} />}
         <Button
           variant="primary"
           className="min-h-[34px]"
@@ -174,6 +212,17 @@ function DeviceRow({ device, selected, now, onSelect }: { device: Device; select
   );
 }
 
+type DeviceSortKey = "name" | "org" | "os" | "access" | "seen";
+
+/** В сети — «свежее всех», остальные — по времени последней связи. */
+const DEVICE_SORT: SortAccessors<Device, DeviceSortKey> = {
+  name: (d) => d.name,
+  org: (d) => d.org,
+  os: (d) => d.os,
+  access: (d) => ACCESS_LABELS[d.access],
+  seen: (d) => (d.online ? Number.MAX_SAFE_INTEGER : d.lastSeen),
+};
+
 interface TableProps {
   readonly devices: Device[];
   readonly now: number;
@@ -186,13 +235,16 @@ function DeviceTable({ devices, now, selectedId, onSelect: setSelectedId }: Tabl
   const [params] = useSearchParams();
   const [org, setOrg] = useOrg();
   const [team, setTeam] = useState("");
-  const [onlineOnly, setOnlineOnly] = useState(false);
+  const [status, setStatus] = useState<DeviceStatus>("all");
+  const [sort, onSort] = useSort<DeviceSortKey>();
   const [unattendedOnly, setUnattendedOnly] = useState(false);
   const [query, setQuery] = useState(params.get("q") ?? "");
 
   const orgs = useMemo(() => [...new Set(devices.map((d) => d.org))].sort(), [devices]);
   const teams = useMemo(() => [...new Set(devices.map((d) => d.team))].sort(), [devices]);
-  const shown = filterDevices(devices, { org, team, onlineOnly, unattendedOnly, query });
+  const beforeStatus = filterDevices(devices, { org, team, unattendedOnly, query });
+  const counts = countByStatus(beforeStatus);
+  const shown = sortRows(filterDevices(beforeStatus, { status }), sort, DEVICE_SORT);
   // Выбранный ПК удалили или скрыли фильтром — показываем первый из списка.
   const selected = shown.some((d) => d.id === selectedId) ? selectedId : (shown[0]?.id ?? null);
 
@@ -202,7 +254,6 @@ function DeviceTable({ devices, now, selectedId, onSelect: setSelectedId }: Tabl
         <div className="flex flex-wrap items-center gap-2 p-4">
           <Select label="Клиент" value={org} options={withAll(orgs)} onChange={setOrg} className="w-48" />
           <Select label="Команда" value={team} options={withAll(teams)} onChange={setTeam} className="w-48" />
-          <ChipToggle pressed={onlineOnly} onToggle={() => setOnlineOnly((v) => !v)}>Только в сети</ChipToggle>
           <ChipToggle pressed={unattendedOnly} onToggle={() => setUnattendedOnly((v) => !v)}>Без присмотра</ChipToggle>
           <label className="ml-auto">
             <span className="sr-only">Поиск устройства</span>
@@ -214,20 +265,32 @@ function DeviceTable({ devices, now, selectedId, onSelect: setSelectedId }: Tabl
               onChange={(event) => setQuery(event.target.value)}
             />
           </label>
-          <span className="w-full text-[13px] text-ink-muted">
+          <div className="flex w-full flex-wrap items-center gap-3">
+            <FilterPills
+              label="Состояние"
+              value={status}
+              onChange={setStatus}
+              options={[
+                { value: "all", label: "Все", count: counts.all },
+                { value: "online", label: "В сети", count: counts.online, dot: "bg-emerald-500" },
+                { value: "offline", label: "Не в сети", count: counts.offline, dot: "bg-gray-400" },
+              ]}
+            />
+          <span className="ml-auto text-[13px] text-ink-muted">
             {shown.length} {plural(shown.length, ["устройство", "устройства", "устройств"])} · нажмите строку
           </span>
+          </div>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] text-sm">
-            <thead className="bg-gray-50">
-              <tr className="text-left text-xs uppercase tracking-wide text-ink-muted">
-                <th className="py-2.5 pl-4 font-semibold">Компьютер</th>
-                <th className="font-semibold">Клиент · пользователь</th>
-                <th className="font-semibold">Система</th>
-                <th className="font-semibold">Доступ</th>
-                <th className="font-semibold">Был в сети</th>
-                <th className="pr-4">
+          <table className="data-table min-w-[900px]">
+            <thead>
+              <tr>
+                <SortHeader label="Компьютер" column="name" sort={sort} onSort={onSort} />
+                <SortHeader label="Клиент · пользователь" column="org" sort={sort} onSort={onSort} />
+                <SortHeader label="Система" column="os" sort={sort} onSort={onSort} />
+                <SortHeader label="Доступ" column="access" sort={sort} onSort={onSort} />
+                <SortHeader label="Был в сети" column="seen" sort={sort} onSort={onSort} />
+                <th>
                   <span className="sr-only">Действия</span>
                 </th>
               </tr>
@@ -262,8 +325,13 @@ function SummaryTiles({ overview }: { overview: Overview }) {
     <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
       <ConnectCard compact />
       <Card>
-        <div className="text-[13px] text-ink-muted">Агенты в сети</div>
-        <div className="text-[28px] font-bold leading-none">
+        <div className="flex items-center gap-3">
+          <span className="grid h-8 w-8 flex-none place-items-center rounded-[10px] bg-brand-soft text-brand" aria-hidden="true">
+            <Monitor size={17} strokeWidth={1.75} />
+          </span>
+          <div className="text-[13px] text-ink">Агенты в сети</div>
+        </div>
+        <div className="text-[22px] font-semibold leading-none">
           {overview.devicesOnline} <span className="text-base font-medium text-ink-muted">из {overview.devicesTotal}</span>
         </div>
         <div className="h-1.5 rounded-full bg-gray-100" role="progressbar" aria-label="Доля агентов в сети" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
@@ -271,15 +339,25 @@ function SummaryTiles({ overview }: { overview: Overview }) {
         </div>
       </Card>
       <Card>
-        <div className="text-[13px] text-ink-muted">Идут сейчас</div>
-        <div className="text-[28px] font-bold leading-none">
+        <div className="flex items-center gap-3">
+          <span className="grid h-8 w-8 flex-none place-items-center rounded-[10px] bg-blue-50 text-blue-600" aria-hidden="true">
+            <Activity size={17} strokeWidth={1.75} />
+          </span>
+          <div className="text-[13px] text-ink">Идут сейчас</div>
+        </div>
+        <div className="text-[22px] font-semibold leading-none">
           {live} {plural(live, ["сеанс", "сеанса", "сеансов"])}
         </div>
         <div className="truncate text-[13px] text-ink-muted">{overview.live.map((s) => s.engineer).join(", ") || "никого"}</div>
       </Card>
       <Card>
-        <div className="text-[13px] text-ink-muted">Сегодня</div>
-        <div className="text-[28px] font-bold leading-none">
+        <div className="flex items-center gap-3">
+          <span className="grid h-8 w-8 flex-none place-items-center rounded-[10px] bg-violet-50 text-violet-600" aria-hidden="true">
+            <History size={17} strokeWidth={1.75} />
+          </span>
+          <div className="text-[13px] text-ink">Сегодня</div>
+        </div>
+        <div className="text-[22px] font-semibold leading-none">
           {overview.sessionsToday}{" "}
           <span className="text-base font-medium text-ink-muted">
             / {Math.floor(overview.minutesToday / 60)} ч {overview.minutesToday % 60} м
@@ -287,9 +365,9 @@ function SummaryTiles({ overview }: { overview: Overview }) {
         </div>
         <div className="text-[13px] text-ink-muted">время уходит в заявки</div>
       </Card>
-      <section className="flex flex-col gap-3 rounded-card border border-orange-200 bg-orange-50 p-[18px] text-orange-800">
+      <section className="flex flex-col gap-3 rounded-card border border-orange-200 bg-orange-50 p-[14px] text-orange-800">
         <div className="text-[13px]">Без заявки</div>
-        <div className="text-[28px] font-bold leading-none">
+        <div className="text-[22px] font-semibold leading-none">
           {overview.noTicketToday} {plural(overview.noTicketToday, ["сеанс", "сеанса", "сеансов"])}
         </div>
         <button type="button" className="self-start text-[13px] font-semibold underline" onClick={() => navigate("/sessions")}>
@@ -313,10 +391,7 @@ export function DevicesPage({ now }: { now?: number }) {
   );
   return (
     <>
-      <div>
-        <h1 className="text-[26px] font-bold">Устройства</h1>
-        <p className="mt-1 text-sm text-ink-muted">Компьютеры клиентов с установленным агентом. Подключение пишется в заявку и в учёт времени.</p>
-      </div>
+      <PageTitle title="Устройства" subtitle="Компьютеры клиентов с установленным агентом. Подключение пишется в заявку и в учёт времени." />
       <StateView state={state}>
         {({ devices, overview }) => (
           <>

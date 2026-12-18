@@ -10,6 +10,9 @@ import { ErrorText, errorMessage } from "../../ui/Field";
 import { Select } from "../../ui/Select";
 import { StateView } from "../../ui/StateView";
 import { NewEngineerModal, PasswordModal, ROLE_OPTIONS } from "./EngineerModals";
+import { PageTitle } from "../../layout/PageTitle";
+import { sortRows, type SortAccessors } from "../../domain/sort";
+import { SortHeader, useSort } from "../../ui/SortHeader";
 
 interface RowProps {
   readonly engineer: Engineer;
@@ -37,7 +40,7 @@ function EngineerRow({ engineer, isSelf, onChanged, onPassword }: RowProps) {
   };
 
   return (
-    <tr className={`border-t border-gray-100 align-top ${engineer.active ? "" : "text-ink-muted"}`}>
+    <tr className={`align-top ${engineer.active ? "" : "text-ink-muted"}`}>
       <td className="py-2.5 pr-3">
         <div className="font-semibold">{engineer.name}</div>
         <div className="text-xs text-ink-muted">{engineer.login}</div>
@@ -74,6 +77,7 @@ function EngineerRow({ engineer, isSelf, onChanged, onPassword }: RowProps) {
 type Dialog = { kind: "new" } | { kind: "password"; engineer: Engineer } | null;
 
 function EngineersView() {
+  const [sort, onSort] = useSort<EngineerSortKey>();
   const { profile } = useAuth();
   const [version, setVersion] = useState(0);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -83,15 +87,15 @@ function EngineersView() {
 
   return (
     <>
-      <div className="flex flex-wrap items-start gap-3">
-        <div className="flex-1">
-          <h1 className="text-[26px] font-bold">Инженеры</h1>
-          <p className="mt-1 text-sm text-ink-muted">Учётные записи для входа в консоль. Удалить инженера нельзя — только выключить: его сеансы остаются в журнале.</p>
-        </div>
-        <Button variant="primary" onClick={() => setDialog({ kind: "new" })}>
-          Добавить инженера
-        </Button>
-      </div>
+      <PageTitle
+        title="Инженеры"
+        subtitle="Учётные записи для входа в консоль. Удалить инженера нельзя — только выключить: его сеансы остаются в журнале."
+        actions={
+          <Button variant="primary" onClick={() => setDialog({ kind: "new" })}>
+            Добавить инженера
+          </Button>
+        }
+      />
       <p role="status" className="min-h-5 text-sm font-semibold text-brand-darker">
         {notice}
       </p>
@@ -100,17 +104,17 @@ function EngineersView() {
           <StateView state={state}>
             {(engineers) => (
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="text-xs text-ink-muted">
+                <table className="data-table text-left">
+                  <thead>
                     <tr>
-                      <th className="pb-2 font-medium">Инженер</th>
-                      <th className="pb-2 font-medium">Роль</th>
-                      <th className="pb-2 font-medium">Состояние</th>
-                      <th className="pb-2" />
+                      <SortHeader label="Инженер" column="name" sort={sort} onSort={onSort} />
+                      <SortHeader label="Роль" column="role" sort={sort} onSort={onSort} />
+                      <SortHeader label="Состояние" column="active" sort={sort} onSort={onSort} />
+                      <th />
                     </tr>
                   </thead>
                   <tbody>
-                    {engineers.map((engineer) => (
+                    {sortRows(engineers, sort, ENGINEER_SORT).map((engineer) => (
                       <EngineerRow
                         key={engineer.id}
                         engineer={engineer}
@@ -151,6 +155,14 @@ function EngineersView() {
 }
 
 /** Экран «Инженеры»: только для администратора. */
+type EngineerSortKey = "name" | "role" | "active";
+
+const ENGINEER_SORT: SortAccessors<Engineer, EngineerSortKey> = {
+  name: (e) => e.name,
+  role: (e) => ROLE_LABELS[e.role],
+  active: (e) => (e.active ? 0 : 1),
+};
+
 export function EngineersPage() {
   const { profile } = useAuth();
   if (!isAdmin(profile))

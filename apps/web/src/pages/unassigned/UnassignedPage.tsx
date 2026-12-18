@@ -10,7 +10,11 @@ import { ErrorText, errorMessage } from "../../ui/Field";
 import { Select } from "../../ui/Select";
 import { StateView } from "../../ui/StateView";
 import { AddDeviceModal, orgOptions } from "./AddDeviceModal";
+import { DeleteDeviceModal } from "../devices/DeviceEditModals";
 import { NewOrgModal } from "./NewOrgModal";
+import { PageTitle } from "../../layout/PageTitle";
+import { sortRows } from "../../domain/sort";
+import { SortHeader, useSort } from "../../ui/SortHeader";
 
 interface RowProps {
   readonly device: UnassignedDevice;
@@ -27,6 +31,7 @@ function DeviceRow({ device, orgs, now, onAssigned }: RowProps) {
   const [groups, setGroups] = useState<readonly GroupRef[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -56,7 +61,7 @@ function DeviceRow({ device, orgs, now, onAssigned }: RowProps) {
   };
 
   return (
-    <tr className="border-t border-gray-100 align-top">
+    <tr className="align-top">
       <td className="py-2.5 pr-3">
         <div className="flex items-center gap-2 font-semibold">
           <OnlineDot online={device.online} />
@@ -82,31 +87,44 @@ function DeviceRow({ device, orgs, now, onAssigned }: RowProps) {
         </div>
       </td>
       <td className="py-2.5 text-right">
-        <Button variant="primary" onClick={assign} disabled={!organizationId || busy}>
-          {busy ? "Привязываем…" : "Привязать"}
-        </Button>
+        <div className="flex flex-col items-end gap-2">
+          <Button variant="primary" onClick={assign} disabled={!organizationId || busy}>
+            {busy ? "Привязываем…" : "Привязать"}
+          </Button>
+          <Button className="min-h-[34px] text-red-700" aria-label={`Удалить: ${device.name}`} onClick={() => setDeleting(true)} disabled={busy}>
+            Удалить
+          </Button>
+        </div>
+        {deleting && (
+          <DeleteDeviceModal
+            device={{ id: device.engineId, name: device.name }}
+            onClose={() => setDeleting(false)}
+            onDeleted={() => onAssigned(`${device.name} удалён`)}
+          />
+        )}
       </td>
     </tr>
   );
 }
 
 function DeviceTable({ devices, orgs, onAssigned }: { devices: readonly UnassignedDevice[]; orgs: readonly OrgRef[]; onAssigned: (text: string) => void }) {
+  const [sort, onSort] = useSort<"name" | "user" | "seen">();
   const now = Date.now();
   if (devices.length === 0) return <p className="text-sm text-ink-muted">Всё разобрано — новых компьютеров без организации нет.</p>;
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-left text-sm">
-        <thead className="text-xs text-ink-muted">
+      <table className="data-table text-left">
+        <thead>
           <tr>
-            <th className="pb-2 font-medium">Компьютер</th>
-            <th className="pb-2 font-medium">Пользователь</th>
-            <th className="pb-2 font-medium">На связи</th>
-            <th className="pb-2 font-medium">Куда положить</th>
-            <th className="pb-2" />
+            <SortHeader label="Компьютер" column="name" sort={sort} onSort={onSort} />
+            <SortHeader label="Пользователь" column="user" sort={sort} onSort={onSort} />
+            <SortHeader label="На связи" column="seen" sort={sort} onSort={onSort} />
+            <th>Куда положить</th>
+            <th />
           </tr>
         </thead>
         <tbody>
-          {devices.map((device) => (
+          {sortRows(devices, sort, { name: (d) => d.name, user: (d) => d.user, seen: (d) => (d.online ? Number.MAX_SAFE_INTEGER : d.lastSeen) }).map((device) => (
             <DeviceRow key={device.id} device={device} orgs={orgs} now={now} onAssigned={onAssigned} />
           ))}
         </tbody>
@@ -135,16 +153,18 @@ export function UnassignedPage() {
 
   return (
     <>
-      <div className="flex flex-wrap items-start gap-3">
-        <div className="flex-1">
-          <h1 className="text-[26px] font-bold">Неразобранные</h1>
-          <p className="mt-1 text-sm text-ink-muted">Компьютеры, у которых организация не определилась. Выберите организацию и группу и нажмите «Привязать».</p>
-        </div>
-        <Button onClick={() => setDialog("org")}>Новая организация</Button>
-        <Button variant="primary" onClick={() => setDialog("add")}>
-          Добавить ПК по ID
-        </Button>
-      </div>
+      <PageTitle
+        title="Неразобранные"
+        subtitle="Компьютеры, у которых организация не определилась. Выберите организацию и группу и нажмите «Привязать»."
+        actions={
+          <>
+            <Button onClick={() => setDialog("org")}>Новая организация</Button>
+            <Button variant="primary" onClick={() => setDialog("add")}>
+              Добавить ПК по ID
+            </Button>
+          </>
+        }
+      />
       <p role="status" className="min-h-5 text-sm font-semibold text-brand-darker">
         {notice}
       </p>

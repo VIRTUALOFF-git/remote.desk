@@ -7,6 +7,9 @@ import { Card } from "../ui/Card";
 import { Select, withAll } from "../ui/Select";
 import { StateView } from "../ui/StateView";
 import { RecordingPanel } from "./RecordingPanel";
+import { PageTitle } from "../layout/PageTitle";
+import { sortRows, type SortAccessors } from "../domain/sort";
+import { SortHeader, useSort } from "../ui/SortHeader";
 
 const MONTH = "month";
 
@@ -35,7 +38,7 @@ function SessionRow({ session, now, selected, onWatch }: { session: SessionRecor
   const flags = sessionFlags(session);
   const bad = flags.length > 0;
   return (
-    <tr className={`border-t border-gray-100 ${selected ? "bg-brand-soft/60" : bad ? "bg-red-50/60" : ""}`}>
+    <tr className={`${selected ? "bg-brand-soft/60" : bad ? "bg-red-50/60" : ""}`}>
       <td className="py-2.5 pl-4 text-ink-muted">{whenLabel(session.startedAt, now)}</td>
       <td>{session.engineer}</td>
       <td>
@@ -59,6 +62,16 @@ function SessionRow({ session, now, selected, onWatch }: { session: SessionRecor
   );
 }
 
+type SessionSortKey = "when" | "engineer" | "device" | "ticket" | "duration";
+
+const SESSION_SORT: SortAccessors<SessionRecord, SessionSortKey> = {
+  when: (s) => s.startedAt,
+  engineer: (s) => s.engineer,
+  device: (s) => s.device,
+  ticket: (s) => s.ticket,
+  duration: (s) => s.durationMin,
+};
+
 function SessionsView({ sessions, now }: { sessions: SessionRecord[]; now: number }) {
   const [org, setOrg] = useOrg();
   const [engineer, setEngineer] = useState("");
@@ -69,7 +82,8 @@ function SessionsView({ sessions, now }: { sessions: SessionRecord[]; now: numbe
   const engineers = useMemo(() => [...new Set(sessions.map((s) => s.engineer))].sort(), [sessions]);
   const orgs = useMemo(() => [...new Set(sessions.map((s) => s.org))].sort(), [sessions]);
   const filtered = filterSessions(sessions, { engineer, org });
-  const rows = [...(period === MONTH ? filtered.filter((s) => sameMonth(s.startedAt, now)) : filtered)].sort((a, b) => b.startedAt - a.startedAt);
+  const [sort, onSort] = useSort<SessionSortKey>({ key: "when", dir: "desc" });
+  const rows = sortRows(period === MONTH ? filtered.filter((s) => sameMonth(s.startedAt, now)) : filtered, sort, SESSION_SORT);
   const stats = sessionStats(filtered, now);
   const watched = rows.find((s) => s.id === watching) ?? rows.find((s) => s.recorded);
   const monthName = new Date(now).toLocaleString("ru-RU", { month: "long" });
@@ -86,10 +100,8 @@ function SessionsView({ sessions, now }: { sessions: SessionRecord[]; now: numbe
   return (
     <>
       <div className="flex flex-wrap items-end gap-3">
-        <div className="min-w-[260px] flex-1">
-          <h1 className="text-[26px] font-bold">Журнал сеансов</h1>
-          <p className="mt-1 text-sm text-ink-muted">Кто, куда, когда и что делал. Нельзя удалить или изменить — только смотреть.</p>
-        </div>
+        <PageTitle title="Журнал сеансов" subtitle="Кто, куда, когда и что делал. Нельзя удалить или изменить — только смотреть." />
+        <div className="flex-1" />
         <Select label="Период" value={period} options={[{ value: MONTH, label: monthName }, { value: "", label: "Всё время" }]} onChange={setPeriod} className="w-48" />
         <Select label="Инженер" value={engineer} options={withAll(engineers)} onChange={setEngineer} className="w-48" />
         <Select label="Клиент" value={org} options={withAll(orgs)} onChange={setOrg} className="w-52" />
@@ -110,16 +122,16 @@ function SessionsView({ sessions, now }: { sessions: SessionRecord[]; now: numbe
       <div className="flex flex-wrap items-start gap-5">
         <section aria-label="Сеансы" className="min-w-0 flex-[999_1_720px] overflow-hidden rounded-card border border-line bg-white">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[860px] text-[13px]">
-              <thead className="bg-gray-50">
-                <tr className="text-left text-xs uppercase tracking-wide text-ink-muted">
-                  <th className="py-2.5 pl-4 font-semibold">Когда</th>
-                  <th className="font-semibold">Инженер</th>
-                  <th className="font-semibold">Компьютер · клиент</th>
-                  <th className="font-semibold">Заявка</th>
-                  <th className="font-semibold">Длит.</th>
-                  <th className="font-semibold">Отметки</th>
-                  <th className="pr-4 font-semibold">Запись</th>
+            <table className="data-table min-w-[860px]">
+              <thead>
+                <tr>
+                  <SortHeader label="Когда" column="when" sort={sort} onSort={onSort} />
+                  <SortHeader label="Инженер" column="engineer" sort={sort} onSort={onSort} />
+                  <SortHeader label="Компьютер · клиент" column="device" sort={sort} onSort={onSort} />
+                  <SortHeader label="Заявка" column="ticket" sort={sort} onSort={onSort} />
+                  <SortHeader label="Длит." column="duration" sort={sort} onSort={onSort} />
+                  <th>Отметки</th>
+                  <th>Запись</th>
                 </tr>
               </thead>
               <tbody>

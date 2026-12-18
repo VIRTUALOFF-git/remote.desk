@@ -1,8 +1,47 @@
+@import "@fontsource-variable/inter";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* Таблицы как таблица заявок Service Desk: заголовки мелкими заглавными, ячейки px-3 py-2, тонкие разделители.
+   :where — чтобы классы на отдельной ячейке перекрывали эти правила. */
+@layer components {
+  :where(.data-table) {
+    @apply w-full border-collapse text-sm;
+  }
+  :where(.data-table thead th) {
+    @apply whitespace-nowrap border-b border-line bg-white px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-ink-muted;
+  }
+  :where(.data-table tbody td) {
+    @apply px-3 py-2 align-middle;
+  }
+  :where(.data-table tbody tr) {
+    @apply border-b border-line-soft transition-colors last:border-b-0 hover:bg-page/70;
+  }
+  :where(.data-table .num) {
+    @apply font-mono text-xs text-ink-muted;
+  }
+}
+
+/* Полосы прокрутки — тонкие, как в Service Desk. Вне @layer, чтобы Tailwind их не вырезал. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(82 90 104 / 0.35) transparent;
+}
+
 @layer base {
+  /* Как в Service Desk: rem-размеры Tailwind (text-sm, p-4, h-9…) считаются от 15px. */
+  html {
+    font-size: 15px;
+  }
+  /* Зелёный по умолчанию; выбранный в «Оформлении» цвет перекрывает их (src/ui/accent.ts). */
+  :root {
+    --brand: 0 163 94;
+    --brand-dark: 0 133 77;
+    --brand-darker: 0 102 59;
+    --brand-soft: 230 249 241;
+  }
   body {
     @apply bg-page font-sans text-ink antialiased;
   }

@@ -310,17 +310,22 @@ describe("wall", () => {
 });
 
 describe("settings", () => {
-  it("shows policies, roles, installers and servers", async () => {
+  it("shows policies, roles, installers and servers on their tabs", async () => {
+    const user = userEvent.setup();
     renderWithApi(<SettingsPage section="servers" />);
-    expect(await screen.findByText("Правила по клиентам")).toBeInTheDocument();
-    expect(screen.getByText("Права сотрудников")).toBeInTheDocument();
-    expect(screen.getByText(/msiexec/)).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: "Серверы" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText(/% напрямую/)).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Правила по клиентам" }));
+    expect(screen.getByRole("heading", { name: "Правила по клиентам" })).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Права и безопасность" }));
+    expect(screen.getByText("Права сотрудников")).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Установщики" }));
+    expect(screen.getByText(/msiexec/)).toBeInTheDocument();
   });
 
   it("saves a security switch", async () => {
     const user = userEvent.setup();
-    renderWithApi(<SettingsPage />);
+    renderWithApi(<SettingsPage section="roles" />);
     const switches = await screen.findAllByRole("switch");
     const before = switches[0].getAttribute("aria-checked");
     await user.click(switches[0]);
@@ -330,7 +335,7 @@ describe("settings", () => {
 
   it("keeps the switch and explains when saving fails", async () => {
     const user = userEvent.setup();
-    renderWithApi(<SettingsPage />, { api: failingApi("setSecurityOption", "нет прав") });
+    renderWithApi(<SettingsPage section="roles" />, { api: failingApi("setSecurityOption", "нет прав") });
     const switches = await screen.findAllByRole("switch");
     const before = switches[0].getAttribute("aria-checked");
     await user.click(switches[0]);

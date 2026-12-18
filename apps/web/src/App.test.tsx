@@ -26,7 +26,8 @@ describe("console shell", () => {
   it("opens settings sections instead of placeholders", async () => {
     renderWithApi(<App />, { route: "/policies" });
     expect(await screen.findByRole("heading", { name: "Настройки удалённого доступа" })).toBeInTheDocument();
-    expect(await screen.findByText("Правила по клиентам")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Правила по клиентам" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Правила по клиентам" })).toHaveAttribute("aria-selected", "true");
   });
 
   it("searches devices from the header", async () => {
@@ -141,7 +142,8 @@ describe("devices", () => {
     const user = userEvent.setup();
     renderWithApi(<DevicesPage now={FIXED_NOW} />);
     expect(await screen.findByText("KASSA-02")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Только в сети" }));
+    await user.click(screen.getByRole("button", { name: /^В сети/ }));
+    expect(screen.getByRole("button", { name: /^В сети/ })).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByText("KASSA-02")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /REG-01 ID 412/ }));
     expect(await screen.findByRole("heading", { name: "REG-01" })).toBeInTheDocument();
@@ -253,7 +255,7 @@ describe("quick connect", () => {
     const user = userEvent.setup();
     const api = createMockApi(() => FIXED_NOW);
     vi.spyOn(api, "createQuickCode").mockResolvedValue({ id: "c3", value: "333444", expiresAt: FIXED_NOW + 10 * 60_000 });
-    const status = vi.spyOn(api, "getQuickCode").mockResolvedValueOnce({
+    const status = vi.spyOn(api, "getQuickCode").mockResolvedValue({
       id: "c3",
       state: "redeemed",
       engineId: "100200300",

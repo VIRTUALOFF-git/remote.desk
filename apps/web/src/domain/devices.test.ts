@@ -1,4 +1,4 @@
-import { deviceAction, filterDevices, lastSeenLabel, onlinePercent, type Device } from "./devices";
+import { countByStatus, deviceAction, filterDevices, lastSeenLabel, onlinePercent, type Device } from "./devices";
 
 const base = { os: "Windows 11", busy: false, team: "Первая линия", lastSeen: 0 } as const;
 
@@ -16,7 +16,9 @@ describe("device filters", () => {
   it("filters by organization, team, online and unattended", () => {
     expect(filterDevices(devices, { org: "ООО «Пример»" }).map((d) => d.name)).toEqual(["ACC-PC01", "DIR-MAC"]);
     expect(filterDevices(devices, { team: "Выездная" }).map((d) => d.name)).toEqual(["KASSA-02"]);
-    expect(filterDevices(devices, { onlineOnly: true }).map((d) => d.name)).toEqual(["ACC-PC01", "DIR-MAC"]);
+    expect(filterDevices(devices, { status: "online" }).map((d) => d.name)).toEqual(["ACC-PC01", "DIR-MAC"]);
+    expect(filterDevices(devices, { status: "offline" }).map((d) => d.name)).toEqual(["KASSA-02"]);
+    expect(filterDevices(devices, { status: "all" })).toHaveLength(3);
     expect(filterDevices(devices, { unattendedOnly: true }).map((d) => d.name)).toEqual(["KASSA-02", "DIR-MAC"]);
   });
 
@@ -24,6 +26,13 @@ describe("device filters", () => {
     expect(filterDevices(devices, { query: "kassa" }).map((d) => d.name)).toEqual(["KASSA-02"]);
     expect(filterDevices(devices, { query: "петров" }).map((d) => d.name)).toEqual(["DIR-MAC"]);
     expect(filterDevices(devices, { query: "123456" }).map((d) => d.name)).toEqual(["ACC-PC01"]);
+  });
+});
+
+describe("status counts for the filter row", () => {
+  it("counts all, online and offline devices", () => {
+    expect(countByStatus(devices)).toEqual({ all: 3, online: 2, offline: 1 });
+    expect(countByStatus([])).toEqual({ all: 0, online: 0, offline: 0 });
   });
 });
 

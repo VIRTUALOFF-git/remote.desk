@@ -26,6 +26,7 @@ type DirectoryApi = Pick<
   | "listUnassigned"
   | "assignDevice"
   | "addDevice"
+  | "deleteDevice"
   | "createQuickCode"
   | "getQuickCode"
   | "connectQuickCode"
@@ -138,6 +139,12 @@ export function createMockDirectory(clock: () => number, signedInAtStart: boolea
       if (!normalized) throw new ApiError(400, "ID компьютера — от 8 до 12 цифр");
       if (idTaken(normalized)) throw new ApiError(409, "Компьютер с таким ID уже есть");
       added = [...added, normalized];
+    },
+
+    // Только «Неразобранные»; ПК клиентов удаляет mockApi.
+    deleteDevice: async (engineId) => {
+      if (!unassigned.some((d) => sameEngineId(d.engineId, engineId))) throw new ApiError(404, "Компьютер не найден");
+      unassigned = unassigned.filter((d) => !sameEngineId(d.engineId, engineId));
     },
 
     createQuickCode: async (ticket) => {

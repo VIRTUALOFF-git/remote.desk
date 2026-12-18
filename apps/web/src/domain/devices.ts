@@ -24,10 +24,13 @@ export interface Device {
   readonly lastSeen: number;
 }
 
+/** Строка фильтров над списком (как в Service Desk): все, в сети, не в сети. */
+export type DeviceStatus = "all" | "online" | "offline";
+
 export interface DeviceFilters {
   org?: string;
   team?: string;
-  onlineOnly?: boolean;
+  status?: DeviceStatus;
   unattendedOnly?: boolean;
   query?: string;
 }
@@ -40,10 +43,15 @@ export function filterDevices(devices: readonly Device[], filters: DeviceFilters
     (device) =>
       (!filters.org || device.org === filters.org) &&
       (!filters.team || device.team === filters.team) &&
-      (!filters.onlineOnly || device.online) &&
+      (!filters.status || filters.status === "all" || device.online === (filters.status === "online")) &&
       (!filters.unattendedOnly || device.access === "unattended") &&
       (!query || [device.name, device.user, device.id, device.org].some((field) => compact(field).includes(query))),
   );
+}
+
+export function countByStatus(devices: readonly Device[]): Record<DeviceStatus, number> {
+  const online = devices.filter((device) => device.online).length;
+  return { all: devices.length, online, offline: devices.length - online };
 }
 
 /** Что предложить в строке списка: разбудить, вернуться в свой сеанс или подключиться. */

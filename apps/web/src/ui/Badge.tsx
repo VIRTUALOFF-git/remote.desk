@@ -9,8 +9,22 @@ export const TONES: Record<Tone, string> = {
   orange: "bg-orange-50 text-orange-800",
 };
 
-export function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
-  return <span className={`inline-block whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${TONES[tone]}`}>{children}</span>;
+const DOTS: Record<Tone, string> = {
+  green: "bg-brand",
+  blue: "bg-blue-500",
+  gray: "bg-gray-400",
+  red: "bg-red-500",
+  orange: "bg-orange-500",
+};
+
+/** Овальная метка, как статусы в Service Desk; dot — цветная точка перед текстом («● Недоступно»). */
+export function Badge({ tone, dot = false, children }: { tone: Tone; dot?: boolean; children: ReactNode }) {
+  return (
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[11.5px] font-semibold ${TONES[tone]}`}>
+      {dot && <span className={`h-1.5 w-1.5 flex-none rounded-full ${DOTS[tone]}`} aria-hidden="true" />}
+      {children}
+    </span>
+  );
 }
 
 const SOURCES: Record<Source, { tone: Tone; label: string }> = {
