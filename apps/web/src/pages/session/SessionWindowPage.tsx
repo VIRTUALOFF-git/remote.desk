@@ -165,12 +165,13 @@ function SessionView({ data, viewOnly, clock, adHoc }: SessionViewProps) {
         viewer={viewer}
         adHoc={Boolean(adHoc)}
         control={control}
-        onControl={() => setControl((c) => !c)}
+        onControl={setControl}
         canControl={canControl}
         tools={tools}
         elapsedMs={elapsedMs}
         chat={{ unread, visible: chatVisible, onToggle: toggleChat }}
         onScripts={() => openPanel("scripts")}
+        onTicket={() => openPanel("ticket")}
         panelOpen={panelOpen}
         onPanel={() => setPanelOpen((open) => !open)}
         onEnd={() => setEnding(true)}
@@ -179,6 +180,14 @@ function SessionView({ data, viewOnly, clock, adHoc }: SessionViewProps) {
         <p role="status" className="border-b border-amber-900 bg-amber-950 px-4 py-2 text-[13px] text-amber-200">
           Сеанс не попадёт в журнал: {adHoc.notice}
         </p>
+      )}
+      {!control && (
+        <div role="status" className="flex flex-wrap items-center gap-3 border-b border-gray-800 bg-gray-800/60 px-4 py-1.5 text-[13px] text-gray-200">
+          Только просмотр — ваши мышь и клавиатура не передаются на ПК
+          <button type="button" onClick={() => setControl(true)} className="rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700">
+            Вернуть управление
+          </button>
+        </div>
       )}
       {!adHoc && data.notice && (
         <p role="status" className="border-b border-amber-900 bg-amber-950 px-4 py-2 text-[13px] text-amber-200">
@@ -191,7 +200,6 @@ function SessionView({ data, viewOnly, clock, adHoc }: SessionViewProps) {
           <div className="relative min-h-[560px] flex-1 overflow-hidden rounded-control border border-gray-800 bg-[#0B0F17]">
             <RemoteScreen viewer={viewer} deviceId={data.deviceId} name={data.name} viewOnly={!control} />
             <div className="pointer-events-none absolute right-4 top-4 flex flex-col items-end gap-2 text-xs">
-              {!control && <span className="rounded-lg bg-gray-900/90 px-3 py-2 text-white">Только просмотр — мышь и клавиатура не передаются</span>}
               {tools.draw.pressed && <span className="rounded-lg bg-amber-500 px-3 py-2 font-semibold text-gray-900">Режим рисования: клиент видит ваши пометки, мышь и клавиатура не передаются (Esc — выйти)</span>}
               {tools.privacy.pressed && <span className="rounded-lg bg-gray-900/90 px-3 py-2 text-white">У клиента экран затемнён — он не видит, что вы делаете</span>}
             </div>

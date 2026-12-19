@@ -21,3 +21,18 @@ export function connectionQuality(channel: ViewerChannel | null): Quality {
   if (channel.rttMs > GOOD_RTT_MS || channel.fps < GOOD_FPS) return { label: "Хорошо", tone: "fair" };
   return { label: "Отлично", tone: "good" };
 }
+
+/** Сколько замеров задержки хранить: просмотрщик шлёт сводку раз в секунду — это последняя минута. */
+export const LATENCY_SAMPLES = 60;
+
+/** Добавить замер задержки; пустые (0) не считаем, старые выбрасываем. */
+export function appendSample(samples: readonly number[], rttMs: number, limit = LATENCY_SAMPLES): number[] {
+  if (!(rttMs > 0)) return [...samples];
+  return [...samples, rttMs].slice(-limit);
+}
+
+/** Высоты столбиков графика в процентах от худшего замера. */
+export function barHeights(samples: readonly number[]): number[] {
+  const worst = Math.max(...samples, 1);
+  return samples.map((value) => Math.round((value / worst) * 100));
+}

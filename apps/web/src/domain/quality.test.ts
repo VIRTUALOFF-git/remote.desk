@@ -1,4 +1,4 @@
-import { connectionQuality } from "./quality";
+import { appendSample, barHeights, connectionQuality } from "./quality";
 import type { ViewerChannel } from "./viewerBridge";
 
 const channel = (rttMs: number, fps: number): ViewerChannel => ({ route: "direct", rttMs, fps, resolution: "1920×1080", mbps: 4 });
@@ -21,5 +21,20 @@ describe("connectionQuality", () => {
   it("does not judge before numbers arrive", () => {
     expect(connectionQuality(channel(0, 0))).toEqual({ label: "Замеряем", tone: "unknown" });
     expect(connectionQuality(null)).toEqual({ label: "Нет связи", tone: "unknown" });
+  });
+});
+
+describe("latency history", () => {
+  it("keeps the last samples only and skips empty ones", () => {
+    let samples: number[] = [];
+    for (let i = 1; i <= 70; i++) samples = appendSample(samples, i, 60);
+    expect(samples).toHaveLength(60);
+    expect(samples[0]).toBe(11);
+    expect(appendSample([5], 0)).toEqual([5]);
+  });
+
+  it("turns samples into bar heights relative to the worst one", () => {
+    expect(barHeights([10, 20, 40])).toEqual([25, 50, 100]);
+    expect(barHeights([])).toEqual([]);
   });
 });

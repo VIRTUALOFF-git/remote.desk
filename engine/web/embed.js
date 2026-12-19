@@ -13,6 +13,44 @@
   const SNAPSHOT_INTERVAL_MS = 1000;
   /** Ctrl+Alt+Del — служебная команда ядра (ControlType.service_command, ServiceCommandFlag.send_sas). */
   const SAS_ACTION = Object.freeze({ type: 6, service_command: Object.freeze({ flag: 0 }) });
+  /** Сочетания из меню «Клавиши» консоли: коды клавиш Windows. Чужие сочетания не принимаем. */
+  const KEY_COMBOS = Object.freeze({
+    taskManager: [17, 16, 27], // Ctrl+Shift+Esc
+    run: [91, 82], // Win+R
+    switchWindow: [18, 9], // Alt+Tab
+    desktop: [91, 68], // Win+D
+    explorer: [91, 69], // Win+E
+    start: [91], // Win
+  });
+  /** Масштаб картинки → object-fit видео; пересчёт координат мыши в control.js знает все три. */
+  const SCALE_FIT = Object.freeze({ fit: 'contain', real: 'scale-down', stretch: 'fill' });
+  const FIT_SCALE = Object.freeze({ contain: 'fit', 'scale-down': 'real', fill: 'stretch' });
+  /** Качество: «Авто» — значения по умолчанию просмотрщика (DEFAULT_VIDEO_SETTINGS). */
+  const QUALITY = Object.freeze({
+    auto: Object.freeze({ quality: 2, frame_rate: 60, preference: 2 }),
+    text: Object.freeze({ quality: 2, frame_rate: 30, preference: 1 }),
+    smooth: Object.freeze({ quality: 1, frame_rate: 60, preference: 0 }),
+  });
+  const has = (table, key) => typeof key === 'string' && Object.prototype.hasOwnProperty.call(table, key);
+
+  /** Нажать клавиши по порядку и отпустить в обратном. */
+  function keyActions(id) {
+    const keys = KEY_COMBOS[id] || [];
+    const action = (key, up) => ({ type: 1, keyboard: { key_value: key, flag: up ? 1 : 0 } });
+    return [...keys.map((key) => action(key, false)), ...[...keys].reverse().map((key) => action(key, true))];
+  }
+
+  function qualityValues(name) {
+    return has(QUALITY, name) ? { ...QUALITY[name] } : null;
+  }
+
+  /** Какой пункт меню соответствует текущим настройкам видео; свои настройки — null. */
+  function qualityPreset(selection) {
+    if (!selection) return null;
+    const found = Object.entries(QUALITY).find(([, v]) =>
+      v.quality === selection.quality && v.frame_rate === selection.frame_rate && v.preference === selection.preference);
+    return found ? found[0] : null;
+  }
 
   function isEmbedded(search) {
     try {
@@ -45,6 +83,12 @@
         return Number.isInteger(value) && value >= 0 && value < MAX_DISPLAYS
           ? { command, value }
           : null;
+      case 'keys':
+        return has(KEY_COMBOS, value) ? { command, value } : null;
+      case 'scale':
+        return has(SCALE_FIT, value) ? { command, value } : null;
+      case 'quality':
+        return has(QUALITY, value) ? { command, value } : null;
       case 'ctrlAltDel':
       case 'disconnect':
       case 'closePanel':
@@ -72,6 +116,12 @@
         return deps.setPrivacy(cmd.value);
       case 'draw':
         return deps.setDrawing(cmd.value);
+      case 'keys':
+        return deps.sendKeys(keyActions(cmd.value));
+      case 'scale':
+        return deps.setScale(SCALE_FIT[cmd.value]);
+      case 'quality':
+        return deps.requestVideo(qualityValues(cmd.value));
       default:
         return undefined;
     }
@@ -110,6 +160,11 @@
     };
   }
 
+  function videoState(video) {
+    if (!video || video.supported !== true) return { supported: false, preset: null, status: 'unsupported' };
+    return { supported: true, preset: qualityPreset(video.selection), status: String(video.status || 'idle') };
+  }
+
   function buildSnapshot(view) {
     const phase = view.mediaVisible ? (view.connected ? 'connected' : 'connecting') : 'form';
     const displays = (view.displays || [])
@@ -125,6 +180,8 @@
       display: Number.isInteger(display) && display >= 0 ? display : 0,
       viewOnly: Boolean(view.viewOnly),
       ...toolsState(view.tools),
+      scale: has(FIT_SCALE, view.fit) ? FIT_SCALE[view.fit] : has(SCALE_FIT, view.scale) ? view.scale : 'fit',
+      video: videoState(view.video),
     };
   }
 
@@ -136,6 +193,10 @@
       applyCommand,
       buildSnapshot,
       SAS_ACTION,
+      keyActions,
+      qualityValues,
+      qualityPreset,
+      SCALE_FIT,
     };
     return;
   }
@@ -185,6 +246,26 @@
     disconnect: () => root.VirtualoffSession?.disconnect(),
     setPrivacy: (value) => root.VirtualoffSessionTools?.setPrivacy(value),
     setDrawing: (value) => root.VirtualoffSessionTools?.setDrawing(value),
+    sendKeys(actions) {
+      const control = root.VirtualoffControl;
+      if (!control || control.viewOnly) return;
+      // Каждое действие отправляем отдельно: если «нажатие» не ушло, «отпускание» всё равно отправится — клавиша не залипнет.
+      for (const action of actions) {
+        try {
+          control.send(action);
+        } catch (error) {
+          console.warn('Не удалось отправить клавишу', error);
+        }
+      }
+    },
+    setScale(fit) {
+      const video = byId('video');
+      if (!video) return;
+      video.style.objectFit = fit;
+      // Просмотрщик пересчитывает область картинки для мыши при изменении размеров окна.
+      root.dispatchEvent(new Event('resize'));
+    },
+    requestVideo: (values) => values && root.VirtualoffSession?.requestVideoSettings(values),
   };
 
   root.addEventListener('message', (event) => {
@@ -211,6 +292,8 @@
       display: select?.value,
       viewOnly: root.VirtualoffControl?.viewOnly,
       tools: root.VirtualoffSessionTools?.snapshot(),
+      fit: byId('video')?.style.objectFit,
+      video: root.VirtualoffVideoSettings,
     });
     const json = JSON.stringify(state);
     if (json === last) return;

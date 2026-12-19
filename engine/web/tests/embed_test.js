@@ -11,6 +11,10 @@ const {
   applyCommand,
   buildSnapshot,
   SAS_ACTION,
+  keyActions,
+  qualityValues,
+  qualityPreset,
+  SCALE_FIT,
 } = require('../embed.js');
 
 test('встроенный режим включается только флагом embed=1', () => {
@@ -213,4 +217,48 @@ test('без сведений от программы клиента кнопк�
   assert.deepEqual(snap.privacy, { supported: false, state: 'unsupported' });
   assert.deepEqual(snap.drawing, { active: false, supported: null });
   assert.equal(snap.service, null);
+});
+
+test('сочетания клавиш: только из списка, нажимаются по порядку и отпускаются в обратном', () => {
+  assert.deepEqual(parseCommand({ source: 'vo-console', command: 'keys', value: 'run' }), { command: 'keys', value: 'run' });
+  assert.equal(parseCommand({ source: 'vo-console', command: 'keys', value: 'rm -rf' }), null);
+  assert.deepEqual(
+    keyActions('run').map((a) => [a.keyboard.key_value, a.keyboard.flag]),
+    [[91, 0], [82, 0], [82, 1], [91, 1]],
+  );
+  assert.ok(keyActions('taskManager').every((a) => a.type === 1));
+  const sent = [];
+  applyCommand({ command: 'keys', value: 'switchWindow' }, { sendKeys: (actions) => sent.push(...actions) });
+  assert.deepEqual(sent.map((a) => a.keyboard.key_value), [18, 9, 9, 18]);
+});
+
+test('масштаб картинки: три режима, которые понимает пересчёт координат мыши', () => {
+  assert.deepEqual(SCALE_FIT, { fit: 'contain', real: 'scale-down', stretch: 'fill' });
+  assert.deepEqual(parseCommand({ source: 'vo-console', command: 'scale', value: 'real' }), { command: 'scale', value: 'real' });
+  assert.equal(parseCommand({ source: 'vo-console', command: 'scale', value: 'none' }), null);
+  let fit = null;
+  applyCommand({ command: 'scale', value: 'stretch' }, { setScale: (value) => (fit = value) });
+  assert.equal(fit, 'fill');
+});
+
+test('качество картинки: авто, чёткость текста, плавность', () => {
+  assert.deepEqual(qualityValues('auto'), { quality: 2, frame_rate: 60, preference: 2 });
+  assert.deepEqual(qualityValues('text'), { quality: 2, frame_rate: 30, preference: 1 });
+  assert.deepEqual(qualityValues('smooth'), { quality: 1, frame_rate: 60, preference: 0 });
+  assert.equal(qualityPreset({ quality: 2, frame_rate: 30, preference: 1, request_id: 5 }), 'text');
+  assert.equal(qualityPreset({ quality: 0, frame_rate: 30, preference: 0 }), null);
+  assert.equal(parseCommand({ source: 'vo-console', command: 'quality', value: 'ultra' }), null);
+  let requested = null;
+  applyCommand({ command: 'quality', value: 'smooth' }, { requestVideo: (values) => (requested = values) });
+  assert.deepEqual(requested, { quality: 1, frame_rate: 60, preference: 0 });
+});
+
+test('сводка сообщает масштаб и качество; без сведений — по умолчанию', () => {
+  const base = { mediaVisible: true, connected: true, displays: [], display: '0', viewOnly: false };
+  const snap = buildSnapshot({ ...base, scale: 'real', video: { supported: true, selection: { quality: 1, frame_rate: 60, preference: 0 }, status: 'applied' } });
+  assert.equal(snap.scale, 'real');
+  assert.deepEqual(snap.video, { supported: true, preset: 'smooth', status: 'applied' });
+  const empty = buildSnapshot(base);
+  assert.equal(empty.scale, 'fit');
+  assert.deepEqual(empty.video, { supported: false, preset: null, status: 'unsupported' });
 });

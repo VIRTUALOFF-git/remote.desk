@@ -34,11 +34,73 @@ function viewerReports(state: Record<string, unknown>) {
 
 /** Пункт меню панели окна сеанса («Клавиши», «Ещё»…): меню открывается, если закрыто. */
 function menuItem(menu: string, item: RegExp) {
-  if (!screen.queryByRole("group", { name: menu })) fireEvent.click(screen.getByRole("button", { name: menu }));
+  if (!screen.queryByRole("group", { name: menu })) fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${menu}(:|$)`) }));
   return within(screen.getByRole("group", { name: menu })).getByRole("button", { name: item });
 }
 
 const LIVE_CHANNEL = { route: "relay", rttMs: 38, fps: 30, resolution: "1920×1080", mbps: 4.3 };
+
+describe("session toolbar as in the mockup", () => {
+  it("names the PC and its user, links the ticket and counts minutes for it", async () => {
+    renderSession("/session/730%20118%20442");
+    expect(await screen.findByRole("heading", { name: /SRV-1C — / })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /заявка #/ })).toBeInTheDocument();
+    expect(screen.getByText(/в заявку: \d+ мин/)).toBeInTheDocument();
+  });
+
+  it("switches control and view-only from the mode menu", async () => {
+    const user = userEvent.setup();
+    renderSession("/session/730%20118%20442");
+    await screen.findByRole("heading", { name: /SRV-1C/ });
+    const frame = viewerReports({ channel: LIVE_CHANNEL });
+    const post = vi.spyOn(frame.contentWindow as Window, "postMessage");
+    expect(screen.getByRole("button", { name: "Режим: Управление" })).toHaveAttribute("aria-haspopup", "true");
+    expect(menuItem("Режим", /Управление мышью и клавиатурой/)).toHaveAttribute("aria-pressed", "true");
+    await user.click(menuItem("Режим", /Только просмотр/));
+    expect(post).toHaveBeenCalledWith({ source: "vo-console", command: "viewOnly", value: true }, window.location.origin);
+    expect(screen.getByRole("button", { name: "Вернуть управление" })).toBeInTheDocument();
+    expect(menuItem("Режим", /Заблокировать ввод у клиента/)).toBeDisabled();
+  });
+
+  it("changes scale and picture quality from the View menu", async () => {
+    const user = userEvent.setup();
+    renderSession("/session/730%20118%20442");
+    await screen.findByRole("heading", { name: /SRV-1C/ });
+    viewerReports({ channel: LIVE_CHANNEL });
+    expect(menuItem("Вид", /Чёткость текста/)).toBeDisabled();
+    const frame = viewerReports({ channel: LIVE_CHANNEL, scale: "fit", video: { supported: true, preset: "auto", status: "applied" } });
+    const post = vi.spyOn(frame.contentWindow as Window, "postMessage");
+    expect(menuItem("Вид", /Вписать в окно/)).toHaveAttribute("aria-pressed", "true");
+    expect(menuItem("Вид", /^Авто/)).toHaveAttribute("aria-pressed", "true");
+    await user.click(menuItem("Вид", /Растянуть на всё окно/));
+    await user.click(menuItem("Вид", /Чёткость текста/));
+    const sent = post.mock.calls.map(([message]) => message);
+    expect(sent).toContainEqual({ source: "vo-console", command: "scale", value: "stretch" });
+    expect(sent).toContainEqual({ source: "vo-console", command: "quality", value: "text" });
+  });
+
+  it("sends key combos only while controlling a connected PC", async () => {
+    const user = userEvent.setup();
+    renderSession("/session/730%20118%20442");
+    await screen.findByRole("heading", { name: /SRV-1C/ });
+    expect(menuItem("Клавиши", /Диспетчер задач/)).toBeDisabled();
+    const frame = viewerReports({ channel: LIVE_CHANNEL });
+    const post = vi.spyOn(frame.contentWindow as Window, "postMessage");
+    await user.click(menuItem("Клавиши", /Окно «Выполнить»/));
+    expect(post).toHaveBeenCalledWith({ source: "vo-console", command: "keys", value: "run" }, window.location.origin);
+  });
+
+  it("shows frames, screen size and the latency graph in the quality popup", async () => {
+    const user = userEvent.setup();
+    renderSession("/session/730%20118%20442");
+    await screen.findByRole("heading", { name: /SRV-1C/ });
+    viewerReports({ channel: LIVE_CHANNEL });
+    await user.click(screen.getByRole("button", { name: /Качество связи/ }));
+    expect(screen.getByText("Кадров в секунду")).toBeInTheDocument();
+    expect(screen.getByText("Экран клиента")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /задержка за последнюю минуту/i })).toBeInTheDocument();
+  });
+});
 
 describe("session window", () => {
   it("shows the toolbar, the embedded screen and the ticket panel", async () => {
@@ -95,11 +157,11 @@ describe("session window", () => {
   it("opens in view-only mode and switches to control", async () => {
     const user = userEvent.setup();
     renderSession("/session/730%20118%20442?mode=view");
-    expect(await screen.findByText(/Только просмотр/)).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Вернуть управление" })).toBeInTheDocument();
     const frame = viewerReports({ viewOnly: true });
     const post = vi.spyOn(frame.contentWindow as Window, "postMessage");
-    await user.click(screen.getByRole("button", { name: /Просмотр/ }));
-    expect(screen.queryByText(/Только просмотр/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Вернуть управление" }));
+    expect(screen.queryByRole("button", { name: "Вернуть управление" })).not.toBeInTheDocument();
     expect(post).toHaveBeenCalledWith({ source: "vo-console", command: "viewOnly", value: false }, window.location.origin);
   });
 
@@ -157,7 +219,7 @@ describe("session window", () => {
 
   it("opens the embedded viewer already in view-only mode", async () => {
     renderSession("/session/730%20118%20442?mode=view");
-    await screen.findByText(/Только просмотр/);
+    await screen.findByRole("button", { name: "Вернуть управление" });
     expect(screen.getByTitle(/Экран удалённого компьютера/)).toHaveAttribute("src", "/control/?id=730118442&embed=1&view=1");
   });
 
@@ -170,7 +232,7 @@ describe("session window", () => {
 
   it("puts the viewer into view-only mode as soon as it connects", async () => {
     renderSession("/session/730%20118%20442?mode=view");
-    await screen.findByText(/Только просмотр/);
+    await screen.findByRole("button", { name: "Вернуть управление" });
     const frame = screen.getByTitle(/Экран удалённого компьютера/) as HTMLIFrameElement;
     const post = vi.spyOn(frame.contentWindow as Window, "postMessage");
     viewerReports({ viewOnly: false });
@@ -207,11 +269,11 @@ describe("session window", () => {
     await user.click(menuItem("Ещё", /Скрипты/));
     expect(screen.getByRole("tab", { name: "Скрипты" })).toHaveAttribute("aria-selected", "true");
     expect(screen.queryByRole("group", { name: "Ещё" })).not.toBeInTheDocument();
-    expect(menuItem("Вид", /Качество картинки/)).toBeDisabled();
+    expect(menuItem("Вид", /Разрешение экрана клиента/)).toBeDisabled();
     const frame = viewerReports({ channel: { ...LIVE_CHANNEL, rttMs: 24 } });
     const post = vi.spyOn(frame.contentWindow as Window, "postMessage");
-    await user.click(menuItem("Вид", /Качество картинки/));
-    expect(post).toHaveBeenCalledWith({ source: "vo-console", command: "page", value: "video" }, window.location.origin);
+    await user.click(menuItem("Вид", /Разрешение экрана клиента/));
+    expect(post).toHaveBeenCalledWith({ source: "vo-console", command: "page", value: "display" }, window.location.origin);
     await user.click(screen.getByRole("button", { name: /Качество связи: Отлично, 24 мс/ }));
     expect(screen.getByText("Через ретранслятор")).toBeInTheDocument();
   });

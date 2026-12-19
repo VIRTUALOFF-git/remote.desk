@@ -11,6 +11,8 @@ const STATE = {
   privacy: { supported: true, state: "off" },
   drawing: { active: false, supported: null },
   service: true,
+  scale: "fit",
+  video: { supported: true, preset: "auto", status: "applied" },
 };
 
 describe("messages from the embedded viewer", () => {
@@ -35,7 +37,28 @@ describe("messages from the embedded viewer", () => {
   });
 });
 
+describe("scale and picture quality from the viewer", () => {
+  it("older viewer without these fields — fit and no quality menu", () => {
+    const { scale: _scale, video: _video, ...old } = STATE;
+    const parsed = parseViewerMessage({ source: "vo-viewer", type: "state", state: old });
+    expect(parsed?.scale).toBe("fit");
+    expect(parsed?.video).toEqual({ supported: false, preset: null, status: "unsupported" });
+  });
+
+  it("drops unknown values instead of trusting them", () => {
+    const parsed = parseViewerMessage({ source: "vo-viewer", type: "state", state: { ...STATE, scale: "zoom", video: { supported: true, preset: "ultra", status: 5 } } });
+    expect(parsed?.scale).toBe("fit");
+    expect(parsed?.video).toEqual({ supported: true, preset: null, status: "idle" });
+  });
+});
+
 describe("commands to the embedded viewer", () => {
+  it("sends key combos, scale and quality by name only", () => {
+    expect(toViewerMessage({ command: "keys", value: "run" })).toEqual({ source: "vo-console", command: "keys", value: "run" });
+    expect(toViewerMessage({ command: "scale", value: "stretch" })).toEqual({ source: "vo-console", command: "scale", value: "stretch" });
+    expect(toViewerMessage({ command: "quality", value: "text" })).toEqual({ source: "vo-console", command: "quality", value: "text" });
+  });
+
   it("signs every command as coming from the console", () => {
     expect(toViewerMessage({ command: "viewOnly", value: true })).toEqual({ source: "vo-console", command: "viewOnly", value: true });
     expect(toViewerMessage({ command: "ctrlAltDel" })).toEqual({ source: "vo-console", command: "ctrlAltDel" });

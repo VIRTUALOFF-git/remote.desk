@@ -29,6 +29,19 @@ export interface ViewerDrawing {
   readonly supported: boolean | null;
 }
 
+/** Сочетания клавиш из меню «Клавиши» (список — в engine/web/embed.js, KEY_COMBOS). */
+export type KeyCombo = "taskManager" | "run" | "switchWindow" | "desktop" | "explorer" | "start";
+export type ViewerScale = "fit" | "real" | "stretch";
+export type QualityPreset = "auto" | "text" | "smooth";
+
+export interface ViewerVideo {
+  readonly supported: boolean;
+  /** Какой пункт меню «Качество» сейчас действует; null — свои настройки или неизвестно. */
+  readonly preset: QualityPreset | null;
+  /** applied / pending / rejected / timeout… — как сообщил просмотрщик. */
+  readonly status: string;
+}
+
 export interface ViewerState {
   readonly phase: ViewerPhase;
   /** Подсказка стартового экрана просмотрщика: «Неверный пароль», «Подключаемся к серверу…». */
@@ -43,6 +56,8 @@ export interface ViewerState {
   readonly drawing: ViewerDrawing;
   /** Служба Windows на ПК (нужна для Ctrl+Alt+Del); null — ПК о ней не сообщал. */
   readonly service: boolean | null;
+  readonly scale: ViewerScale;
+  readonly video: ViewerVideo;
 }
 
 export type ViewerCommand =
@@ -53,7 +68,10 @@ export type ViewerCommand =
   | { readonly command: "disconnect" }
   | { readonly command: "closePanel" }
   | { readonly command: "privacy"; readonly value: boolean }
-  | { readonly command: "draw"; readonly value: boolean };
+  | { readonly command: "draw"; readonly value: boolean }
+  | { readonly command: "keys"; readonly value: KeyCombo }
+  | { readonly command: "scale"; readonly value: ViewerScale }
+  | { readonly command: "quality"; readonly value: QualityPreset };
 
 const PHASES: readonly string[] = ["form", "connecting", "connected"];
 const ROUTES: readonly string[] = ["direct", "relay", "pending"];
@@ -86,6 +104,19 @@ function parseDrawing(value: unknown): ViewerDrawing {
   };
 }
 
+const SCALES: readonly string[] = ["fit", "real", "stretch"];
+const PRESETS: readonly string[] = ["auto", "text", "smooth"];
+const NO_VIDEO: ViewerVideo = { supported: false, preset: null, status: "unsupported" };
+
+function parseVideo(value: unknown): ViewerVideo {
+  if (!isRecord(value) || value.supported !== true) return NO_VIDEO;
+  return {
+    supported: true,
+    preset: typeof value.preset === "string" && PRESETS.includes(value.preset) ? (value.preset as QualityPreset) : null,
+    status: typeof value.status === "string" ? value.status : "idle",
+  };
+}
+
 /** Сводка от просмотрщика или null, если сообщение чужое или испорчено. */
 export function parseViewerMessage(data: unknown): ViewerState | null {
   if (!isRecord(data) || data.source !== "vo-viewer" || data.type !== "state" || !isRecord(data.state)) return null;
@@ -96,7 +127,7 @@ export function parseViewerMessage(data: unknown): ViewerState | null {
   if (!Number.isInteger(display) || typeof viewOnly !== "boolean") return null;
   const parsed = parseChannel(channel);
   if (parsed === undefined) return null;
-  const { privacy, drawing, service } = data.state;
+  const { privacy, drawing, service, scale, video } = data.state;
   return {
     phase: phase as ViewerPhase,
     message,
@@ -108,6 +139,8 @@ export function parseViewerMessage(data: unknown): ViewerState | null {
     privacy: parsePrivacy(privacy),
     drawing: parseDrawing(drawing),
     service: typeof service === "boolean" ? service : null,
+    scale: typeof scale === "string" && SCALES.includes(scale) ? (scale as ViewerScale) : "fit",
+    video: parseVideo(video),
   };
 }
 
