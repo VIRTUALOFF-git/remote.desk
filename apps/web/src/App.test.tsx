@@ -52,10 +52,40 @@ describe("console shell", () => {
   it("searches devices from the header", async () => {
     const user = userEvent.setup();
     renderWithApi(<App />);
-    await user.type(await screen.findByRole("searchbox"), "SRV{Enter}");
+    await user.click(await screen.findByRole("button", { name: /Найти компьютер/ }));
+    const dialog = screen.getByRole("dialog", { name: "Быстрый поиск" });
+    await user.type(within(dialog).getByRole("combobox"), "SRV");
+    expect(await within(dialog).findByRole("option", { name: /SRV-1C/ })).toHaveAttribute("aria-selected", "true");
+    await user.keyboard("{Enter}");
+    expect(screen.queryByRole("dialog", { name: "Быстрый поиск" })).not.toBeInTheDocument();
     const list = await screen.findByRole("region", { name: "Список устройств" });
     expect(await within(list).findByText("SRV-1C")).toBeInTheDocument();
     expect(within(list).queryByText("KASSA-03")).not.toBeInTheDocument();
+  });
+
+  it("opens the quick search with Ctrl+K and goes to a page", async () => {
+    const user = userEvent.setup();
+    renderWithApi(<App />);
+    await screen.findByRole("button", { name: /Найти компьютер/ });
+    await user.keyboard("{Control>}k{/Control}");
+    const dialog = screen.getByRole("dialog", { name: "Быстрый поиск" });
+    await user.type(within(dialog).getByRole("combobox"), "стена");
+    await user.click(within(dialog).getByRole("option", { name: /Стена экранов/ }));
+    expect(screen.queryByRole("dialog", { name: "Быстрый поиск" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("group", { name: "Размер плиток" })).toBeInTheDocument();
+  });
+
+  it("moves through results with arrows and closes with Esc", async () => {
+    const user = userEvent.setup();
+    renderWithApi(<App />);
+    await user.click(await screen.findByRole("button", { name: /Найти компьютер/ }));
+    const box = within(screen.getByRole("dialog", { name: "Быстрый поиск" })).getByRole("combobox");
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getAllByRole("option")[1]).toHaveAttribute("aria-selected", "true");
+    await user.type(box, "щщщ");
+    expect(screen.getByText(/Ничего не нашли/)).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "Быстрый поиск" })).not.toBeInTheDocument();
   });
 });
 
@@ -300,6 +330,22 @@ describe("quick connect", () => {
 });
 
 describe("sessions", () => {
+  it("narrows the journal with quick pills and the attention tile", async () => {
+    const user = userEvent.setup();
+    renderWithApi(<SessionsPage now={FIXED_NOW} />);
+    const table = await screen.findByRole("region", { name: "Сеансы" });
+    const all = within(table).getAllByRole("row").length;
+    await user.click(within(table).getByRole("button", { name: /Без заявки/ }));
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.length).toBeLessThan(all - 1);
+    rows.forEach((row) => expect(row).toHaveTextContent(/без заявки/));
+    await user.click(within(table).getByRole("button", { name: /^Все/ }));
+    expect(within(table).getAllByRole("row")).toHaveLength(all);
+    await user.click(screen.getByRole("button", { name: /Требуют внимания: \d+ — показать/ }));
+    expect(within(table).getByRole("button", { name: /Требуют внимания/ })).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("highlights sessions without a ticket and unattended night access", async () => {
     renderWithApi(<SessionsPage now={FIXED_NOW} />);
     expect(await screen.findByText("Журнал сеансов")).toBeInTheDocument();

@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useApi } from "../../api/ApiContext";
 import { ApiError } from "../../api/http";
-import type { SessionWindow } from "../../api/types";
+import type { ChatMessage, SessionWindow } from "../../api/types";
 import { deviceIdFrom, hasHandoffFor, writeHandoff } from "../../domain/connect";
 import { takeDirectPass } from "../../domain/directConnect";
 import { NEEDS_CONTROL, describeTools } from "../../domain/viewerBridge";
@@ -12,6 +12,8 @@ import { Button } from "../../ui/Button";
 import { useNow } from "../../ui/useNow";
 import { NEEDS_ENGINE } from "../common";
 import { ConnectionLine, RemoteScreen, plainDeviceId, useViewer, type Viewer } from "./RemoteScreen";
+import { unreadCount } from "../../domain/chat";
+import { FloatingChat } from "./FloatingChat";
 import { SidePanel, type EndChoices, type SideTab } from "./SidePanel";
 
 const ICONS: Record<string, ReactNode> = {
@@ -24,6 +26,7 @@ const ICONS: Record<string, ReactNode> = {
   snapshot: <path d="M4 7h4l2-3h4l2 3h4v12H4zM12 10a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" />,
   reboot: <path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5" />,
   scripts: <path d="M4 17l6-6-6-6M12 19h8" />,
+  chat: <path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z" />,
 };
 
 interface ToolButtonProps {
@@ -33,17 +36,20 @@ interface ToolButtonProps {
   readonly onClick?: () => void;
   readonly disabled?: boolean;
   readonly hint?: string;
+  /** Красный счётчик в углу кнопки (непрочитанные сообщения). */
+  readonly badge?: number;
 }
 
-function ToolButton({ icon, label, pressed, onClick, disabled, hint = NEEDS_ENGINE }: ToolButtonProps) {
+function ToolButton({ icon, label, pressed, onClick, disabled, hint = NEEDS_ENGINE, badge = 0 }: ToolButtonProps) {
   return (
     <button
       type="button"
       aria-pressed={pressed}
+      aria-label={badge > 0 ? `${label}, непрочитанных: ${badge}` : undefined}
       disabled={disabled}
       title={disabled ? hint : undefined}
       onClick={onClick}
-      className={`inline-flex min-h-12 min-w-14 flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-1 text-xs font-medium ${
+      className={`relative inline-flex min-h-12 min-w-14 flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-1 text-xs font-medium ${
         pressed ? "bg-emerald-900 text-emerald-300" : "text-gray-300 hover:bg-gray-800 hover:text-white"
       } disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent`}
     >
@@ -51,6 +57,11 @@ function ToolButton({ icon, label, pressed, onClick, disabled, hint = NEEDS_ENGI
         {ICONS[icon]}
       </svg>
       {label}
+      {badge > 0 && (
+        <span className="absolute right-1.5 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-[#FF6B35] px-1 text-[10px] font-semibold text-white" aria-hidden="true">
+          {badge}
+        </span>
+      )}
     </button>
   );
 }
@@ -185,6 +196,15 @@ function SessionView({ data, viewOnly, clock, adHoc }: SessionViewProps) {
   const { send } = viewer;
   const [control, setControl] = useState(!viewOnly);
   const [tab, setTab] = useState<SideTab>("ticket");
+  const [messages, setMessages] = useState<readonly ChatMessage[]>(data.chat);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [seen, setSeen] = useState(0);
+  const unread = chatOpen ? 0 : unreadCount(messages, seen);
+  const lastClient = [...messages].reverse().find((m) => m.from === "client");
+  // Пока чат открыт, всё пришедшее считается прочитанным.
+  useEffect(() => {
+    if (chatOpen) setSeen(messages.length);
+  }, [chatOpen, messages.length]);
   const [ending, setEnding] = useState(false);
   const [note, setNote] = useState("");
   const [choices, setChoices] = useState<EndChoices>({ bill: true, summary: true, resolve: false });
@@ -229,6 +249,7 @@ function SessionView({ data, viewOnly, clock, adHoc }: SessionViewProps) {
         <ToolButton icon="privacy" label="Чёрный экран" pressed={tools.privacy.pressed} disabled={tools.privacy.disabled} hint={tools.privacy.hint} onClick={() => send({ command: "privacy", value: tools.privacy.enable })} />
         {!adHoc && <ToolButton icon="snapshot" label="Снимок в заявку" disabled />}
         <ToolButton icon="reboot" label="Перезагрузка с возвратом" disabled />
+        {!adHoc && <ToolButton icon="chat" label="Чат" pressed={chatOpen} badge={unread} onClick={() => setChatOpen((open) => !open)} />}
         {!adHoc && <ToolButton icon="scripts" label="Скрипты" pressed={tab === "scripts"} onClick={() => setTab("scripts")} />}
         <div className="ml-auto flex items-center gap-2">
           {data.recording && (
@@ -262,6 +283,18 @@ function SessionView({ data, viewOnly, clock, adHoc }: SessionViewProps) {
               {tools.draw.pressed && <span className="rounded-lg bg-amber-500 px-3 py-2 font-semibold text-gray-900">Режим рисования: клиент видит ваши пометки, мышь и клавиатура не передаются (Esc — выйти)</span>}
               {tools.privacy.pressed && <span className="rounded-lg bg-gray-900/90 px-3 py-2 text-white">У клиента экран затемнён — он не видит, что вы делаете</span>}
             </div>
+            {!adHoc && !chatOpen && unread > 0 && lastClient && (
+              <button
+                type="button"
+                onClick={() => setChatOpen(true)}
+                aria-label={`Клиент пишет: ${lastClient.text}`}
+                className="absolute bottom-4 right-4 z-10 flex max-w-[300px] flex-col gap-0.5 rounded-card border border-line bg-white px-3.5 py-2.5 text-left text-ink shadow-2xl hover:border-brand/50"
+              >
+                <span className="text-[11.5px] font-semibold text-brand-dark">Клиент пишет</span>
+                <span className="line-clamp-2 text-[13px]">{lastClient.text}</span>
+              </button>
+            )}
+            {!adHoc && chatOpen && <FloatingChat messages={messages} clientName={data.user} onSend={(text) => setMessages((list) => [...list, { from: "engineer", text }])} onClose={() => setChatOpen(false)} />}
           </div>
           <div className="flex flex-wrap gap-4 text-xs text-gray-400" aria-label="Состояние соединения">
             <ConnectionLine state={viewer.state} />

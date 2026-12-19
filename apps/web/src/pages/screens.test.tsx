@@ -171,16 +171,30 @@ describe("session window", () => {
     expect(post).toHaveBeenCalledWith({ source: "vo-console", command: "viewOnly", value: true }, window.location.origin);
   });
 
-  it("keeps the chat when switching tabs and opens scripts from the toolbar", async () => {
+  it("opens the floating chat from the toolbar, counts unread and keeps messages", async () => {
     const user = userEvent.setup();
     renderSession("/session/730%20118%20442");
     await screen.findByRole("heading", { name: /SRV-1C/ });
-    await user.click(screen.getByRole("tab", { name: "Чат" }));
-    await user.type(screen.getByLabelText("Сообщение клиенту"), "Проверяю принтер{Enter}");
-    expect(screen.getByText("Проверяю принтер")).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: "Система" }));
-    await user.click(screen.getByRole("tab", { name: "Чат" }));
-    expect(screen.getByText("Проверяю принтер")).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Чат" })).not.toBeInTheDocument();
+    const chatButton = screen.getByRole("button", { name: /Чат/ });
+    expect(chatButton).toHaveAccessibleName("Чат, непрочитанных: 1");
+    expect(screen.getByRole("button", { name: /Клиент пишет/ })).toHaveTextContent("могу отойти?");
+    await user.click(chatButton);
+    const chat = screen.getByRole("dialog", { name: "Чат с клиентом" });
+    expect(screen.getByRole("button", { name: /Чат/, pressed: true })).toHaveAccessibleName("Чат");
+    expect(screen.queryByRole("button", { name: /Клиент пишет/ })).not.toBeInTheDocument();
+    await user.type(within(chat).getByLabelText("Сообщение клиенту"), "Проверяю принтер{Enter}");
+    expect(within(chat).getByText("Проверяю принтер")).toBeInTheDocument();
+    await user.click(within(chat).getByRole("button", { name: "Свернуть чат" }));
+    expect(screen.queryByRole("dialog", { name: "Чат с клиентом" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Чат" }));
+    expect(within(screen.getByRole("dialog", { name: "Чат с клиентом" })).getByText("Проверяю принтер")).toBeInTheDocument();
+  });
+
+  it("opens scripts from the toolbar", async () => {
+    const user = userEvent.setup();
+    renderSession("/session/730%20118%20442");
+    await screen.findByRole("heading", { name: /SRV-1C/ });
     await user.click(screen.getByRole("button", { name: /Скрипты/ }));
     expect(screen.getByRole("tab", { name: "Скрипты" })).toHaveAttribute("aria-selected", "true");
   });
@@ -283,6 +297,16 @@ describe("session window: прямое подключение", () => {
 });
 
 describe("wall", () => {
+  it("changes the tile size", async () => {
+    const user = userEvent.setup();
+    renderWithApi(<WallPage />);
+    const sizes = await screen.findByRole("group", { name: "Размер плиток" });
+    expect(within(sizes).getByRole("button", { name: "Средне" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(within(sizes).getByRole("button", { name: "Крупно" }));
+    expect(within(sizes).getByRole("button", { name: "Крупно" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("tabpanel").firstElementChild).toHaveStyle({ gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))" });
+  });
+
   it("shows tiles, selects them and switches to the problem group", async () => {
     const user = userEvent.setup();
     renderWithApi(<WallPage />);

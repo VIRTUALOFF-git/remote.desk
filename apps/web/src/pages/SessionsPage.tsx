@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
 import { useLoad } from "../api/ApiContext";
-import { FLAG_LABELS, filterSessions, formatDuration, sessionFlags, sessionStats, sessionsToCsv, whenLabel, type SessionRecord } from "../domain/sessions";
+import { FLAG_LABELS, filterSessions, matchesView, type SessionView, formatDuration, sessionFlags, sessionStats, sessionsToCsv, whenLabel, type SessionRecord } from "../domain/sessions";
 import { useOrg } from "../layout/OrgContext";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
+import { FilterPills } from "../ui/FilterPills";
 import { Select, withAll } from "../ui/Select";
 import { StateView } from "../ui/StateView";
 import { RecordingPanel } from "./RecordingPanel";
@@ -78,12 +79,15 @@ function SessionsView({ sessions, now }: { sessions: SessionRecord[]; now: numbe
   const [period, setPeriod] = useState(MONTH);
   const [watching, setWatching] = useState<string | null>(null);
   const [status, setStatus] = useState("");
+  const [view, setView] = useState<SessionView>("all");
 
   const engineers = useMemo(() => [...new Set(sessions.map((s) => s.engineer))].sort(), [sessions]);
   const orgs = useMemo(() => [...new Set(sessions.map((s) => s.org))].sort(), [sessions]);
   const filtered = filterSessions(sessions, { engineer, org });
   const [sort, onSort] = useSort<SessionSortKey>({ key: "when", dir: "desc" });
-  const rows = sortRows(period === MONTH ? filtered.filter((s) => sameMonth(s.startedAt, now)) : filtered, sort, SESSION_SORT);
+  const inPeriod = period === MONTH ? filtered.filter((s) => sameMonth(s.startedAt, now)) : filtered;
+  const rows = sortRows(inPeriod.filter((s) => matchesView(s, view, now)), sort, SESSION_SORT);
+  const viewCount = (v: SessionView) => inPeriod.filter((s) => matchesView(s, v, now)).length;
   const stats = sessionStats(filtered, now);
   const watched = rows.find((s) => s.id === watching) ?? rows.find((s) => s.recorded);
   const monthName = new Date(now).toLocaleString("ru-RU", { month: "long" });
@@ -117,10 +121,34 @@ function SessionsView({ sessions, now }: { sessions: SessionRecord[]; now: numbe
         <Tile label="Часов на удалёнке" value={`${stats.hours.toLocaleString("ru-RU")} ч`} />
         <Tile label="Решено за 1 сеанс" value={stats.firstTimeFixPercent === null ? "—" : `${stats.firstTimeFixPercent}%`} />
         <Tile label="Средняя оценка клиентов" value={stats.averageRating === null ? "—" : stats.averageRating.toLocaleString("ru-RU")} />
-        <Tile label="Требуют внимания" value={String(stats.attention)} alert={stats.attention > 0} />
+        <button
+          type="button"
+          onClick={() => {
+            setPeriod(MONTH);
+            setView("attention");
+          }}
+          aria-label={`Требуют внимания: ${stats.attention} — показать`}
+          className={`rounded-card border p-4 text-left ${stats.attention > 0 ? "border-red-200 bg-red-50 text-red-800 hover:border-red-300" : "border-line bg-white hover:bg-page"}`}
+        >
+          <span className={`block text-[13px] ${stats.attention > 0 ? "" : "text-ink-muted"}`}>Требуют внимания — показать</span>
+          <span className="mt-1 block text-[26px] font-bold">{stats.attention}</span>
+        </button>
       </div>
       <div className="flex flex-wrap items-start gap-5">
         <section aria-label="Сеансы" className="min-w-0 flex-[999_1_720px] overflow-hidden rounded-card border border-line bg-white">
+          <div className="border-b border-line px-4 py-3">
+            <FilterPills
+              label="Показать"
+              value={view}
+              onChange={setView}
+              options={[
+                { value: "all", label: "Все", count: viewCount("all") },
+                { value: "today", label: "Сегодня", count: viewCount("today") },
+                { value: "attention", label: "Требуют внимания", count: viewCount("attention"), dot: "bg-red-500" },
+                { value: "no-ticket", label: "Без заявки", count: viewCount("no-ticket"), dot: "bg-orange-500" },
+              ]}
+            />
+          </div>
           <div className="overflow-x-auto">
             <table className="data-table min-w-[860px]">
               <thead>

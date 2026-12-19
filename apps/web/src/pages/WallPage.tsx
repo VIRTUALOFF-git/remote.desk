@@ -20,6 +20,14 @@ const SCREEN: Record<TileStatus, string> = {
   offline: "from-gray-950 to-gray-950",
 };
 
+type TileSize = "s" | "m" | "l";
+
+const TILE_SIZES: readonly { id: TileSize; label: string; min: string }[] = [
+  { id: "s", label: "Мелко", min: "170px" },
+  { id: "m", label: "Средне", min: "230px" },
+  { id: "l", label: "Крупно", min: "340px" },
+];
+
 const BULK = ["Выполнить скрипт", "Отправить файл", "Сообщение на экран", "Обновить агент", "Перезагрузить ночью", "Разбудить"];
 
 const DARK_BUTTON =
@@ -59,6 +67,8 @@ function WallView({ wall, orgs, onOrg }: { wall: WallData; orgs: readonly string
   const groups = [...wall.groups, PROBLEMS];
   const [group, setGroup] = useState(groups[0]);
   const [selected, setSelected] = useState<string[]>([]);
+  const [size, setSize] = useState<TileSize>("m");
+  const minWidth = TILE_SIZES.find((t) => t.id === size)?.min ?? "230px";
   const tiles = tilesInGroup(wall.tiles, groups.includes(group) ? group : groups[0]);
   const visibleIds = tiles.map((t) => t.deviceId);
   const chooseGroup = (name: string) => {
@@ -71,6 +81,13 @@ function WallView({ wall, orgs, onOrg }: { wall: WallData; orgs: readonly string
       <div className="flex flex-wrap items-end gap-3">
         <PageTitle title={`Стена экранов · ${wall.org}`} subtitle="Живые миниатюры экранов. Щелчок — открыть, отметка — для массовых действий." />
         <div className="flex-1" />
+        <div role="group" aria-label="Размер плиток" className="flex rounded-control bg-gray-800 p-1">
+          {TILE_SIZES.map((option) => (
+            <button key={option.id} type="button" aria-pressed={size === option.id} onClick={() => setSize(option.id)} className={`rounded-lg px-3 py-2 text-[13px] ${size === option.id ? "bg-gray-700 text-white" : "text-gray-400 hover:text-white"}`}>
+              {option.label}
+            </button>
+          ))}
+        </div>
         <Select label="Организация" tone="dark" value={wall.org} options={orgs.map((o) => ({ value: o, label: o }))} onChange={onOrg} buttonText={wall.org} className="w-56" />
         <div role="tablist" aria-label="Группы" className="flex flex-wrap gap-1 rounded-control bg-gray-800 p-1" onKeyDown={tabKeyHandler(groups, group, chooseGroup)}>
           {groups.map((name) => (
@@ -102,7 +119,7 @@ function WallView({ wall, orgs, onOrg }: { wall: WallData; orgs: readonly string
       {tiles.length === 0 ? (
         <p className="py-10 text-center text-sm text-gray-400">В этой группе экранов нет.</p>
       ) : (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-3.5">
+        <div className="grid gap-3.5" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${minWidth}, 1fr))` }}>
           {tiles.map((tile) => (
             <Tile key={tile.deviceId} tile={tile} checked={selected.includes(tile.deviceId)} onCheck={() => setSelected((s) => toggleSelection(s, tile.deviceId))} />
           ))}

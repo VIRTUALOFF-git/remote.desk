@@ -1,4 +1,4 @@
-import { filterSessions, formatDuration, sessionFlags, sessionStats, sessionsToCsv, whenLabel, type SessionRecord } from "./sessions";
+import { filterSessions, matchesView, formatDuration, sessionFlags, sessionStats, sessionsToCsv, whenLabel, type SessionRecord } from "./sessions";
 
 const base: SessionRecord = {
   id: "s1",
@@ -95,5 +95,28 @@ describe("csv export", () => {
   it("neutralises formulas hidden behind a leading tab", () => {
     const csv = sessionsToCsv([{ ...base, device: "\t=1+1" }]);
     expect(csv.split("\r\n")[1]).toContain(";'\t=1+1;");
+  });
+});
+
+describe("quick views of the journal", () => {
+  const now = new Date(2026, 11, 14, 18, 0).getTime();
+  const yesterday = { ...base, id: "s2", startedAt: new Date(2026, 11, 13, 11, 0).getTime() };
+  const noTicket = { ...base, id: "s3", ticket: undefined };
+  const night = { ...base, id: "s4", startedAt: new Date(2026, 11, 14, 2, 0).getTime() };
+
+  it("all shows everything", () => {
+    expect([base, yesterday, noTicket, night].filter((s) => matchesView(s, "all", now))).toHaveLength(4);
+  });
+
+  it("today keeps only sessions started today", () => {
+    expect([base, yesterday, noTicket, night].filter((s) => matchesView(s, "today", now)).map((s) => s.id)).toEqual(["s1", "s3", "s4"]);
+  });
+
+  it("attention keeps sessions with any red flag", () => {
+    expect([base, yesterday, noTicket, night].filter((s) => matchesView(s, "attention", now)).map((s) => s.id)).toEqual(["s3", "s4"]);
+  });
+
+  it("no-ticket keeps sessions without a ticket", () => {
+    expect([base, yesterday, noTicket, night].filter((s) => matchesView(s, "no-ticket", now)).map((s) => s.id)).toEqual(["s3"]);
   });
 });

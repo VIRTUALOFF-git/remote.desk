@@ -122,3 +122,15 @@ export function sessionsToCsv(sessions: readonly SessionRecord[]): string {
   });
   return [header, ...rows].map((row) => row.map(csvCell).join(";")).join("\r\n");
 }
+
+/** Быстрые фильтры журнала над таблицей. */
+export type SessionView = "all" | "today" | "attention" | "no-ticket";
+
+const sameDay = (a: number, b: number): boolean => new Date(a).toDateString() === new Date(b).toDateString();
+
+export function matchesView(session: SessionRecord, view: SessionView, now: number): boolean {
+  if (view === "today") return sameDay(session.startedAt, now);
+  if (view === "attention") return sessionFlags(session).length > 0;
+  if (view === "no-ticket") return !session.ticket;
+  return true;
+}

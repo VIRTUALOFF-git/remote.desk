@@ -1,14 +1,13 @@
-import { useState, type FormEvent } from "react";
-import type { ChatMessage, SessionWindow } from "../../api/types";
+import { useState } from "react";
+import type { SessionWindow } from "../../api/types";
 import { billableMinutes, formatClock, toggleAt } from "../../domain/liveSession";
 import { tabKeyHandler } from "../../ui/tabs";
 import { NEEDS_DESK, NEEDS_ENGINE, NEEDS_SERVICE } from "../common";
 
-export type SideTab = "ticket" | "chat" | "system" | "scripts";
+export type SideTab = "ticket" | "system" | "scripts";
 
 export const TABS: readonly { id: SideTab; label: string }[] = [
   { id: "ticket", label: "Заявка" },
-  { id: "chat", label: "Чат" },
   { id: "system", label: "Система" },
   { id: "scripts", label: "Скрипты" },
 ];
@@ -102,35 +101,6 @@ function TicketTab({ data, elapsedMs, note, onNote, choices, onChoices }: Ticket
   );
 }
 
-function ChatTab({ initial }: { initial: readonly ChatMessage[] }) {
-  const [messages, setMessages] = useState(initial);
-  const [text, setText] = useState("");
-  const send = (event: FormEvent) => {
-    event.preventDefault();
-    if (!text.trim()) return;
-    setMessages((list) => [...list, { from: "engineer", text: text.trim() }]);
-    setText("");
-  };
-  return (
-    <>
-      <ol className="flex flex-col gap-2.5 text-[13px]" aria-label="Переписка">
-        {messages.map((message, index) => (
-          <li key={index} className={`max-w-[80%] rounded-xl px-3 py-2 ${message.from === "client" ? "self-start bg-gray-100 text-ink" : "self-end bg-brand-soft text-brand-darker"}`}>
-            {message.text}
-          </li>
-        ))}
-      </ol>
-      <p className="text-center text-xs text-ink-muted">Переписка сохранится в заявке</p>
-      <form onSubmit={send} className="flex gap-2">
-        <input aria-label="Сообщение клиенту" placeholder="Сообщение клиенту…" value={text} onChange={(event) => setText(event.target.value)} className="h-10 flex-1 rounded-control border border-line px-3 text-[13px]" />
-        <button type="submit" className={BUTTON}>
-          Отправить
-        </button>
-      </form>
-    </>
-  );
-}
-
 function SystemTab({ data }: { data: SessionWindow }) {
   return (
     <>
@@ -167,12 +137,11 @@ interface SidePanelProps extends TicketProps {
   readonly onTab: (tab: SideTab) => void;
 }
 
-/** Боковая панель окна сеанса. Все вкладки остаются в памяти: чек-лист и чат не сбрасываются. */
+/** Боковая панель окна сеанса. Все вкладки остаются в памяти: чек-лист не сбрасывается. Чат — отдельным окном поверх экрана. */
 export function SidePanel({ tab, onTab, ...ticketProps }: SidePanelProps) {
   const { data } = ticketProps;
   const panels: Record<SideTab, JSX.Element> = {
     ticket: <TicketTab {...ticketProps} />,
-    chat: <ChatTab initial={data.chat} />,
     system: <SystemTab data={data} />,
     scripts: <ScriptsTab data={data} />,
   };

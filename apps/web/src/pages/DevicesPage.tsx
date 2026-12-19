@@ -11,6 +11,7 @@ import { useOrg } from "../layout/OrgContext";
 import { Badge } from "../ui/Badge";
 import { Button, ChipToggle } from "../ui/Button";
 import { Card } from "../ui/Card";
+import { PANEL_SLOT, PanelRow, PanelSection, QuickPanel } from "../ui/QuickPanel";
 import { Select, withAll } from "../ui/Select";
 import { StateView } from "../ui/StateView";
 import { useNow } from "../ui/useNow";
@@ -37,104 +38,141 @@ function routeText(device: DeviceDetails): string {
 
 type CardDialog = "edit" | "delete" | null;
 
+type CardTab = "details" | "sessions";
+
+const MonitorIcon = (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <rect x="2" y="4" width="20" height="13" rx="2" />
+    <path d="M8 21h8M12 17v4" />
+  </svg>
+);
+
+function DeviceDetailsTab({ device }: { device: DeviceDetails }) {
+  return (
+    <>
+      <PanelSection title="Связь">
+        <dl>
+          <PanelRow label="ID устройства">
+            <span className="tabular-nums">{device.id}</span>
+          </PanelRow>
+          <PanelRow label="Канал">{routeText(device)}</PanelRow>
+          <PanelRow label="IP в сети">{device.ip ?? "—"}</PanelRow>
+        </dl>
+      </PanelSection>
+      <PanelSection title="Система">
+        <dl>
+          <PanelRow label="ОС">{device.os}</PanelRow>
+          <PanelRow label="Агент">{device.agent}</PanelRow>
+          <PanelRow label="В CMDB">{device.cmdb ?? "не связан"}</PanelRow>
+        </dl>
+      </PanelSection>
+      {device.consent && <DeviceConsentBlock deviceId={device.id} initial={device.consent} />}
+      <PanelSection title="Открытая заявка">
+        {device.ticket ? (
+          <div className="rounded-control border border-line px-2.5 py-2 text-[12.5px]">
+            <span className="text-ink-muted">#{device.ticket.id}</span> {device.ticket.title}
+          </div>
+        ) : (
+          <p className="text-[12.5px] text-ink-muted">Открытых заявок нет</p>
+        )}
+      </PanelSection>
+    </>
+  );
+}
+
+function DeviceSessionsTab({ device }: { device: DeviceDetails }) {
+  if (device.recent.length === 0) return <p className="text-[12.5px] text-ink-muted">Сеансов ещё не было</p>;
+  return (
+    <ul className="flex flex-col">
+      {device.recent.map((s) => (
+        <li key={`${s.when}-${s.engineer}`} className="flex justify-between gap-3 border-b border-line-soft py-2 text-[12.5px] last:border-0">
+          <span>
+            {s.when} · {s.engineer}
+          </span>
+          <span className="text-ink-muted">
+            {s.durationMin} мин{s.recorded ? " · запись" : ""}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function DeviceCardBody({ device }: { device: DeviceDetails }) {
   const navigate = useNavigate();
   const [dialog, setDialog] = useState<CardDialog>(null);
+  const [tab, setTab] = useState<CardTab>("details");
   const changed = () => {
     setDialog(null);
     announceDevicesChanged();
   };
   const offline = device.online ? undefined : "Компьютер не в сети";
+  const minutes = device.recent.reduce((sum, s) => sum + s.durationMin, 0);
   return (
-    <>
-      <div className="flex items-start gap-3">
-        <div className="grid h-11 w-11 flex-none place-items-center rounded-xl bg-brand-soft text-brand-dark" aria-hidden="true">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <rect x="2" y="4" width="20" height="13" rx="2" />
-            <path d="M8 21h8M12 17v4" />
-          </svg>
-        </div>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-bold">{device.name}</h2>
-          <div className="text-[13px] text-ink-muted">
-            {device.org} · {device.user}
-          </div>
-        </div>
-        <AccessBadge access={device.access} />
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        <Button variant="primary" disabled={!device.online || device.access === "view-only"} title={offline} onClick={() => navigate(sessionPath(device.id))}>
-          Управлять
-        </Button>
-        <Button disabled={!device.online} title={offline} onClick={() => navigate(sessionPath(device.id, "view"))}>
-          Только смотреть
-        </Button>
-        <Button disabled title={offline ?? NEEDS_SERVICE}>Файлы</Button>
-        <Button disabled title={offline ?? NEEDS_SERVICE}>Командная строка</Button>
-      </div>
-      <dl className="grid grid-cols-[110px_minmax(0,1fr)] gap-x-3 gap-y-2 text-[13px]">
-        <dt className="text-ink-muted">ID устройства</dt>
-        <dd className="font-semibold tabular-nums">{device.id}</dd>
-        <dt className="text-ink-muted">Система</dt>
-        <dd>{device.os}</dd>
-        <dt className="text-ink-muted">IP в сети</dt>
-        <dd>{device.ip ?? "—"}</dd>
-        <dt className="text-ink-muted">Канал</dt>
-        <dd>{routeText(device)}</dd>
-        <dt className="text-ink-muted">В CMDB</dt>
-        <dd>{device.cmdb ?? "не связан"}</dd>
-        <dt className="text-ink-muted">Агент</dt>
-        <dd>{device.agent}</dd>
-      </dl>
-      {device.consent && <DeviceConsentBlock deviceId={device.id} initial={device.consent} />}
-      <div className="pt-3.5">
-        <div className="mb-2 text-[13px] font-semibold">Открытая заявка по компьютеру</div>
-        {device.ticket ? (
-          <div className="rounded-control border border-line px-2.5 py-2 text-[13px]">
-            <span className="text-ink-muted">#{device.ticket.id}</span> {device.ticket.title}
-          </div>
-        ) : (
-          <p className="text-[13px] text-ink-muted">Открытых заявок нет</p>
-        )}
-      </div>
-      <div className="pt-3.5">
-        <div className="mb-2 text-[13px] font-semibold">Последние сеансы</div>
-        {device.recent.length === 0 && <p className="text-[13px] text-ink-muted">Сеансов ещё не было</p>}
-        {device.recent.map((s) => (
-          <div key={`${s.when}-${s.engineer}`} className="flex justify-between text-[13px] text-ink-muted">
-            <span>
-              {s.when}, {s.engineer}
-            </span>
-            <span>
-              {s.durationMin} мин{s.recorded ? " · запись" : ""}
-            </span>
-          </div>
-        ))}
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Button className="min-h-9" disabled title={NEEDS_SERVICE}>Разбудить (Wake-on-LAN)</Button>
-        <Button className="min-h-9" disabled title={NEEDS_SERVICE}>Перезагрузить</Button>
-      </div>
-      <div className="flex flex-wrap gap-2 pt-3.5">
-        <Button className="min-h-9" onClick={() => setDialog("edit")}>
-          Изменить
-        </Button>
-        <Button className="min-h-9 text-red-700" onClick={() => setDialog("delete")}>
-          Удалить
-        </Button>
-      </div>
+    <QuickPanel
+      icon={MonitorIcon}
+      code={`ID ${device.id}`}
+      title={device.name}
+      subtitle={`${device.org} · ${device.user}`}
+      badges={
+        <>
+          <Badge tone={device.online ? "green" : "gray"} dot>
+            {device.online ? (device.busy ? "в сеансе" : "в сети") : "не в сети"}
+          </Badge>
+          <AccessBadge access={device.access} />
+        </>
+      }
+      tabs={{
+        items: [
+          { id: "details", label: "Детали" },
+          { id: "sessions", label: `Сеансы (${device.recent.length})` },
+        ],
+        value: tab,
+        onChange: setTab,
+        idPrefix: "device-card",
+      }}
+      stats={[
+        { value: String(device.recent.length), label: plural(device.recent.length, ["сеанс", "сеанса", "сеансов"]) },
+        { value: String(minutes), label: "минут" },
+        { value: device.online && device.latencyMs ? String(device.latencyMs) : "—", label: "мс задержка" },
+      ]}
+      footer={
+        <>
+          <Button variant="primary" className="min-h-9 flex-1" disabled={!device.online || device.access === "view-only"} title={offline} onClick={() => navigate(sessionPath(device.id))}>
+            Управлять
+          </Button>
+          <Button className="min-h-9" disabled={!device.online} title={offline} onClick={() => navigate(sessionPath(device.id, "view"))}>
+            Только смотреть
+          </Button>
+          <Button className="min-h-9" onClick={() => setDialog("edit")}>
+            Изменить
+          </Button>
+          <Button className="min-h-9 text-red-700" onClick={() => setDialog("delete")}>
+            Удалить
+          </Button>
+        </>
+      }
+    >
+      {tab === "details" ? <DeviceDetailsTab device={device} /> : <DeviceSessionsTab device={device} />}
       {dialog === "edit" && <EditDeviceModal device={device} onClose={() => setDialog(null)} onSaved={changed} />}
       {dialog === "delete" && <DeleteDeviceModal device={device} onClose={() => setDialog(null)} onDeleted={changed} />}
-    </>
+    </QuickPanel>
   );
 }
 
 function DeviceCard({ id }: { id: string }) {
   const version = useDevicesVersion();
   const state = useLoad((api) => api.getDevice(id), [id, version]);
+  // Рамка карточки одна и та же, пока данные грузятся и после: меняется только содержимое.
   return (
-    <aside aria-label="Карточка устройства" className="flex max-w-[420px] flex-[1_1_340px] flex-col gap-4 self-start rounded-card border border-line bg-white p-5 lg:sticky lg:top-6">
-      <StateView state={state}>{(device) => <DeviceCardBody device={device} />}</StateView>
+    <aside aria-label="Карточка устройства" className={PANEL_SLOT}>
+      {state.status === "ready" ? (
+        <DeviceCardBody key={id} device={state.data} />
+      ) : (
+        <div className="rounded-xl border border-line bg-white p-4 shadow-card">
+          <StateView state={state}>{() => null}</StateView>
+        </div>
+      )}
     </aside>
   );
 }
@@ -379,6 +417,7 @@ function SummaryTiles({ overview }: { overview: Overview }) {
 }
 
 export function DevicesPage({ now }: { now?: number }) {
+  const [params] = useSearchParams();
   const tick = useNow(30_000, { active: now === undefined });
   const version = useDevicesVersion();
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -396,7 +435,7 @@ export function DevicesPage({ now }: { now?: number }) {
         {({ devices, overview }) => (
           <>
             <SummaryTiles overview={overview} />
-            <DeviceTable devices={devices} now={now ?? tick} selectedId={selectedId} onSelect={setSelectedId} />
+            <DeviceTable key={params.get("q") ?? ""} devices={devices} now={now ?? tick} selectedId={selectedId} onSelect={setSelectedId} />
           </>
         )}
       </StateView>
