@@ -41,6 +41,15 @@ function menuItem(menu: string, item: RegExp) {
 const LIVE_CHANNEL = { route: "relay", rttMs: 38, fps: 30, resolution: "1920×1080", mbps: 4.3 };
 
 describe("session toolbar as in the mockup", () => {
+  it("keeps the right panel folded until the engineer opens it", async () => {
+    const user = userEvent.setup();
+    renderSession("/session/730%20118%20442");
+    await screen.findByRole("heading", { name: /SRV-1C/ });
+    expect(screen.queryByRole("complementary", { name: "Заявка и инструменты" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Показать панель справа" }));
+    expect(screen.getByRole("complementary", { name: "Заявка и инструменты" })).toBeVisible();
+  });
+
   it("names the PC and its user, links the ticket and counts minutes for it", async () => {
     renderSession("/session/730%20118%20442");
     expect(await screen.findByRole("heading", { name: /SRV-1C — / })).toBeInTheDocument();
@@ -106,6 +115,7 @@ describe("session window", () => {
   it("shows the toolbar, the embedded screen and the ticket panel", async () => {
     renderSession("/session/730%20118%20442");
     expect(await screen.findByRole("heading", { name: /SRV-1C/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Показать панель справа" }));
     const frame = screen.getByTitle(/Экран удалённого компьютера/);
     expect(frame).toHaveAttribute("src", "/control/?id=730118442&embed=1");
     expect(screen.getByLabelText("Состояние соединения")).toHaveTextContent("Подключаемся");
@@ -282,6 +292,7 @@ describe("session window", () => {
     const user = userEvent.setup();
     renderSession("/session/730%20118%20442");
     await screen.findByRole("heading", { name: /SRV-1C/ });
+    await user.click(screen.getByRole("button", { name: "Показать панель справа" }));
     await user.type(screen.getByLabelText(/Заметка/), "Готово");
     await user.click(screen.getByRole("checkbox", { name: /Решена/ }));
     await user.click(screen.getByRole("button", { name: "Завершить сеанс" }));

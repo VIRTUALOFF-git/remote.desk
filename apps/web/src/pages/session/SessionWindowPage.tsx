@@ -126,7 +126,8 @@ function SessionView({ data, viewOnly, clock, adHoc }: SessionViewProps) {
   const [control, setControl] = useState(!viewOnly);
   const [tab, setTab] = useState<SideTab>("ticket");
   const [messages, setMessages] = useState<readonly ChatMessage[]>(data.chat);
-  const [panelOpen, setPanelOpen] = useState(true);
+  // Правая панель по умолчанию свёрнута — экран клиента на всю ширину; раскрывается кнопкой.
+  const [panelOpen, setPanelOpen] = useState(false);
   const [seen, setSeen] = useState(0);
   const chatVisible = !adHoc && panelOpen && tab === "chat";
   const unread = chatVisible ? 0 : unreadCount(messages, seen);
