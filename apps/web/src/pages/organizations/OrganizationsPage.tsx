@@ -1,6 +1,11 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useApi, useLoad } from "../../api/ApiContext";
 import type { OrgSummary } from "../../api/types";
+import type { Device } from "../../domain/devices";
+import { orgActivity } from "../../domain/orgs";
+import type { SessionRecord } from "../../domain/sessions";
+import { useNow } from "../../ui/useNow";
+import { FleetBar, OrgCard } from "./OrgCard";
 import { plural } from "../../domain/plural";
 import { announceDevicesChanged, useDevicesVersion } from "../../layout/devicesChanged";
 import { Button } from "../../ui/Button";
@@ -87,40 +92,77 @@ function DeleteOrgModal({ org, onClose, onDeleted }: { org: OrgSummary; onClose:
 
 type Dialog = { kind: "new" } | { kind: "rename" | "delete"; org: OrgSummary } | null;
 
-function OrgTable({ orgs, onRename, onDelete }: { orgs: readonly OrgSummary[]; onRename: (org: OrgSummary) => void; onDelete: (org: OrgSummary) => void }) {
-  const [sort, onSort] = useSort<"name" | "devices">();
+interface OrgData {
+  readonly orgs: readonly OrgSummary[];
+  readonly devices: readonly Device[];
+  readonly sessions: readonly SessionRecord[];
+}
+
+interface OrgTableProps extends OrgData {
+  readonly now: number;
+  readonly selectedId: string | null;
+  readonly onSelect: (id: string) => void;
+  readonly onRename: (org: OrgSummary) => void;
+  readonly onDelete: (org: OrgSummary) => void;
+}
+
+function OrgTable({ orgs, devices, sessions, now, selectedId, onSelect, onRename, onDelete }: OrgTableProps) {
+  const [sort, onSort] = useSort<"name" | "devices" | "online" | "sessions">();
   if (orgs.length === 0) return <p className="py-6 text-center text-sm text-ink-muted">Организаций пока нет</p>;
+  const monthly = new Map(orgs.map((org) => [org.id, orgActivity(org.name, devices, sessions, now).sessionsMonth]));
   return (
     <div className="overflow-x-auto">
-      <table className="data-table min-w-[560px]">
+      <table className="data-table min-w-[720px]">
         <thead>
           <tr>
             <SortHeader label="Организация" column="name" sort={sort} onSort={onSort} />
             <SortHeader label="Компьютеры" column="devices" sort={sort} onSort={onSort} />
+            <SortHeader label="Состояние парка" column="online" sort={sort} onSort={onSort} />
+            <SortHeader label="Сеансы, мес." column="sessions" sort={sort} onSort={onSort} />
             <th>
               <span className="sr-only">Действия</span>
             </th>
           </tr>
         </thead>
         <tbody>
-          {sortRows(orgs, sort, { name: (o) => o.name, devices: (o) => o.devices }).map((org) => (
-            <tr key={org.id}>
-              <td className="py-2.5 pl-4 font-semibold">{org.name}</td>
-              <td className="text-[13px] text-ink-muted">
-                {computers(org.devices)} · в сети {org.online}
-              </td>
-              <td className="py-2 pr-4">
-                <div className="flex flex-wrap justify-end gap-2">
-                  <Button className="min-h-[34px]" aria-label={`Переименовать: ${org.name}`} onClick={() => onRename(org)}>
-                    Переименовать
-                  </Button>
-                  <Button className="min-h-[34px] text-red-700" aria-label={`Удалить: ${org.name}`} onClick={() => onDelete(org)}>
-                    Удалить
-                  </Button>
-                </div>
-              </td>
-            </tr>
-          ))}
+          {sortRows(orgs, sort, { name: (o) => o.name, devices: (o) => o.devices, online: (o) => (o.devices ? o.online / o.devices : 0), sessions: (o) => monthly.get(o.id) ?? 0 }).map((org) => {
+            const selected = org.id === selectedId;
+            return (
+              <tr
+                key={org.id}
+                className={`cursor-pointer ${selected ? "bg-brand-soft/60 shadow-[inset_3px_0_0_rgb(var(--brand))]" : "hover:bg-gray-50"}`}
+                onClick={(event) => {
+                  if (!(event.target as Element).closest("[role=dialog]")) onSelect(org.id);
+                }}
+              >
+                <td className="py-2.5 pl-4">
+                  <button type="button" aria-pressed={selected} className="whitespace-nowrap text-left font-semibold">
+                    {org.name}
+                  </button>
+                </td>
+                <td className="whitespace-nowrap text-[13px] text-ink-muted">
+                  {computers(org.devices)} · в сети {org.online}
+                </td>
+                <td className="w-[160px]">
+                  <FleetBar online={org.online} total={org.devices} />
+                  <span className={`mt-1 block text-xs ${org.devices - org.online > 0 ? "text-amber-700" : "text-emerald-700"}`}>
+                    {org.devices === 0 ? "нет компьютеров" : org.devices === org.online ? "все в сети" : `${org.devices - org.online} не в сети`}
+                  </span>
+                </td>
+                <td className="tabular-nums">{monthly.get(org.id) ?? 0}</td>
+                <td className="py-2 pr-4">
+                  <div className="flex justify-end gap-2">
+                    <Button className="min-h-[34px]" aria-label={`Переименовать: ${org.name}`} onClick={() => onRename(org)}>
+                      Переименовать
+                    </Button>
+                    <Button className="min-h-[34px] text-red-700" aria-label={`Удалить: ${org.name}`} onClick={() => onDelete(org)}>
+                      Удалить
+                    </Button>
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
@@ -128,9 +170,18 @@ function OrgTable({ orgs, onRename, onDelete }: { orgs: readonly OrgSummary[]; o
 }
 
 /** Клиенты: список со счётчиками, создание, переименование и удаление. */
-export function OrganizationsPage() {
+export function OrganizationsPage({ now }: { now?: number }) {
   const version = useDevicesVersion();
-  const state = useLoad((api) => api.listOrgSummaries(), [version]);
+  const tick = useNow(60_000, { active: now === undefined });
+  // ПК и журнал — только для карточки и цифр за месяц: без них список всё равно показываем.
+  const state = useLoad(
+    async (api): Promise<OrgData> => {
+      const [orgs, devices, sessions] = await Promise.all([api.listOrgSummaries(), api.listDevices().catch(() => []), api.listSessions().catch(() => [])]);
+      return { orgs, devices, sessions };
+    },
+    [version],
+  );
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [notice, setNotice] = useState("");
 
@@ -156,13 +207,37 @@ export function OrganizationsPage() {
           {notice}
         </p>
       )}
-      <section aria-label="Список организаций" className="overflow-hidden rounded-card border border-line bg-white">
-        <StateView state={state}>
-          {(orgs) => (
-            <OrgTable orgs={orgs} onRename={(org) => setDialog({ kind: "rename", org })} onDelete={(org) => setDialog({ kind: "delete", org })} />
-          )}
-        </StateView>
-      </section>
+      <StateView state={state}>
+        {(data) => {
+          const selected = data.orgs.find((org) => org.id === selectedId) ?? null;
+          return (
+            <div className="flex flex-wrap items-start gap-5">
+              <section aria-label="Список организаций" className="min-w-0 flex-[999_1_640px] overflow-hidden rounded-card border border-line bg-white">
+                <OrgTable
+                  {...data}
+                  now={now ?? tick}
+                  selectedId={selected?.id ?? null}
+                  onSelect={setSelectedId}
+                  onRename={(org) => setDialog({ kind: "rename", org })}
+                  onDelete={(org) => setDialog({ kind: "delete", org })}
+                />
+              </section>
+              {selected && (
+                <OrgCard
+                  key={selected.id}
+                  org={selected}
+                  devices={data.devices}
+                  sessions={data.sessions}
+                  now={now ?? tick}
+                  onClose={() => setSelectedId(null)}
+                  onRename={() => setDialog({ kind: "rename", org: selected })}
+                  onDelete={() => setDialog({ kind: "delete", org: selected })}
+                />
+              )}
+            </div>
+          );
+        }}
+      </StateView>
       {dialog?.kind === "new" && <NewOrgModal onClose={() => setDialog(null)} onCreated={(org) => done(`Организация «${org.name}» создана`)} />}
       {dialog?.kind === "rename" && <RenameOrgModal org={dialog.org} onClose={() => setDialog(null)} onSaved={() => done("Название сохранено")} />}
       {dialog?.kind === "delete" && (

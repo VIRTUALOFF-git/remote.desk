@@ -1,7 +1,9 @@
-import { History, Monitor } from "lucide-react";
+import { Clock, History, Monitor, Unlink } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useLoad } from "../api/ApiContext";
-import type { Attention, Integration, LiveSession, Organization, Overview, Profile, WaitingCode } from "../api/types";
+import type { Attention, Integration, LiveSession, Overview, Profile, WaitingCode } from "../api/types";
+import type { Device } from "../domain/devices";
+import { recentDevices } from "../domain/recent";
 import { plural } from "../domain/plural";
 import { formatCode, remainingLabel } from "../domain/quickCode";
 import { greeting } from "../domain/time";
@@ -10,11 +12,10 @@ import { Button } from "../ui/Button";
 import { Card, Stat } from "../ui/Card";
 import { StateView } from "../ui/StateView";
 import { useNow } from "../ui/useNow";
-import { ConnectCard, type OpenViewer } from "./ConnectCard";
+import type { OpenViewer } from "./ConnectCard";
+import { HomeConnect } from "./home/HomeConnect";
 import { elapsed, sessionPath } from "./common";
 import { PageTitle } from "../layout/PageTitle";
-import { sortRows, type SortAccessors } from "../domain/sort";
-import { SortHeader, useSort } from "../ui/SortHeader";
 
 const ATTENTION_STYLE: Record<Attention["level"], string> = {
   critical: "bg-red-50 text-red-800",
@@ -43,50 +44,6 @@ function LiveSessions({ sessions, now }: { sessions: readonly LiveSession[]; now
           </Button>
         </div>
       ))}
-    </Card>
-  );
-}
-
-type OrgSortKey = "name" | "devices" | "online" | "sessions" | "source";
-
-const ORG_SORT: SortAccessors<Organization, OrgSortKey> = {
-  name: (o) => o.name,
-  devices: (o) => o.devices,
-  online: (o) => o.online,
-  sessions: (o) => o.sessionsPerMonth,
-  source: (o) => o.source,
-};
-
-function Organizations({ organizations }: { organizations: readonly Organization[] }) {
-  const [sort, onSort] = useSort<OrgSortKey>();
-  return (
-    <Card title="Организации" action={<Button className="min-h-[34px]" disabled title="Раздел «Организации» — скоро">Добавить свою</Button>}>
-      <div className="overflow-x-auto">
-        <table className="data-table min-w-[520px]">
-          <thead>
-            <tr>
-              <SortHeader label="Название" column="name" sort={sort} onSort={onSort} />
-              <SortHeader label="Устройств" column="devices" sort={sort} onSort={onSort} />
-              <SortHeader label="В сети" column="online" sort={sort} onSort={onSort} />
-              <SortHeader label="Сеансов/мес" column="sessions" sort={sort} onSort={onSort} />
-              <SortHeader label="Откуда" column="source" sort={sort} onSort={onSort} />
-            </tr>
-          </thead>
-          <tbody>
-            {sortRows(organizations, sort, ORG_SORT).map((org) => (
-              <tr key={org.name}>
-                <td className="py-2 font-semibold">{org.name}</td>
-                <td>{org.devices}</td>
-                <td>{org.online}</td>
-                <td>{org.sessionsPerMonth}</td>
-                <td>
-                  <SourceBadge source={org.source} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
     </Card>
   );
 }
@@ -133,9 +90,29 @@ interface HomeData {
   readonly overview: Overview;
   readonly profile: Profile;
   readonly integration: Integration;
+  readonly devices: readonly Device[];
+  readonly recent: readonly Device[];
 }
 
-function OverviewView({ data: { overview, profile, integration }, now, openViewer }: { data: HomeData; now: number; openViewer?: OpenViewer }) {
+function NoTicketTile({ count }: { count: number }) {
+  const navigate = useNavigate();
+  return (
+    <section className="rounded-card border border-orange-200 bg-orange-50 p-4 text-orange-900">
+      <span className="inline-flex h-9 w-9 items-center justify-center rounded-item bg-white/70 text-orange-600" aria-hidden="true">
+        <Unlink size={18} />
+      </span>
+      <div className="mt-3 text-2xl font-semibold leading-none">{count}</div>
+      <div className="mt-1 text-[13px]">
+        {plural(count, ["Сеанс", "Сеанса", "Сеансов"])} без заявки —{" "}
+        <button type="button" className="font-semibold underline" onClick={() => navigate("/sessions?view=no-ticket")}>
+          привязать
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function OverviewView({ data: { overview, profile, integration, devices, recent }, now, openViewer }: { data: HomeData; now: number; openViewer?: OpenViewer }) {
   const orgCount = overview.organizations.length;
   return (
     <>
@@ -147,11 +124,11 @@ function OverviewView({ data: { overview, profile, integration }, now, openViewe
             : "Сервис работает сам по себе. Service Desk можно подключить в «Настройках» на вкладке «Интеграции»."
         }
       />
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-4">
-        <ConnectCard openViewer={openViewer} />
+      <HomeConnect devices={devices} recent={recent} openViewer={openViewer} />
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
         <Stat
           icon={Monitor}
-          label="Устройства в сети"
+          label="Компьютеров в сети"
           value={overview.devicesOnline}
           suffix={`из ${overview.devicesTotal}`}
           hint={`${orgCount} ${plural(orgCount, ["организация", "организации", "организаций"])}`}
@@ -159,16 +136,20 @@ function OverviewView({ data: { overview, profile, integration }, now, openViewe
         <Stat
           icon={History}
           tone="blue"
-          label="Сегодня"
+          label={`${plural(overview.sessionsToday, ["Сеанс", "Сеанса", "Сеансов"])} сегодня · ${overview.oneTimeToday} по коду`}
           value={overview.sessionsToday}
-          suffix={plural(overview.sessionsToday, ["сеанс", "сеанса", "сеансов"])}
-          hint={`${overview.oneTimeToday} ${plural(overview.oneTimeToday, ["разовый", "разовых", "разовых"])} по коду`}
         />
+        <Stat
+          icon={Clock}
+          tone="violet"
+          label="Ушло в заявки сегодня"
+          value={`${Math.floor(overview.minutesToday / 60)} ч ${overview.minutesToday % 60} м`}
+        />
+        <NoTicketTile count={overview.noTicketToday} />
       </div>
       <div className="flex flex-wrap items-start gap-5">
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-5">
           <LiveSessions sessions={overview.live} now={now} />
-          <Organizations organizations={overview.organizations} />
         </div>
         <aside className="flex max-w-[400px] flex-[1_1_320px] flex-col gap-5">
           <AttentionList items={overview.attention} />
@@ -182,8 +163,15 @@ function OverviewView({ data: { overview, profile, integration }, now, openViewe
 export function HomePage({ now, openViewer }: { now?: number; openViewer?: OpenViewer }) {
   const tick = useNow(1000, { active: now === undefined });
   const state = useLoad(async (api): Promise<HomeData> => {
-    const [overview, profile, integration] = await Promise.all([api.getOverview(), api.getProfile(), api.getIntegration()]);
-    return { overview, profile, integration };
+    // Список ПК и журнал нужны только для подсказок и «Недавних»: без них Главная всё равно открывается.
+    const [overview, profile, integration, devices, sessions] = await Promise.all([
+      api.getOverview(),
+      api.getProfile(),
+      api.getIntegration(),
+      api.listDevices().catch(() => []),
+      api.listSessions().catch(() => []),
+    ]);
+    return { overview, profile, integration, devices, recent: recentDevices(sessions, devices) };
   });
   return <StateView state={state}>{(data) => <OverviewView data={data} now={now ?? tick} openViewer={openViewer} />}</StateView>;
 }

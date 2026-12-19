@@ -1,13 +1,15 @@
 import { useState } from "react";
-import type { SessionWindow } from "../../api/types";
+import type { ChatMessage, SessionWindow } from "../../api/types";
 import { billableMinutes, formatClock, toggleAt } from "../../domain/liveSession";
 import { tabKeyHandler } from "../../ui/tabs";
 import { NEEDS_DESK, NEEDS_ENGINE, NEEDS_SERVICE } from "../common";
+import { SessionChat } from "./SessionChat";
 
-export type SideTab = "ticket" | "system" | "scripts";
+export type SideTab = "chat" | "ticket" | "system" | "scripts";
 
 export const TABS: readonly { id: SideTab; label: string }[] = [
   { id: "ticket", label: "Заявка" },
+  { id: "chat", label: "Чат" },
   { id: "system", label: "Система" },
   { id: "scripts", label: "Скрипты" },
 ];
@@ -135,18 +137,69 @@ function ScriptsTab({ data }: { data: SessionWindow }) {
 interface SidePanelProps extends TicketProps {
   readonly tab: SideTab;
   readonly onTab: (tab: SideTab) => void;
+  readonly open: boolean;
+  /** Открыть свёрнутую панель на нужной вкладке. */
+  readonly onOpen: (tab: SideTab) => void;
+  readonly chat: { readonly messages: readonly ChatMessage[]; readonly onSend: (text: string) => void; readonly unread: number };
 }
 
-/** Боковая панель окна сеанса. Все вкладки остаются в памяти: чек-лист не сбрасывается. Чат — отдельным окном поверх экрана. */
-export function SidePanel({ tab, onTab, ...ticketProps }: SidePanelProps) {
+const RAIL_ICONS: Record<SideTab, JSX.Element> = {
+  ticket: <path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5" />,
+  chat: <path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z" />,
+  system: <path d="M3 4h18v12H3zM8 20h8M12 16v4" />,
+  scripts: <path d="M4 17l6-6-6-6M12 19h8" />,
+};
+
+function UnreadDot({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <span className="grid h-4 min-w-4 place-items-center rounded-full bg-[#FF6B35] px-1 text-[10px] font-semibold text-white" aria-hidden="true">
+      {count}
+    </span>
+  );
+}
+
+/** Свёрнутая панель — узкая полоса значков: экран клиента шире, вкладка открывается щелчком. */
+function PanelRail({ onOpen, unread }: { onOpen: (tab: SideTab) => void; unread: number }) {
+  return (
+    <aside aria-label="Заявка и инструменты (свёрнуто)" className="flex w-14 flex-col items-center gap-1 border-l border-gray-800 bg-gray-900 py-2">
+      {TABS.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          onClick={() => onOpen(item.id)}
+          aria-label={item.id === "chat" && unread > 0 ? `Открыть: ${item.label}, непрочитанных: ${unread}` : `Открыть: ${item.label}`}
+          title={item.label}
+          className="relative grid h-10 w-10 place-items-center rounded-lg text-gray-300 hover:bg-gray-800 hover:text-white"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            {RAIL_ICONS[item.id]}
+          </svg>
+          {item.id === "chat" && (
+            <span className="absolute right-0.5 top-0.5">
+              <UnreadDot count={unread} />
+            </span>
+          )}
+        </button>
+      ))}
+    </aside>
+  );
+}
+
+/** Правая панель окна сеанса; сворачивается в полосу значков. Вкладки остаются в памяти: чек-лист и чат не сбрасываются. */
+export function SidePanel({ tab, onTab, open, onOpen, chat, ...ticketProps }: SidePanelProps) {
   const { data } = ticketProps;
   const panels: Record<SideTab, JSX.Element> = {
     ticket: <TicketTab {...ticketProps} />,
+    chat: <SessionChat messages={chat.messages} onSend={chat.onSend} />,
     system: <SystemTab data={data} />,
     scripts: <ScriptsTab data={data} />,
   };
+  // Свёрнутая панель только прячется: отметки чек-листа и черновик сообщения не пропадают.
   return (
-    <aside aria-label="Заявка и инструменты" className="flex max-w-[440px] flex-[1_1_380px] flex-col bg-white text-ink">
+    <>
+    {!open && <PanelRail onOpen={onOpen} unread={chat.unread} />}
+    <aside aria-label="Заявка и инструменты" hidden={!open} className="flex max-w-[440px] flex-[1_1_380px] flex-col bg-white text-ink [&[hidden]]:hidden">
       <div role="tablist" aria-label="Боковая панель" className="flex border-b border-line px-2" onKeyDown={tabKeyHandler(TABS.map((t) => t.id), tab, onTab)}>
         {TABS.map((item) => (
           <button
@@ -158,9 +211,11 @@ export function SidePanel({ tab, onTab, ...ticketProps }: SidePanelProps) {
             aria-controls={`panel-${item.id}`}
             tabIndex={tab === item.id ? 0 : -1}
             onClick={() => onTab(item.id)}
-            className={`min-h-11 border-b-2 px-3 text-[13px] font-semibold ${tab === item.id ? "border-brand text-ink" : "border-transparent text-ink-muted hover:text-ink"}`}
+            className={`inline-flex min-h-11 items-center gap-1.5 border-b-2 px-3 text-[13px] font-semibold ${tab === item.id ? "border-brand text-ink" : "border-transparent text-ink-muted hover:text-ink"}`}
           >
             {item.label}
+            {item.id === "chat" && tab !== "chat" && chat.unread > 0 && <span className="sr-only">, непрочитанных: {chat.unread}</span>}
+            {item.id === "chat" && tab !== "chat" && <UnreadDot count={chat.unread} />}
           </button>
         ))}
       </div>
@@ -170,5 +225,6 @@ export function SidePanel({ tab, onTab, ...ticketProps }: SidePanelProps) {
         </div>
       ))}
     </aside>
+    </>
   );
 }

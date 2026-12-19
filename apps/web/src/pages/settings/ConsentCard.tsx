@@ -3,6 +3,7 @@ import { useApi, useLoad } from "../../api/ApiContext";
 import { useOptionalAuth } from "../../auth/AuthContext";
 import { isAdmin } from "../../domain/auth";
 import { ORG_CONSENT_LABEL, type OrgConsent } from "../../domain/consent";
+import { orgInitials } from "../../domain/orgs";
 import { Card } from "../../ui/Card";
 import { StateView } from "../../ui/StateView";
 import { Toggle } from "../../ui/Toggle";
@@ -10,10 +11,13 @@ import { Toggle } from "../../ui/Toggle";
 export const ADMIN_ONLY = "Менять может только администратор";
 const CARD_TITLE = "Разрешение пользователя ПК";
 
-/** Список клиентов с переключателем; сохраняется сразу, при ошибке остаётся как было. */
+const ruleShort = (org: OrgConsent): string => (org.askConsent ? "спрашивать пользователя ПК" : "без вопроса пользователю");
+
+/** Список клиентов слева, карточка-редактор выбранного справа; сохраняется сразу, при ошибке остаётся как было. */
 function OrgConsentList({ initial, canEdit }: { initial: readonly OrgConsent[]; canEdit: boolean }) {
   const api = useApi();
   const [orgs, setOrgs] = useState(initial);
+  const [selectedId, setSelectedId] = useState<string | null>(initial[0]?.id ?? null);
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState("");
 
@@ -33,22 +37,53 @@ function OrgConsentList({ initial, canEdit }: { initial: readonly OrgConsent[]; 
   };
 
   if (orgs.length === 0) return <p className="text-[13px] text-ink-muted">Клиентов пока нет.</p>;
+  const selected = orgs.find((o) => o.id === selectedId) ?? orgs[0];
   return (
-    <>
-      <ul className="flex flex-col divide-y divide-gray-100">
-        {orgs.map((org) => (
-          <li key={org.id} role="group" aria-label={org.name} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
-            <b className="min-w-[160px] flex-1 text-[13px]">{org.name}</b>
-            <Toggle label={ORG_CONSENT_LABEL} checked={org.askConsent} disabled={!canEdit || pending === org.id} onChange={(ask) => change(org, ask)} />
-          </li>
-        ))}
+    <div className="flex flex-wrap items-start gap-4">
+      <ul aria-label="Клиенты" className="flex min-w-0 flex-[1_1_260px] flex-col gap-1">
+        {orgs.map((org) => {
+          const active = org.id === selected.id;
+          return (
+            <li key={org.id}>
+              <button
+                type="button"
+                aria-pressed={active}
+                onClick={() => setSelectedId(org.id)}
+                className={`flex w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left ${active ? "border-brand/50 bg-brand-soft/50" : "border-line bg-white hover:bg-page"}`}
+              >
+                <span className="grid h-8 w-8 flex-none place-items-center rounded-[9px] bg-brand-soft text-[11px] font-semibold text-brand-darker" aria-hidden="true">
+                  {orgInitials(org.name)}
+                </span>
+                <span className="min-w-0">
+                  <b className="block truncate text-[13px]">{org.name}</b>
+                  <span className="block truncate text-xs text-ink-muted">{ruleShort(org)}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
-      {error && (
-        <p role="alert" className="rounded-control bg-red-50 px-3 py-2 text-[13px] text-red-800">
-          {error}
-        </p>
-      )}
-    </>
+      <section aria-label={`Правило: ${selected.name}`} className="flex min-w-0 flex-[2_1_320px] flex-col gap-3 rounded-xl border border-line bg-white p-4">
+        <div>
+          <div className="text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">Правило для клиента</div>
+          <h3 className="text-[15px] font-semibold">{selected.name}</h3>
+        </div>
+        <div role="group" aria-label={selected.name} className="flex flex-col gap-1.5 rounded-[10px] bg-page px-3 py-2.5">
+          <Toggle label={ORG_CONSENT_LABEL} checked={selected.askConsent} disabled={!canEdit || pending === selected.id} onChange={(ask) => change(selected, ask)} />
+          <p className="text-xs text-ink-muted">
+            {selected.askConsent
+              ? "На ПК клиента появится окно «Разрешить / Отклонить», без ответа за 30 секунд — отказ."
+              : "Подключение без пароля проходит сразу; пользователь видит значок на экране."}
+          </p>
+        </div>
+        <p className="text-xs text-ink-muted">Рабочие часы, запись и передачу файлов для клиента можно будет задать здесь же, когда это появится в сервисе.</p>
+        {error && (
+          <p role="alert" className="rounded-control bg-red-50 px-3 py-2 text-[13px] text-red-800">
+            {error}
+          </p>
+        )}
+      </section>
+    </div>
   );
 }
 

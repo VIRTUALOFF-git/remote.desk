@@ -35,11 +35,11 @@ export function Header({ titleRef, actionsRef }: { titleRef: (el: HTMLElement | 
         type="button"
         onClick={() => setSearching(true)}
         aria-label="Найти компьютер, клиента или раздел (Ctrl K)"
-        className="flex h-9 w-[260px] items-center gap-2 rounded-control border border-line bg-page px-3 text-left text-sm text-gray-400 hover:border-gray-300"
+        className="group flex h-9 w-[260px] min-w-0 flex-none items-center gap-2 rounded-control border border-line bg-page px-3 text-left text-sm text-ink-muted transition-colors hover:border-brand/40 hover:bg-white hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
       >
-        <Search size={16} className="flex-none text-ink-muted" aria-hidden="true" />
-        <span className="flex-1 truncate">Компьютер, клиент, ID…</span>
-        <kbd className="rounded-[5px] border border-line bg-white px-1.5 text-[11px] text-ink-muted">Ctrl K</kbd>
+        <Search size={16} className="flex-none text-ink-muted group-hover:text-brand-dark" aria-hidden="true" />
+        <span className="min-w-0 flex-1 truncate">Поиск: ПК, клиент, ID</span>
+        <kbd className="flex-none whitespace-nowrap rounded-[5px] border border-line bg-white px-1.5 font-sans text-[11px] leading-[18px] text-ink-muted">Ctrl K</kbd>
       </button>
       {searching && <CommandPalette onClose={() => setSearching(false)} />}
       <OrgSwitcher />

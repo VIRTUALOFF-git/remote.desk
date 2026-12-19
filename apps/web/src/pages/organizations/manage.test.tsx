@@ -124,6 +124,27 @@ describe("экран «Организации»", () => {
     expect(row).toHaveTextContent("3 компьютера · в сети 2");
   });
 
+  it("открывает карточку клиента по щелчку: цифры, его компьютеры и переход к ним", async () => {
+    const { user, list } = await openPage();
+    expect(screen.queryByRole("complementary", { name: "Карточка организации" })).not.toBeInTheDocument();
+    await user.click(within(list).getByRole("button", { name: "ООО «Пример»" }));
+    const card = await screen.findByRole("complementary", { name: "Карточка организации" });
+    expect(within(card).getByRole("heading", { name: "ООО «Пример»" })).toBeInTheDocument();
+    expect(within(card).getByText("часов за месяц")).toBeInTheDocument();
+    await user.click(within(card).getByRole("tab", { name: /Компьютеры \(3\)/ }));
+    expect(within(card).getAllByRole("button", { name: /^Подключиться: / })).toHaveLength(3);
+    await user.click(within(card).getByRole("button", { name: "Компьютеры" }));
+    expect(await screen.findByRole("region", { name: "Список устройств" })).toBeInTheDocument();
+  });
+
+  it("закрывает карточку клиента крестиком", async () => {
+    const { user, list } = await openPage();
+    await user.click(within(list).getByRole("button", { name: "ООО «Пример»" }));
+    const card = await screen.findByRole("complementary", { name: "Карточка организации" });
+    await user.click(within(card).getByRole("button", { name: "Закрыть карточку" }));
+    expect(screen.queryByRole("complementary", { name: "Карточка организации" })).not.toBeInTheDocument();
+  });
+
   it("переименовывает клиента", async () => {
     const { user, api, list } = await openPage();
     const rename = vi.spyOn(api, "renameOrganization");

@@ -19,7 +19,7 @@ export const openInNewTab: OpenViewer = (target) => {
   });
 };
 
-const PASSWORD_HINT = {
+export const PASSWORD_HINT = {
   missing: "Введите пароль — он показан в программе на компьютере клиента.",
   invalid: "Пароль — 6 символов без пробелов, как в программе у клиента.",
   notLinked: "Этот компьютер не привязан к клиенту — введите пароль, он показан в программе на компьютере клиента.",
@@ -45,7 +45,7 @@ async function tryDirect(api: RemoteApi, engineId: string): Promise<DirectResult
   }
 }
 
-const CONNECT_HINT: Record<Exclude<ConnectTarget["kind"], "device">, string> = {
+export const CONNECT_HINT: Record<Exclude<ConnectTarget["kind"], "device">, string> = {
   empty: "Введите ID устройства — он показан в программе на компьютере клиента.",
   code: "Это код клиента. Подключение по коду заработает вместе с сервером пропусков — пока введите ID устройства.",
   name: "Поиск по имени ПК появится вместе с сервисом. Пока введите ID устройства — он показан в программе у клиента.",
@@ -55,15 +55,12 @@ const FIELD =
   "h-[38px] rounded-control border border-gray-700 bg-gray-800 px-3 text-[13px] text-white placeholder:text-gray-400";
 
 /**
- * Тёмная карточка «Подключиться»: по ID устройства открывает удалённый рабочий стол.
- * Привязанный к клиенту ПК — без пароля (пропуск от сервиса), остальные — по ID и паролю.
- * compact — вариант для экрана «Устройства» (ссылки вместо кнопок).
+ * Подключение по ID: привязанный к клиенту ПК — без пароля (пропуск от сервиса), остальные — по ID и паролю.
+ * submit(target) — уже разобранный ID; подсказки и состояние кнопки — здесь же.
  */
-export function ConnectCard({ compact = false, openViewer = openInNewTab }: { compact?: boolean; openViewer?: OpenViewer }) {
-  const navigate = useNavigate();
+export function useIdConnect(openViewer: OpenViewer) {
   const api = useApi();
-  const [value, setValue] = useState("");
-  const [password, setPassword] = useState("");
+  const [password, setPasswordValue] = useState("");
   const [hint, setHint] = useState<string | null>(null);
   /** Для этого ID без пароля не выйдет: ПК не привязан или сервис отказал. */
   const [askPassword, setAskPassword] = useState(false);
@@ -79,23 +76,56 @@ export function ConnectCard({ compact = false, openViewer = openInNewTab }: { co
     setAskPassword(result.askPassword);
   };
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
+  const connect = (id: string, { requirePassword = false }: { requirePassword?: boolean } = {}) => {
     if (busy) return;
-    const target = parseConnectTarget(value);
-    if (target.kind !== "device") return setHint(CONNECT_HINT[target.kind]);
     // Пароль введён — обычный путь; поле пустое — пробуем прямое подключение к привязанному ПК.
-    if (!password.trim() && !askPassword) return void connectDirect(target.id);
+    if (!password.trim() && !askPassword && !requirePassword) return void connectDirect(id);
     if (!isDevicePassword(password)) return setHint(password.trim() ? PASSWORD_HINT.invalid : PASSWORD_HINT.missing);
     setHint(null);
-    openViewer({ id: target.id, password: password.trim() });
-    setPassword("");
+    openViewer({ id, password: password.trim() });
+    setPasswordValue("");
+  };
+
+  return {
+    password,
+    setPassword: (next: string) => {
+      setPasswordValue(next);
+      setHint(null);
+    },
+    hint,
+    setHint,
+    askPassword,
+    busy,
+    connect,
+    /** Сменили способ подключения — скрытый пароль не должен уйти вместе с новым ID. */
+    clearPassword: () => setPasswordValue(""),
+    /** Поменялся ID — прежний отказ к нему не относится. */
+    reset: () => {
+      setHint(null);
+      setAskPassword(false);
+    },
+  };
+}
+
+/**
+ * Тёмная карточка «Быстрое подключение» на экране «Устройства»: по ID устройства открывает удалённый рабочий стол.
+ */
+export function ConnectCard({ openViewer = openInNewTab }: { openViewer?: OpenViewer }) {
+  const navigate = useNavigate();
+  const [value, setValue] = useState("");
+  const { password, setPassword, hint, setHint, askPassword, busy, connect, reset } = useIdConnect(openViewer);
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const target = parseConnectTarget(value);
+    if (target.kind !== "device") return setHint(CONNECT_HINT[target.kind]);
+    connect(target.id);
   };
 
   return (
     <section className="col-span-full flex flex-col gap-3 rounded-card border border-ink bg-ink p-[14px] text-white sm:col-span-2">
       <label htmlFor="connect-id" className="text-[13px] font-semibold text-gray-300">
-        {compact ? "Быстрое подключение" : "Подключиться"}
+        Быстрое подключение
       </label>
       <form className="flex flex-wrap gap-2" onSubmit={submit}>
         <input
@@ -103,12 +133,11 @@ export function ConnectCard({ compact = false, openViewer = openInNewTab }: { co
           value={value}
           onChange={(event) => {
             setValue(event.target.value);
-            setHint(null);
-            setAskPassword(false);
+            reset();
           }}
           autoComplete="off"
           aria-describedby={hint ? "connect-hint" : undefined}
-          placeholder={compact ? "ID устройства" : "ID устройства, имя ПК или код клиента"}
+          placeholder="ID устройства"
           className={`${FIELD} min-w-[180px] flex-[2_1_200px]`}
         />
         <input
@@ -116,10 +145,7 @@ export function ConnectCard({ compact = false, openViewer = openInNewTab }: { co
           type="password"
           aria-label="Пароль"
           value={password}
-          onChange={(event) => {
-            setPassword(event.target.value);
-            setHint(null);
-          }}
+          onChange={(event) => setPassword(event.target.value)}
           maxLength={6}
           autoComplete="off"
           aria-describedby={hint ? "connect-hint" : undefined}
@@ -136,22 +162,14 @@ export function ConnectCard({ compact = false, openViewer = openInNewTab }: { co
           {hint}
         </p>
       )}
-      {compact ? (
-        <div className="flex flex-wrap gap-4 text-[13px]">
-          <button type="button" className="text-emerald-300 hover:text-emerald-200" onClick={() => navigate("/quick")}>
-            Пригласить клиента по ссылке
-          </button>
-          <span className="text-gray-400" title={NEEDS_SERVICE}>
-            Прямой IP — скоро
-          </span>
-        </div>
-      ) : (
-        <div className="flex flex-wrap gap-2.5">
-          <Button variant="dark" onClick={() => navigate("/quick")}>Создать код для клиента</Button>
-          <Button variant="dark" onClick={() => navigate("/quick?method=view-only")}>Только показ экрана</Button>
-          <Button variant="dark" disabled title={NEEDS_SERVICE}>Прямой IP</Button>
-        </div>
-      )}
+      <div className="flex flex-wrap gap-4 text-[13px]">
+        <button type="button" className="text-emerald-300 hover:text-emerald-200" onClick={() => navigate("/quick")}>
+          Пригласить клиента по ссылке
+        </button>
+        <span className="text-gray-400" title={NEEDS_SERVICE}>
+          Прямой IP — скоро
+        </span>
+      </div>
     </section>
   );
 }

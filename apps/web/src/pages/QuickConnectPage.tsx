@@ -184,7 +184,8 @@ export function QuickConnectPage({
   const [params] = useSearchParams();
   const initial = params.get("method");
   const [method, setMethod] = useState<QuickMethod>(isMethod(initial) ? initial : "program");
-  const [ticket, setTicket] = useState("");
+  // С Главной можно прийти с номером заявки: /quick?ticket=10495.
+  const [ticket, setTicket] = useState(() => (params.get("ticket") ?? "").replace(/\D/g, ""));
   const [org, setOrg] = useState("");
   const [code, setCode] = useState<QuickCode | null>(null);
   const [issuing, setIssuing] = useState(false);

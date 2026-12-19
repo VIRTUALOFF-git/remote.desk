@@ -1,5 +1,5 @@
 import { App } from "../App";
-import { act, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 import { FIXED_NOW, failingApi, renderWithApi } from "../test/render";
@@ -32,6 +32,12 @@ function viewerReports(state: Record<string, unknown>) {
   return frame;
 }
 
+/** Пункт меню панели окна сеанса («Клавиши», «Ещё»…): меню открывается, если закрыто. */
+function menuItem(menu: string, item: RegExp) {
+  if (!screen.queryByRole("group", { name: menu })) fireEvent.click(screen.getByRole("button", { name: menu }));
+  return within(screen.getByRole("group", { name: menu })).getByRole("button", { name: item });
+}
+
 const LIVE_CHANNEL = { route: "relay", rttMs: 38, fps: 30, resolution: "1920×1080", mbps: 4.3 };
 
 describe("session window", () => {
@@ -55,7 +61,7 @@ describe("session window", () => {
     expect(screen.getByLabelText("Состояние соединения")).toHaveTextContent("1920×1080 · 30 к/с");
     await user.click(screen.getByRole("button", { name: /Файлы/ }));
     await user.click(screen.getByRole("button", { name: /Буфер/ }));
-    await user.click(screen.getByRole("button", { name: /Ctrl\+Alt\+Del/ }));
+    await user.click(menuItem("Клавиши", /Ctrl\+Alt\+Del/));
     await user.click(screen.getByRole("button", { name: "Экран 2" }));
     const sent = post.mock.calls.map(([message]) => message);
     expect(sent).toContainEqual({ source: "vo-console", command: "page", value: "files" });
@@ -101,7 +107,7 @@ describe("session window", () => {
     renderSession("/session/730%20118%20442");
     await screen.findByRole("heading", { name: /SRV-1C/ });
     expect(screen.getByRole("button", { name: /Рисовать/ })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /Чёрный экран/ })).toBeDisabled();
+    expect(menuItem("Ещё", /Чёрный экран/)).toBeDisabled();
   });
 
   it("turns the black screen on through the viewer and shows what the PC reports", async () => {
@@ -110,20 +116,20 @@ describe("session window", () => {
     await screen.findByRole("heading", { name: /SRV-1C/ });
     const frame = viewerReports({ privacy: { supported: true, state: "off" } });
     const post = vi.spyOn(frame.contentWindow as Window, "postMessage");
-    await user.click(screen.getByRole("button", { name: /Чёрный экран/ }));
+    await user.click(menuItem("Ещё", /Чёрный экран/));
     expect(post).toHaveBeenCalledWith({ source: "vo-console", command: "privacy", value: true }, window.location.origin);
     expect(screen.queryByText(/экран затемнён/)).not.toBeInTheDocument();
     viewerReports({ privacy: { supported: true, state: "on" } });
     expect(screen.getByText(/экран затемнён/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Чёрный экран/ })).toHaveAttribute("aria-pressed", "true");
+    expect(menuItem("Ещё", /Чёрный экран/)).toHaveAttribute("aria-pressed", "true");
   });
 
   it("explains why the black screen is unavailable on an old PC program", async () => {
     renderSession("/session/730%20118%20442");
     await screen.findByRole("heading", { name: /SRV-1C/ });
     viewerReports({});
-    expect(screen.getByRole("button", { name: /Чёрный экран/ })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /Чёрный экран/ })).toHaveAttribute("title", expect.stringMatching(/недоступен/));
+    expect(menuItem("Ещё", /Чёрный экран/)).toBeDisabled();
+    expect(menuItem("Ещё", /Чёрный экран/)).toHaveAttribute("title", expect.stringMatching(/недоступен/));
   });
 
   it("starts drawing through the viewer and shows the drawing banner", async () => {
@@ -144,9 +150,9 @@ describe("session window", () => {
     renderSession("/session/730%20118%20442");
     await screen.findByRole("heading", { name: /SRV-1C/ });
     viewerReports({ service: false });
-    expect(screen.getByRole("button", { name: /Ctrl\+Alt\+Del/ })).toBeDisabled();
+    expect(menuItem("Клавиши", /Ctrl\+Alt\+Del/)).toBeDisabled();
     viewerReports({ service: true });
-    expect(screen.getByRole("button", { name: /Ctrl\+Alt\+Del/ })).toBeEnabled();
+    expect(menuItem("Клавиши", /Ctrl\+Alt\+Del/)).toBeEnabled();
   });
 
   it("opens the embedded viewer already in view-only mode", async () => {
@@ -159,7 +165,7 @@ describe("session window", () => {
     renderSession("/session/730%20118%20442");
     await screen.findByRole("heading", { name: /SRV-1C/ });
     viewerReports({ viewOnly: true });
-    expect(screen.getByRole("button", { name: /Ctrl\+Alt\+Del/ })).toBeDisabled();
+    expect(menuItem("Клавиши", /Ctrl\+Alt\+Del/)).toBeDisabled();
   });
 
   it("puts the viewer into view-only mode as soon as it connects", async () => {
@@ -171,32 +177,43 @@ describe("session window", () => {
     expect(post).toHaveBeenCalledWith({ source: "vo-console", command: "viewOnly", value: true }, window.location.origin);
   });
 
-  it("opens the floating chat from the toolbar, counts unread and keeps messages", async () => {
+  it("keeps the chat in the side panel, counts unread and folds the panel", async () => {
     const user = userEvent.setup();
     renderSession("/session/730%20118%20442");
     await screen.findByRole("heading", { name: /SRV-1C/ });
-    expect(screen.queryByRole("tab", { name: "Чат" })).not.toBeInTheDocument();
-    const chatButton = screen.getByRole("button", { name: /Чат/ });
-    expect(chatButton).toHaveAccessibleName("Чат, непрочитанных: 1");
+    expect(screen.getByRole("button", { name: "Чат, непрочитанных: 1" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Клиент пишет/ })).toHaveTextContent("могу отойти?");
-    await user.click(chatButton);
-    const chat = screen.getByRole("dialog", { name: "Чат с клиентом" });
-    expect(screen.getByRole("button", { name: /Чат/, pressed: true })).toHaveAccessibleName("Чат");
+    await user.click(screen.getByRole("button", { name: /Клиент пишет/ }));
+    expect(screen.getByRole("tab", { name: "Чат" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("button", { name: "Чат" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByRole("button", { name: /Клиент пишет/ })).not.toBeInTheDocument();
-    await user.type(within(chat).getByLabelText("Сообщение клиенту"), "Проверяю принтер{Enter}");
-    expect(within(chat).getByText("Проверяю принтер")).toBeInTheDocument();
-    await user.click(within(chat).getByRole("button", { name: "Свернуть чат" }));
-    expect(screen.queryByRole("dialog", { name: "Чат с клиентом" })).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText("Сообщение клиенту"), "Проверяю принтер{Enter}");
+    expect(screen.getByText("Проверяю принтер")).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Система" }));
+    await user.click(screen.getByRole("tab", { name: "Чат" }));
+    expect(screen.getByText("Проверяю принтер")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Скрыть панель справа" }));
+    expect(screen.queryByRole("tab", { name: "Чат" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Открыть: Заявка" }));
+    expect(screen.getByRole("tab", { name: "Заявка" })).toHaveAttribute("aria-selected", "true");
     await user.click(screen.getByRole("button", { name: "Чат" }));
-    expect(within(screen.getByRole("dialog", { name: "Чат с клиентом" })).getByText("Проверяю принтер")).toBeInTheDocument();
+    expect(screen.getByText("Проверяю принтер")).toBeInTheDocument();
   });
 
-  it("opens scripts from the toolbar", async () => {
+  it("opens scripts from the More menu and pages of the viewer from the View menu", async () => {
     const user = userEvent.setup();
     renderSession("/session/730%20118%20442");
     await screen.findByRole("heading", { name: /SRV-1C/ });
-    await user.click(screen.getByRole("button", { name: /Скрипты/ }));
+    await user.click(menuItem("Ещё", /Скрипты/));
     expect(screen.getByRole("tab", { name: "Скрипты" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("group", { name: "Ещё" })).not.toBeInTheDocument();
+    expect(menuItem("Вид", /Качество картинки/)).toBeDisabled();
+    const frame = viewerReports({ channel: { ...LIVE_CHANNEL, rttMs: 24 } });
+    const post = vi.spyOn(frame.contentWindow as Window, "postMessage");
+    await user.click(menuItem("Вид", /Качество картинки/));
+    expect(post).toHaveBeenCalledWith({ source: "vo-console", command: "page", value: "video" }, window.location.origin);
+    await user.click(screen.getByRole("button", { name: /Качество связи: Отлично, 24 мс/ }));
+    expect(screen.getByText("Через ретранслятор")).toBeInTheDocument();
   });
 
   it("ends the session through the confirmation dialog", async () => {

@@ -134,3 +134,19 @@ describe("unassigned devices", () => {
     expect(add).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("подсказка организации", () => {
+  it("предлагает клиента по похожему имени и привязывает одной кнопкой", async () => {
+    const base = createMockApi(() => FIXED_NOW);
+    const extra = { id: "u-9", engineId: "620 499 001", name: "ACC-PC03", user: "Бухгалтер", os: "Windows 11 Pro", online: true, lastSeen: FIXED_NOW };
+    const api = { ...base, listUnassigned: async () => [...(await base.listUnassigned()), extra] };
+    const assign = vi.spyOn(api, "assignDevice");
+    const { user, list } = await openPage(api);
+    const row = (await within(list).findByText("ACC-PC03")).closest("tr") as HTMLElement;
+    expect(row).toHaveTextContent("имя похоже на ACC-PC01, ACC-PC02");
+    await user.click(within(row).getByRole("button", { name: "Привязать к ООО «Пример»" }));
+    expect(assign).toHaveBeenCalledWith("u-9", { organizationId: "org-1", groupId: undefined });
+    const plain = within(list).getByText("DESKTOP-7K2M").closest("tr") as HTMLElement;
+    expect(within(plain).queryByText(/Подсказка/)).not.toBeInTheDocument();
+  });
+});

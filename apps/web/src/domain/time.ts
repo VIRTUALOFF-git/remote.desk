@@ -18,4 +18,11 @@ export function greeting(hour: number): string {
   return "Добрый вечер";
 }
 
+/** Тот же календарный месяц (по местному времени). */
+export function sameMonth(at: number, now: number): boolean {
+  const a = new Date(at);
+  const b = new Date(now);
+  return a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear();
+}
+
 export const pad2 = (value: number): string => String(value).padStart(2, "0");

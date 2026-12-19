@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useLoad } from "../api/ApiContext";
 import { FLAG_LABELS, filterSessions, matchesView, type SessionView, formatDuration, sessionFlags, sessionStats, sessionsToCsv, whenLabel, type SessionRecord } from "../domain/sessions";
 import { useOrg } from "../layout/OrgContext";
+import { sameMonth } from "../domain/time";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { FilterPills } from "../ui/FilterPills";
@@ -14,7 +16,6 @@ import { SortHeader, useSort } from "../ui/SortHeader";
 
 const MONTH = "month";
 
-const sameMonth = (at: number, now: number) => new Date(at).getMonth() === new Date(now).getMonth() && new Date(at).getFullYear() === new Date(now).getFullYear();
 
 /** Скачивает CSV: с BOM, чтобы Excel понял русские буквы. */
 function downloadCsv(csv: string, name: string): void {
@@ -73,13 +74,18 @@ const SESSION_SORT: SortAccessors<SessionRecord, SessionSortKey> = {
   duration: (s) => s.durationMin,
 };
 
+const VIEWS: readonly SessionView[] = ["all", "today", "attention", "no-ticket"];
+const toView = (value: string | null): SessionView => VIEWS.find((v) => v === value) ?? "all";
+
 function SessionsView({ sessions, now }: { sessions: SessionRecord[]; now: number }) {
   const [org, setOrg] = useOrg();
   const [engineer, setEngineer] = useState("");
   const [period, setPeriod] = useState(MONTH);
   const [watching, setWatching] = useState<string | null>(null);
   const [status, setStatus] = useState("");
-  const [view, setView] = useState<SessionView>("all");
+  // С Главной можно прийти сразу на нужный отбор: /sessions?view=no-ticket.
+  const [params] = useSearchParams();
+  const [view, setView] = useState<SessionView>(() => toView(params.get("view")));
 
   const engineers = useMemo(() => [...new Set(sessions.map((s) => s.engineer))].sort(), [sessions]);
   const orgs = useMemo(() => [...new Set(sessions.map((s) => s.org))].sort(), [sessions]);

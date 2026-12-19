@@ -20,6 +20,8 @@ describe("consent settings for clients", () => {
     const api = createMockApi(() => FIXED_NOW);
     renderWithApi(<App />, { api, route: "/policies" });
     const card = await consentCard();
+    expect(await within(card).findByRole("list", { name: "Клиенты" })).toBeInTheDocument();
+    await user.click(await within(card).findByRole("button", { name: /^Тест-Маркет/ }));
     const client = await within(card).findByRole("group", { name: "Тест-Маркет" });
     const toggle = within(client).getByRole("switch", { name: "Спрашивать разрешение у пользователя ПК" });
     expect(toggle).toHaveAttribute("aria-checked", "false");
@@ -56,6 +58,8 @@ describe("consent settings for clients", () => {
 describe("consent rule of a device", () => {
   async function openCard(api = createMockApi(() => FIXED_NOW)) {
     renderWithApi(<App />, { api, route: "/devices" });
+    const list = await screen.findByRole("region", { name: "Список устройств" });
+    await userEvent.click(await within(list).findByRole("button", { name: /^SRV-1C ID/ }));
     const card = await screen.findByRole("complementary", { name: "Карточка устройства" });
     return within(card).findByRole("group", { name: "Разрешение пользователя ПК" });
   }

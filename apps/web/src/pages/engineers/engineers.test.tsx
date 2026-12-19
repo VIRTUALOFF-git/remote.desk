@@ -129,3 +129,28 @@ describe("engineers", () => {
     expect(create).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("карточка инженера", () => {
+  it("открывается по щелчку и показывает права роли, как в сервисе", async () => {
+    const { user, list, api } = await openPage();
+    expect(screen.queryByRole("complementary", { name: "Карточка инженера" })).not.toBeInTheDocument();
+    await user.click(within(list).getByRole("button", { name: /^Мария Т\./ }));
+    const card = await screen.findByRole("complementary", { name: "Карточка инженера" });
+    const rights = within(card).getByRole("list", { name: "Права роли" });
+    const item = (text: string) => within(rights).getByText(text).closest("li") as HTMLElement;
+    expect(within(item("Подключаться без присмотра")).getByLabelText("можно")).toBeInTheDocument();
+    expect(within(item("Заводить инженеров и менять роли")).getByLabelText("нельзя")).toBeInTheDocument();
+    const update = vi.spyOn(api, "updateEngineer");
+    await user.click(within(card).getByRole("button", { name: /^Роль/ }));
+    await user.click(await within(card).findByRole("option", { name: "Инженер" }));
+    expect(update).toHaveBeenCalledWith("e-2", { role: "engineer" });
+    await user.click(within(card).getByRole("button", { name: "Закрыть карточку" }));
+    expect(screen.queryByRole("complementary", { name: "Карточка инженера" })).not.toBeInTheDocument();
+  });
+
+  it("фильтрует выключенных", async () => {
+    const { user, list } = await openPage();
+    await user.click(screen.getByRole("button", { name: /^Выключены/ }));
+    expect(within(list).queryByText("Мария Т.")).not.toBeInTheDocument();
+  });
+});

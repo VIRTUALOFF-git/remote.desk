@@ -102,7 +102,8 @@ describe("home", () => {
     const user = userEvent.setup();
     const openViewer = vi.fn();
     renderWithApi(<HomePage now={FIXED_NOW} openViewer={openViewer} />);
-    await user.type(await screen.findByLabelText("Подключиться"), "555 666 777");
+    await user.click(await screen.findByRole("button", { name: "По ID и паролю" }));
+    await user.type(screen.getByLabelText("Подключиться"), "555 666 777");
     await user.type(screen.getByLabelText("Пароль"), "ab12cd");
     await user.click(screen.getByRole("button", { name: "Подключиться" }));
     expect(openViewer).toHaveBeenCalledWith({ id: "555666777", password: "ab12cd" });
@@ -128,7 +129,7 @@ describe("home", () => {
     await vi.waitFor(() => expect(openViewer).toHaveBeenCalledTimes(1));
     expect(openViewer.mock.calls[0][0]).toEqual({ id: "184220517", password: expect.stringMatching(/^invite:[2-9A-HJ-NP-Z]{8}$/) });
     expect(container.innerHTML).not.toContain("invite:");
-    expect(screen.getByLabelText("Пароль")).toHaveValue("");
+    expect(screen.queryByLabelText("Пароль")).not.toBeInTheDocument();
   });
 
   it("сервис отказал (403) — просит пароль и подключает по нему", async () => {
@@ -160,14 +161,19 @@ describe("home", () => {
     expect(openViewer).not.toHaveBeenCalled();
   });
 
-  it("explains why a PC name or client code cannot be used yet", async () => {
+  it("ищет ПК по имени в списке и подсказывает, если такого нет", async () => {
     const user = userEvent.setup();
     const openViewer = vi.fn();
     renderWithApi(<HomePage now={FIXED_NOW} openViewer={openViewer} />);
     const field = await screen.findByLabelText("Подключиться");
 
-    await user.type(field, "ACC-PC01{Enter}");
-    expect(screen.getByRole("status")).toHaveTextContent(/по имени/);
+    await user.type(field, "SRV");
+    const list = screen.getByRole("list", { name: "Подходящие компьютеры" });
+    expect(within(list).getByRole("button", { name: /SRV-1C/ })).toBeEnabled();
+
+    await user.clear(field);
+    await user.type(field, "НЕТ-ТАКОГО{Enter}");
+    expect(screen.getByRole("status")).toHaveTextContent(/нет в списке/);
 
     await user.clear(field);
     await user.type(field, "482913{Enter}");
@@ -178,6 +184,33 @@ describe("home", () => {
     expect(screen.getByRole("status")).toHaveTextContent(/Введите ID/);
 
     expect(openViewer).not.toHaveBeenCalled();
+  });
+
+  it("показывает недавние ПК, плитки дня и способ «Код для клиента»", async () => {
+    const user = userEvent.setup();
+    renderWithApi(<HomePage now={FIXED_NOW} />);
+    expect(await screen.findByText("Недавние:")).toBeInTheDocument();
+    expect(screen.getByText("Ушло в заявки сегодня")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "привязать" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Код для клиента" }));
+    expect(screen.getByRole("button", { name: "Код для клиента" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Перейти к коду" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Подключиться")).toHaveAttribute("placeholder", "Номер заявки (можно пусто)");
+    expect(screen.queryByText("Недавние:")).not.toBeInTheDocument();
+  });
+
+  it("передаёт номер заявки в «Быстрое подключение»", async () => {
+    const user = userEvent.setup();
+    renderWithApi(<App />, { route: "/" });
+    await user.click(await screen.findByRole("button", { name: "Код для клиента" }));
+    await user.type(screen.getByLabelText("Подключиться"), "10495{Enter}");
+    expect(await screen.findByPlaceholderText("Номер заявки")).toHaveValue("10495");
+  });
+
+  it("открывается, даже если список ПК не загрузился", async () => {
+    renderWithApi(<HomePage now={FIXED_NOW} />, { api: failingApi("listDevices") });
+    expect(await screen.findByRole("heading", { name: /Добрый день, Иван/ })).toBeInTheDocument();
+    expect(screen.queryByText("Недавние:")).not.toBeInTheDocument();
   });
 
   it("shows an error instead of an empty page when loading fails", async () => {

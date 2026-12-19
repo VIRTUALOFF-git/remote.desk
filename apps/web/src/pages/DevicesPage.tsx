@@ -98,7 +98,7 @@ function DeviceSessionsTab({ device }: { device: DeviceDetails }) {
   );
 }
 
-function DeviceCardBody({ device }: { device: DeviceDetails }) {
+function DeviceCardBody({ device, onClose }: { device: DeviceDetails; onClose: () => void }) {
   const navigate = useNavigate();
   const [dialog, setDialog] = useState<CardDialog>(null);
   const [tab, setTab] = useState<CardTab>("details");
@@ -110,6 +110,7 @@ function DeviceCardBody({ device }: { device: DeviceDetails }) {
   const minutes = device.recent.reduce((sum, s) => sum + s.durationMin, 0);
   return (
     <QuickPanel
+      onClose={onClose}
       icon={MonitorIcon}
       code={`ID ${device.id}`}
       title={device.name}
@@ -160,14 +161,14 @@ function DeviceCardBody({ device }: { device: DeviceDetails }) {
   );
 }
 
-function DeviceCard({ id }: { id: string }) {
+function DeviceCard({ id, onClose }: { id: string; onClose: () => void }) {
   const version = useDevicesVersion();
   const state = useLoad((api) => api.getDevice(id), [id, version]);
   // Рамка карточки одна и та же, пока данные грузятся и после: меняется только содержимое.
   return (
     <aside aria-label="Карточка устройства" className={PANEL_SLOT}>
       {state.status === "ready" ? (
-        <DeviceCardBody key={id} device={state.data} />
+        <DeviceCardBody key={id} device={state.data} onClose={onClose} />
       ) : (
         <div className="rounded-xl border border-line bg-white p-4 shadow-card">
           <StateView state={state}>{() => null}</StateView>
@@ -266,7 +267,7 @@ interface TableProps {
   readonly now: number;
   /** Выбор хранит страница: после правки список перечитывается, а карточка остаётся той же. */
   readonly selectedId: string | null;
-  readonly onSelect: (id: string) => void;
+  readonly onSelect: (id: string | null) => void;
 }
 
 function DeviceTable({ devices, now, selectedId, onSelect: setSelectedId }: TableProps) {
@@ -283,8 +284,8 @@ function DeviceTable({ devices, now, selectedId, onSelect: setSelectedId }: Tabl
   const beforeStatus = filterDevices(devices, { org, team, unattendedOnly, query });
   const counts = countByStatus(beforeStatus);
   const shown = sortRows(filterDevices(beforeStatus, { status }), sort, DEVICE_SORT);
-  // Выбранный ПК удалили или скрыли фильтром — показываем первый из списка.
-  const selected = shown.some((d) => d.id === selectedId) ? selectedId : (shown[0]?.id ?? null);
+  // Карточка открывается только щелчком; выбранный ПК удалили или скрыли фильтром — карточку прячем.
+  const selected = shown.some((d) => d.id === selectedId) ? selectedId : null;
 
   return (
     <div className="flex flex-wrap items-start gap-5">
@@ -342,15 +343,7 @@ function DeviceTable({ devices, now, selectedId, onSelect: setSelectedId }: Tabl
         </div>
         {shown.length === 0 && <p className="py-6 text-center text-sm text-ink-muted">Ничего не найдено</p>}
       </section>
-      {selected ? (
-        <DeviceCard id={selected} />
-      ) : (
-        <aside className="max-w-[420px] flex-[1_1_340px]">
-          <Card>
-            <p className="text-sm text-ink-muted">Выберите компьютер в списке, чтобы увидеть подробности.</p>
-          </Card>
-        </aside>
-      )}
+      {selected && <DeviceCard id={selected} onClose={() => setSelectedId(null)} />}
     </div>
   );
 }
@@ -361,7 +354,7 @@ function SummaryTiles({ overview }: { overview: Overview }) {
   const live = overview.live.length;
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
-      <ConnectCard compact />
+      <ConnectCard />
       <Card>
         <div className="flex items-center gap-3">
           <span className="grid h-8 w-8 flex-none place-items-center rounded-[10px] bg-brand-soft text-brand" aria-hidden="true">
