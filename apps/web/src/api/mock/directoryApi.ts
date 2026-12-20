@@ -12,6 +12,8 @@ type DirectoryApi = Pick<
   RemoteApi,
   | "getProfile"
   | "login"
+  | "getAuthOptions"
+  | "loginWithDesk"
   | "logout"
   | "listEngineers"
   | "createEngineer"
@@ -52,6 +54,13 @@ export function createMockDirectory(clock: () => number, signedInAtStart: boolea
     return found;
   };
 
+  /** Учётки из деска меняются только в деске — как у сервиса. */
+  const ownEngineerById = (id: string): Engineer => {
+    const found = engineerById(id);
+    if (found.source !== "own") throw new ApiError(409, "Изменяется в Service Desk");
+    return found;
+  };
+
   const toRef = ({ id, name }: OrgRef): OrgRef => ({ id, name });
 
   const orgById = (id: string): SeedOrg => {
@@ -81,21 +90,26 @@ export function createMockDirectory(clock: () => number, signedInAtStart: boolea
     logout: async () => {
       signedIn = false;
     },
+    // В демо связки с деском нет: кнопки входа через деск не показываем.
+    getAuthOptions: async () => ({ deskLoginUrl: null }),
+    loginWithDesk: async () => {
+      throw new ApiError(503, "Вход через Service Desk не настроен");
+    },
 
     listEngineers: async () => [...engineers],
     createEngineer: async ({ login, name, role }) => {
       if (engineers.some((e) => e.login === login)) throw new ApiError(409, "Такой логин уже есть");
-      const engineer: Engineer = { id: `e-${engineers.length + 1}`, login, name, role, active: true, createdAt: clock() };
+      const engineer: Engineer = { id: `e-${engineers.length + 1}`, login, name, role, active: true, createdAt: clock(), source: "own" };
       engineers = [...engineers, engineer];
       return engineer;
     },
     updateEngineer: async (id, change) => {
-      const updated = { ...engineerById(id), ...change };
+      const updated = { ...ownEngineerById(id), ...change };
       engineers = engineers.map((e) => (e.id === id ? updated : e));
       return updated;
     },
     setEngineerPassword: async (id) => {
-      engineerById(id);
+      ownEngineerById(id);
     },
 
     listOrganizations: async () => orgs.map(toRef),

@@ -22,8 +22,8 @@ describe("profile and engineers", () => {
   });
 
   it("converts an engineer with the creation time", () => {
-    expect(toEngineer({ id: "e1", login: "ivan", name: "Иван", role: "senior", active: false, createdAt: iso(NOW) })).toEqual({
-      id: "e1", login: "ivan", name: "Иван", role: "senior", active: false, createdAt: NOW,
+    expect(toEngineer({ id: "e1", login: "ivan", name: "Иван", role: "senior", active: false, createdAt: iso(NOW), source: "own" })).toEqual({
+      id: "e1", login: "ivan", name: "Иван", role: "senior", active: false, createdAt: NOW, source: "own",
     });
   });
 });

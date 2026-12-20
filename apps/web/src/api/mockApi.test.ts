@@ -22,6 +22,13 @@ describe("mockApi: sign-in", () => {
     for (let i = 0; i < 5; i += 1) await expect(mock.login("demo", "short")).rejects.toMatchObject({ status: 401, message: "Неверный логин или пароль" });
     await expect(mock.login("demo", "any-long-password")).rejects.toMatchObject({ status: 429 });
   });
+
+  it("has no Service Desk sign-in in the demo", async () => {
+    const mock = api(false);
+    await expect(mock.getAuthOptions()).resolves.toEqual({ deskLoginUrl: null });
+    await expect(mock.loginWithDesk("any-ticket")).rejects.toMatchObject({ status: 503, message: "Вход через Service Desk не настроен" });
+    await expect(mock.getProfile()).rejects.toMatchObject({ status: 401 });
+  });
 });
 
 describe("mockApi: engineers", () => {
@@ -35,6 +42,16 @@ describe("mockApi: engineers", () => {
     await expect(mock.setEngineerPassword(added.id, "other-password")).resolves.toBeUndefined();
     await expect(mock.updateEngineer("nobody", { active: true })).rejects.toMatchObject({ status: 404 });
     await expect(mock.setEngineerPassword("nobody", "x")).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("refuses to change an engineer that comes from Service Desk", async () => {
+    const mock = api();
+    const engineers = await mock.listEngineers();
+    const fromDesk = engineers.find((e) => e.source === "service-desk");
+    expect(fromDesk).toBeDefined();
+    expect(engineers.filter((e) => e.source === "own").length).toBeGreaterThan(0);
+    await expect(mock.updateEngineer(fromDesk!.id, { active: false })).rejects.toMatchObject({ status: 409, message: "Изменяется в Service Desk" });
+    await expect(mock.setEngineerPassword(fromDesk!.id, "other-password")).rejects.toMatchObject({ status: 409 });
   });
 });
 

@@ -50,6 +50,22 @@ describe("httpApi: sign-in and profile", () => {
     ]);
   });
 
+  it("reads the desk sign-in link from /auth/options", async () => {
+    const { api } = fakeServer({ "GET /auth/options": { deskLoginUrl: "https://desk.example.test/remote-login" } });
+    await expect(api.getAuthOptions()).resolves.toEqual({ deskLoginUrl: "https://desk.example.test/remote-login" });
+  });
+
+  it("has no desk sign-in link when the service does not give one", async () => {
+    const { api } = fakeServer({ "GET /auth/options": { deskLoginUrl: null } });
+    await expect(api.getAuthOptions()).resolves.toEqual({ deskLoginUrl: null });
+  });
+
+  it("signs in with a Service Desk ticket", async () => {
+    const { api, calls } = fakeServer({ "POST /auth/desk": ME });
+    await expect(api.loginWithDesk("ticket-value")).resolves.toMatchObject({ login: "ivan", firstName: "Иван" });
+    expect(calls.map((c) => [c.method, c.url, c.body])).toEqual([["POST", "/api/auth/desk", { ticket: "ticket-value" }]]);
+  });
+
   it("reports 401 to the console", async () => {
     const { api, onUnauthorized } = fakeServer({ "GET /auth/me": () => ({ status: 401 }) });
     await expect(api.getProfile()).rejects.toMatchObject({ status: 401 });
@@ -87,7 +103,7 @@ describe("httpApi: sign-in and profile", () => {
 });
 
 describe("httpApi: engineers", () => {
-  const VIEW = { ...ME, active: true, createdAt: iso(NOW) };
+  const VIEW = { ...ME, active: true, createdAt: iso(NOW), source: "own" };
 
   it("lists, creates, changes and resets the password", async () => {
     const { api, calls } = fakeServer({
@@ -96,7 +112,7 @@ describe("httpApi: engineers", () => {
       "PATCH /engineers/e2": (call: Call) => ({ data: { ...VIEW, id: "e2", ...(call.body as object) } }),
       "POST /engineers/e2/password": null,
     });
-    await expect(api.listEngineers()).resolves.toEqual([{ id: "e1", login: "ivan", name: "Иван Демо", role: "senior", active: true, createdAt: NOW }]);
+    await expect(api.listEngineers()).resolves.toEqual([{ id: "e1", login: "ivan", name: "Иван Демо", role: "senior", active: true, createdAt: NOW, source: "own" }]);
     await expect(api.createEngineer({ login: "maria", name: "Мария", role: "engineer", password: "long-enough" })).resolves.toMatchObject({ id: "e2", login: "maria" });
     await expect(api.updateEngineer("e2", { active: false })).resolves.toMatchObject({ active: false });
     await api.setEngineerPassword("e2", "another-one");
@@ -105,6 +121,11 @@ describe("httpApi: engineers", () => {
       ["PATCH", "/api/engineers/e2", { active: false }],
       ["POST", "/api/engineers/e2/password", { password: "another-one" }],
     ]);
+  });
+
+  it("marks engineers that come from Service Desk", async () => {
+    const { api } = fakeServer({ "GET /engineers": [{ ...VIEW, source: "service-desk" }] });
+    await expect(api.listEngineers()).resolves.toMatchObject([{ source: "service-desk" }]);
   });
 });
 

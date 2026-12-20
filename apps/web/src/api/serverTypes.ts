@@ -15,6 +15,11 @@ export interface ServerEngineer {
 export interface ServerEngineerView extends ServerEngineer {
   readonly active: boolean;
   readonly createdAt: string;
+  readonly source: "own" | "service-desk";
+}
+
+export interface ServerAuthOptions {
+  readonly deskLoginUrl: string | null;
 }
 
 export interface ServerOrganization {

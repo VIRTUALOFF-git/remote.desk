@@ -7,10 +7,11 @@ export const DEMO_PROFILE: Profile = { name: "Иван Демо", firstName: "И
 
 export function seedEngineers(now: number): Engineer[] {
   return [
-    { id: "e-1", login: "demo", name: "Иван Демо", role: "admin", active: true, createdAt: now - 90 * 24 * 60 * MINUTE },
-    { id: "e-2", login: "maria", name: "Мария Т.", role: "senior", active: true, createdAt: now - 60 * 24 * 60 * MINUTE },
-    { id: "e-3", login: "oleg", name: "Олег П.", role: "engineer", active: true, createdAt: now - 30 * 24 * 60 * MINUTE },
-    { id: "e-4", login: "old", name: "Пётр С.", role: "engineer", active: false, createdAt: now - 400 * 24 * 60 * MINUTE },
+    { id: "e-1", login: "demo", name: "Иван Демо", role: "admin", active: true, createdAt: now - 90 * 24 * 60 * MINUTE, source: "own" },
+    { id: "e-2", login: "maria", name: "Мария Т.", role: "senior", active: true, createdAt: now - 60 * 24 * 60 * MINUTE, source: "own" },
+    { id: "e-3", login: "oleg", name: "Олег П.", role: "engineer", active: true, createdAt: now - 30 * 24 * 60 * MINUTE, source: "own" },
+    { id: "e-4", login: "old", name: "Пётр С.", role: "engineer", active: false, createdAt: now - 400 * 24 * 60 * MINUTE, source: "own" },
+    { id: "e-5", login: "svetlana@example.test", name: "Светлана В.", role: "engineer", active: true, createdAt: now - 10 * 24 * 60 * MINUTE, source: "service-desk" },
   ];
 }
 

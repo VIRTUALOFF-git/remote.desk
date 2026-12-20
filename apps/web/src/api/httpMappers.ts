@@ -26,8 +26,8 @@ export function toProfile({ name, login, role }: ServerEngineer): Profile {
   return { name, firstName: words[0] ?? name, initials, login, role };
 }
 
-export function toEngineer({ id, login, name, role, active, createdAt }: ServerEngineerView): Engineer {
-  return { id, login, name, role, active, createdAt: time(createdAt) };
+export function toEngineer({ id, login, name, role, active, createdAt, source }: ServerEngineerView): Engineer {
+  return { id, login, name, role, active, createdAt: time(createdAt), source: source === "service-desk" ? "service-desk" : "own" };
 }
 
 /** Без присмотра — только к серверам организаций, где это разрешено правилом. */

@@ -31,6 +31,15 @@ export interface Engineer {
   readonly role: Role;
   readonly active: boolean;
   readonly createdAt: number;
+  /** own — заведён в Remote; service-desk — пришёл из деска и меняется только там. */
+  readonly source: EngineerSource;
+}
+
+export type EngineerSource = "own" | "service-desk";
+
+/** Что показать на экране входа: адрес входа через Service Desk или null, если связка не настроена. */
+export interface AuthOptions {
+  readonly deskLoginUrl: string | null;
 }
 
 export interface NewEngineer {
@@ -349,6 +358,9 @@ export interface RemoteApi {
   setSecurityOption(id: string, enabled: boolean): Promise<SecurityOption>;
 
   login(login: string, password: string): Promise<Profile>;
+  getAuthOptions(): Promise<AuthOptions>;
+  /** Вход по одноразовому пропуску из Service Desk. */
+  loginWithDesk(ticket: string): Promise<Profile>;
   logout(): Promise<void>;
 
   listEngineers(): Promise<Engineer[]>;
