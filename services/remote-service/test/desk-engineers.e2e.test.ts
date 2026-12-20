@@ -18,7 +18,7 @@ const desk = deskClient(() => h.app);
 async function deskLogin(overrides: Partial<TicketClaims>): Promise<{ cookie: string; id: string }> {
   const res = await request(server())
     .post("/api/auth/desk")
-    .set("X-Forwarded-For", `10.20.0.${(ipCounter += 1)}`)
+    .set("X-Forwarded-For", `203.0.113.${(ipCounter += 1)}`)
     .send({ ticket: signTicket(claimsAt(NOW.getTime(), overrides)) })
     .expect(200);
   return { cookie: String(res.headers["set-cookie"]?.[0] ?? "").split(";")[0], id: res.body.data.id };

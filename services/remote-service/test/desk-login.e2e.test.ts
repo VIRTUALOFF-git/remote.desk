@@ -12,7 +12,7 @@ let h: Harness;
 let ipCounter = 0;
 const server = () => h.app.getHttpServer();
 /** Каждой проверке — свой адрес: неудачи не копятся против общего ограничителя попыток. */
-const nextIp = () => `10.10.0.${(ipCounter += 1)}`;
+const nextIp = () => `198.51.100.${(ipCounter += 1)}`;
 
 const ticket = (overrides: Partial<TicketClaims> = {}) => signTicket(claimsAt(NOW.getTime(), overrides));
 const deskLogin = (value: string, ip = nextIp()) =>
