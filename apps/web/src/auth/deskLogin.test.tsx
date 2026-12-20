@@ -30,8 +30,8 @@ function LocationProbe() {
   return <output data-testid="location">{`${location.pathname}${location.hash}`}</output>;
 }
 
-describe("sign-in through Service Desk (/login/desk)", () => {
-  it("signs in with the ticket from the address, removes it and opens the console", async () => {
+describe("вход через Service Desk (/login/desk)", () => {
+  it("входит по пропуску из адреса, стирает его и открывает консоль", async () => {
     const { api, loginWithDesk } = acceptingDesk();
     renderWithApi(
       <>
@@ -46,7 +46,7 @@ describe("sign-in through Service Desk (/login/desk)", () => {
     expect(screen.getByTestId("location")).toHaveTextContent(/^\/$/);
   });
 
-  it("sends the one-time ticket only once in strict mode", async () => {
+  it("одноразовый пропуск отправляется один раз и в строгом режиме", async () => {
     const { api, loginWithDesk } = acceptingDesk();
     renderWithApi(
       <StrictMode>
@@ -58,7 +58,7 @@ describe("sign-in through Service Desk (/login/desk)", () => {
     expect(loginWithDesk).toHaveBeenCalledTimes(1);
   });
 
-  it("explains a missing ticket and offers the usual sign-in", async () => {
+  it("без пропуска объясняет ошибку и предлагает обычный вход", async () => {
     const api = signedOut();
     const loginWithDesk = vi.spyOn(api, "loginWithDesk");
     renderWithApi(<App />, { api, route: "/login/desk" });
@@ -68,7 +68,7 @@ describe("sign-in through Service Desk (/login/desk)", () => {
     expect(loginWithDesk).not.toHaveBeenCalled();
   });
 
-  it("explains a rejected ticket, removes it from the address and offers to try again from Service Desk", async () => {
+  it("отклонённый пропуск: объясняет, стирает из адреса и предлагает войти через Service Desk ещё раз", async () => {
     const api = withDeskButton();
     // Как настоящий http-клиент: 401 сообщает консоли «не вошёл».
     const loginWithDesk = vi.spyOn(api, "loginWithDesk").mockImplementation(async () => {
@@ -89,12 +89,12 @@ describe("sign-in through Service Desk (/login/desk)", () => {
     expect(loginWithDesk).toHaveBeenCalledTimes(1);
   });
 
-  it("says when sign-in through Service Desk is not set up", async () => {
+  it("сообщает, что вход через Service Desk не настроен", async () => {
     renderWithApi(<App />, { api: signedOut(), route: "/login/desk#ticket=t" });
     expect(await screen.findByRole("alert")).toHaveTextContent("Вход через Service Desk не настроен");
   });
 
-  it("goes to the usual sign-in page by the link", async () => {
+  it("ссылка ведёт на обычную страницу входа", async () => {
     const user = userEvent.setup();
     renderWithApi(<App />, { api: signedOut(), route: "/login/desk" });
     await user.click(await screen.findByRole("link", { name: "Войти по логину и паролю" }));
@@ -102,8 +102,8 @@ describe("sign-in through Service Desk (/login/desk)", () => {
   });
 });
 
-describe("Service Desk button on the sign-in page", () => {
-  it("offers to sign in through Service Desk above the password form", async () => {
+describe("кнопка Service Desk на странице входа", () => {
+  it("предлагает войти через Service Desk над формой пароля", async () => {
     renderWithApi(<App />, { api: withDeskButton(), route: "/login" });
     const form = await screen.findByRole("form", { name: "Вход в консоль" });
     const link = await within(form).findByRole("link", { name: "Войти через Service Desk" });
@@ -112,7 +112,7 @@ describe("Service Desk button on the sign-in page", () => {
     expect(link.compareDocumentPosition(within(form).getByLabelText("Логин")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("has no button when the link with Service Desk is not set up", async () => {
+  it("без настроенной связки кнопки нет", async () => {
     renderWithApi(<App />, { api: signedOut(), route: "/login" });
     await screen.findByRole("heading", { name: "Вход в консоль" });
     await screen.findByLabelText("Логин");
@@ -120,7 +120,7 @@ describe("Service Desk button on the sign-in page", () => {
     expect(screen.queryByText("или")).not.toBeInTheDocument();
   });
 
-  it("still lets the engineer sign in with a password when the options do not load", async () => {
+  it("если настройки не загрузились, вход по паролю всё равно работает", async () => {
     const api = signedOut();
     vi.spyOn(api, "getAuthOptions").mockRejectedValue(new ApiError(0, "Сервис недоступен"));
     const user = userEvent.setup();
