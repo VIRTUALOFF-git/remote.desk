@@ -22,6 +22,9 @@ test("миграции применяются и включают запрет �
     const [device] = await db.insert(schema.devices).values({ engineId: "1", name: "ПК" }).returning();
     expect(device.consentOverride).toBe("inherit");
     await expect(db.select().from(schema.directPasses)).resolves.toEqual([]);
+    // 0005: единственная строка состояния связки с Service Desk.
+    const [state] = await db.select().from(schema.integrationState);
+    expect(state).toMatchObject({ id: 1, enabled: false });
   } finally {
     await client.close();
   }

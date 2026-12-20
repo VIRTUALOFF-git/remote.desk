@@ -1,14 +1,15 @@
 import { LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
-import { useLoad } from "../api/ApiContext";
-import { ROLE_LABELS } from "../api/types";
+import { useApi, useLoad } from "../api/ApiContext";
+import { ROLE_LABELS, type Integration } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { isAdmin } from "../domain/auth";
 import { agoLabel } from "../domain/time";
 import { Logo } from "../ui/Logo";
 import { useNow } from "../ui/useNow";
 import { useDevicesVersion } from "./devicesChanged";
+import { useIntegrationVersion } from "./integrationChanged";
 import { ADMIN_NAV, MAIN_NAV, type NavItem } from "./navigation";
 
 const COLLAPSED_KEY = "remote.sidebar.collapsed";
@@ -67,14 +68,47 @@ function NavEntry({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
   );
 }
 
+/** Дольше этого без обмена связка считается потерянной. */
+const STALE_MS = 15 * 60_000;
+
+/** Как часто меню перечитывает состояние связки. */
+const REFRESH_MS = 60_000;
+
+type IntegrationState = { status: "loading" } | { status: "ready"; data: Integration } | { status: "error" };
+
+/**
+ * Состояние связки, перечитываемое раз в минуту и после включения в настройках.
+ * Меню живёт всё время работы консоли, поэтому при повторных запросах прошлые данные остаются на экране.
+ */
+function useIntegrationState(now: number): IntegrationState {
+  const api = useApi();
+  const tick = Math.floor(now / REFRESH_MS);
+  const version = useIntegrationVersion();
+  const [state, setState] = useState<IntegrationState>({ status: "loading" });
+  useEffect(() => {
+    let active = true;
+    api.getIntegration().then(
+      (data) => active && setState({ status: "ready", data }),
+      // Ошибка повторного запроса не стирает последние известные данные.
+      () => active && setState((prev) => (prev.status === "ready" ? prev : { status: "error" })),
+    );
+    return () => {
+      active = false;
+    };
+  }, [api, tick, version]);
+  return state;
+}
+
 /** Связан ли сервис с Service Desk и когда была синхронизация. */
-function IntegrationStatus({ collapsed }: { collapsed: boolean }) {
-  const now = useNow(60_000);
-  const state = useLoad((api) => api.getIntegration());
+export function IntegrationStatus({ collapsed }: { collapsed: boolean }) {
+  const now = useNow(REFRESH_MS);
+  const state = useIntegrationState(now);
   const integration = state.status === "ready" ? state.data : undefined;
-  const connected = integration?.connected ?? false;
-  const title = connected ? "Связан с Service Desk" : "Service Desk не подключён";
-  const dot = <span className={`h-2 w-2 flex-none rounded-full ${connected ? "bg-emerald-500" : "bg-gray-300"}`} aria-hidden="true" />;
+  const enabled = integration?.enabled ?? false;
+  const stale = enabled && (integration?.lastSyncAt === undefined || now - integration.lastSyncAt > STALE_MS);
+  const title = !enabled ? "Service Desk не подключён" : stale ? "Нет связи с Service Desk" : "Связан с Service Desk";
+  const dotColor = !enabled ? "bg-gray-300" : stale ? "bg-amber-500" : "bg-emerald-500";
+  const dot = <span className={`h-2 w-2 flex-none rounded-full ${dotColor}`} aria-hidden="true" />;
   if (collapsed) {
     return (
       <div className="flex justify-center py-2" title={title} aria-live="polite">
@@ -92,7 +126,7 @@ function IntegrationStatus({ collapsed }: { collapsed: boolean }) {
       <div className="pl-4 text-xs text-ink-muted">
         {state.status === "loading" && "Проверяем связь…"}
         {state.status === "error" && "Не удалось узнать состояние связи"}
-        {integration && (connected && integration.lastSyncAt ? `Синхронизация ${agoLabel(integration.lastSyncAt, now)}` : "Сервис работает сам по себе")}
+        {integration && (enabled && integration.lastSyncAt ? `Синхронизация ${agoLabel(integration.lastSyncAt, now)}` : "Сервис работает сам по себе")}
       </div>
     </div>
   );

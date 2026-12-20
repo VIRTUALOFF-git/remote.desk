@@ -56,8 +56,33 @@ describe("httpApi: sign-in and profile", () => {
     expect(onUnauthorized).toHaveBeenCalled();
   });
 
-  it("says the desk is not connected yet", async () => {
-    await expect(fakeServer({}).api.getIntegration()).resolves.toEqual({ connected: false });
+  it("reads the desk link state from /integration", async () => {
+    const state = { enabled: true, enabledAt: "2026-12-20T10:00:00.000Z", lastExchangeAt: "2026-12-20T10:05:00.000Z", lastError: null, pendingOutbox: 3 };
+    await expect(fakeServer({ "GET /integration": state }).api.getIntegration()).resolves.toEqual({
+      connected: true,
+      enabled: true,
+      lastSyncAt: Date.parse("2026-12-20T10:05:00.000Z"),
+      pendingOutbox: 3,
+    });
+  });
+
+  it("says the desk has not shown up yet when there was no exchange", async () => {
+    const state = { enabled: false, enabledAt: null, lastExchangeAt: null, lastError: "сеть недоступна", pendingOutbox: 0 };
+    const result = await fakeServer({ "GET /integration": state }).api.getIntegration();
+    expect(result).toEqual({ connected: false, enabled: false, pendingOutbox: 0, lastError: "сеть недоступна" });
+    expect(result).not.toHaveProperty("lastSyncAt");
+  });
+
+  it("enables the desk link", async () => {
+    const { api, calls } = fakeServer({ "POST /integration/enable": { removedOrganizations: 2, movedDevices: 5 } });
+    await expect(api.enableIntegration()).resolves.toEqual({ removedOrganizations: 2, movedDevices: 5 });
+    expect(calls.at(-1)).toMatchObject({ method: "POST", url: "/api/integration/enable" });
+  });
+
+  it("gives the source of each organization", async () => {
+    const { api } = fakeServer({ "GET /organizations": [ORG, { ...ORG, id: "o2", source: "service-desk" }] });
+    const list = await api.listOrgSummaries();
+    expect(list.map((o) => o.source)).toEqual(["own", "service-desk"]);
   });
 });
 
@@ -495,7 +520,7 @@ describe("httpApi: правка и удаление устройств и кли
       "PATCH /organizations/o1": (call: Call) => ({ data: { ...ORG, ...(call.body as object) } }),
       "DELETE /organizations/o1": { id: "o1", devices: 3 },
     });
-    await expect(api.listOrgSummaries()).resolves.toEqual([{ id: "o1", name: ORG.name, devices: 3, online: 1 }]);
+    await expect(api.listOrgSummaries()).resolves.toEqual([{ id: "o1", name: ORG.name, devices: 3, online: 1, source: "own" }]);
     await expect(api.renameOrganization("o1", "  Новое имя ")).resolves.toEqual({ id: "o1", name: "Новое имя" });
     await expect(api.deleteOrganization("o1")).resolves.toBe(3);
     expect(calls.slice(1).map((c) => [c.method, c.url, c.body])).toEqual([

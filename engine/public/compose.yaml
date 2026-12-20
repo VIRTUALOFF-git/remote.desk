@@ -227,6 +227,8 @@ services:
       ENGINE_SERVICE_TOKEN: "${SERVICE_PASS_TOKEN:-}"
       # Секрет HMAC для кодов быстрого подключения (не короче 32 символов).
       QUICK_CODE_SECRET: "${QUICK_CODE_SECRET:?Set QUICK_CODE_SECRET in .env}"
+      # Связка с Service Desk: SHA-256 ключа переходника (64 hex-знака). Пусто — связка не настроена.
+      DESK_INTEGRATION_KEY_HASH: "${DESK_INTEGRATION_KEY_HASH:-}"
     mem_limit: 384m
     pids_limit: 256
     logging: *logging

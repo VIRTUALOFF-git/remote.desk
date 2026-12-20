@@ -9,6 +9,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -35,7 +36,12 @@ export const organizations = pgTable("organizations", {
   /** Удалена: скрыта отовсюду, компьютеры ушли в «Неразобранные»; строка нужна истории сеансов. */
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
   createdAt: createdAt(),
-});
+}, (table) => [
+  // Клиент деска приходит по своему id. Удалённый тоже держит id: если клиент вернётся в деске, запись восстановится.
+  uniqueIndex("organizations_desk_external_uq")
+    .on(table.externalId)
+    .where(sql`${table.source} = 'service-desk'`),
+]);
 
 /** Группы устройств внутри организации. Имя уникально в пределах организации. */
 export const deviceGroups = pgTable(

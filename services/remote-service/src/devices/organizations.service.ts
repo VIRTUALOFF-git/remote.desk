@@ -2,8 +2,10 @@ import { ConflictException, Inject, Injectable, NotFoundException } from "@nestj
 import { and, asc, count, eq, gte, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
 import { deviceGroups, devices, organizations } from "../db/schema";
 import { CLOCK, type Clock, DB, type Db } from "../db/types";
+import { integrationEnabled } from "../desk-integration/integration.service";
 import { appendJournal } from "../journal/journal";
 import { isUniqueViolation } from "./db-errors";
+import { removeOrganization } from "./organization-removal";
 import { type Counts, type GroupView, NO_COUNTS, onlineSince, type OrganizationView, toOrganizationView } from "./views";
 
 export interface Actor {
@@ -19,6 +21,8 @@ export interface OrganizationChanges {
 }
 
 const ORG_NOT_FOUND = "Организация не найдена";
+const MANAGED_BY_DESK = "Клиент из Service Desk: название и удаление меняются там";
+const CREATE_IN_DESK = "Связка с Service Desk включена: новых клиентов заводят в Service Desk";
 const GROUP_NOT_FOUND = "Группа не найдена";
 /** Организация с этим id, если она не удалена. */
 const liveOrganization = (id: string): SQL => and(eq(organizations.id, id), isNull(organizations.deletedAt)) as SQL;
@@ -40,6 +44,7 @@ export class OrganizationsService {
   }
 
   async create(name: string, actor: Actor): Promise<OrganizationView> {
+    if (await integrationEnabled(this.db)) throw new ConflictException(CREATE_IN_DESK);
     const row = await this.db.transaction(async (tx) => {
       const [created] = await tx.insert(organizations).values({ name }).returning();
       await appendJournal(tx, {
@@ -60,6 +65,9 @@ export class OrganizationsService {
       // Блокируем строку: «было» для журнала согласия должно совпасть с тем, что меняем.
       const [current] = await tx.select().from(organizations).where(liveOrganization(id)).for("update").limit(1);
       if (current === undefined) throw new NotFoundException(ORG_NOT_FOUND);
+      if (current.source === "service-desk" && (changes.name !== undefined || changes.archived !== undefined)) {
+        throw new ConflictException(MANAGED_BY_DESK);
+      }
       const [updated] = await tx.update(organizations).set(changes).where(eq(organizations.id, id)).returning();
       const { askConsent, ...other } = changes;
       if (Object.values(other).some((value) => value !== undefined)) {
@@ -96,21 +104,9 @@ export class OrganizationsService {
     return this.db.transaction(async (tx) => {
       const [current] = await tx.select().from(organizations).where(liveOrganization(id)).for("update").limit(1);
       if (current === undefined) throw new NotFoundException(ORG_NOT_FOUND);
-      const moved = await tx
-        .update(devices)
-        .set({ organizationId: null, groupId: null })
-        .where(and(eq(devices.organizationId, id), isNull(devices.deletedAt)))
-        .returning({ id: devices.id });
-      await tx.update(organizations).set({ deletedAt: this.clock.now() }).where(eq(organizations.id, id));
-      await appendJournal(tx, {
-        engineerId: actor.engineerId,
-        action: "organization.deleted",
-        targetType: "organization",
-        targetId: id,
-        details: { name: current.name, devices: moved.length, deviceIds: moved.map((d) => d.id) },
-        ip: actor.ip,
-      });
-      return { id, devices: moved.length };
+      if (current.source === "service-desk") throw new ConflictException(MANAGED_BY_DESK);
+      const moved = await removeOrganization(tx, current, this.clock.now(), actor);
+      return { id, devices: moved };
     });
   }
 

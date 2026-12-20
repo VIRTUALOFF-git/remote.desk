@@ -11,7 +11,10 @@ import { SessionsPage } from "./pages/SessionsPage";
 
 describe("console shell", () => {
   it("shows the menu, the desk status and the home page", async () => {
-    renderWithApi(<App />);
+    const api = createMockApi(() => FIXED_NOW);
+    // Меню сверяет время обмена с настоящими часами, поэтому «свежий обмен» считаем от них.
+    vi.spyOn(api, "getIntegration").mockResolvedValue({ connected: true, enabled: true, lastSyncAt: Date.now() - 2 * 60_000, pendingOutbox: 0 });
+    renderWithApi(<App />, { api });
     const nav = await screen.findByRole("navigation", { name: "Разделы" });
     expect(within(nav).getByRole("link", { name: "Главная" })).toHaveAttribute("aria-current", "page");
     expect(await screen.findByText("Идут сейчас")).toBeInTheDocument();

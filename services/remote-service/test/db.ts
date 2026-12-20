@@ -42,5 +42,7 @@ export async function createTestDb(): Promise<TestDb> {
   const { apply } = await pushSchema(schema, db as never);
   await apply();
   await applyJournalGuard(db);
+  // В боевой базе эту строку создаёт миграция 0005; pushSchema миграции не применяет.
+  await db.insert(schema.integrationState).values({ id: 1 });
   return { db, close: () => client.close() };
 }

@@ -36,6 +36,13 @@
       "when": 1797515977901,
       "tag": "0004_one_time_program",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797761244308,
+      "tag": "0005_desk_integration",
+      "breakpoints": true
     }
   ]
 }

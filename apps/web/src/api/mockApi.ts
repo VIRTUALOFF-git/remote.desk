@@ -57,7 +57,8 @@ export function createMockApi(clock: () => number = Date.now, { signedIn = true 
 
   return {
     ...directory,
-    getIntegration: async () => ({ connected: true, lastSyncAt: clock() - 2 * MINUTE }),
+    getIntegration: async () => ({ connected: true, enabled: true, lastSyncAt: clock() - 2 * MINUTE, pendingOutbox: 0 }),
+    enableIntegration: async () => ({ removedOrganizations: 0, movedDevices: 0 }),
     getOverview: async () => overviewAt(clock(), devicesAt(clock())),
     listDevices: async () => devicesNow().map(toDevice),
     updateDevice: async (deviceId, edit) => {

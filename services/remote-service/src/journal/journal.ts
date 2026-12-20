@@ -13,6 +13,7 @@ export type JournalAction =
   | "organization.updated"
   | "organization.consent_changed"
   | "organization.deleted"
+  | "integration.enabled"
   | "group.created"
   | "group.updated"
   | "device.created"

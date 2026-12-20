@@ -1,6 +1,12 @@
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useApi, useLoad } from "../../api/ApiContext";
+import { ApiError } from "../../api/http";
+import { useOptionalAuth } from "../../auth/AuthContext";
+import { agoLabel } from "../../domain/time";
+import { isAdmin } from "../../domain/auth";
+import { ConfirmModal } from "../../ui/ConfirmModal";
+import { useNow } from "../../ui/useNow";
 import type { Cell, SecurityOption, ServerStatus, Settings } from "../../api/types";
 import { routeShare, versionGroups } from "../../domain/settings";
 import { SETTINGS_SECTIONS, isSettingsSection, settingsPath, type SettingsSection } from "../../layout/navigation";
@@ -14,6 +20,7 @@ import { NEEDS_SERVICE } from "../common";
 import { AppearanceCard } from "./AppearanceCard";
 import { ConsentCard } from "./ConsentCard";
 import { PageTitle } from "../../layout/PageTitle";
+import { announceIntegrationChanged } from "../../layout/integrationChanged";
 
 function CellText({ cell }: { cell: Cell }) {
   if (!cell.tone) return <span>{cell.text}</span>;
@@ -230,23 +237,87 @@ function TabContent({ tab, settings }: { tab: SettingsSection; settings: Setting
   }
 }
 
-/** Связь с Service Desk: сейчас только состояние, подключение — следующим шагом. */
-function Integrations() {
-  const state = useLoad((api) => api.getIntegration());
+/** Окно с предупреждением перед включением связки: ручные организации исчезнут. */
+interface EnableIntegrationModalProps {
+  readonly onClose: () => void;
+  readonly onEnabled: (result: { removedOrganizations: number; movedDevices: number }) => void;
+  /** Сервис ответил 409: связку уже включил кто-то другой. */
+  readonly onAlreadyEnabled: () => void;
+}
+
+function EnableIntegrationModal({ onClose, onEnabled, onAlreadyEnabled }: EnableIntegrationModalProps) {
+  const api = useApi();
+  const confirm = async () => {
+    try {
+      onEnabled(await api.enableIntegration());
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.status === 409) return onAlreadyEnabled();
+      throw failure;
+    }
+  };
   return (
-    <Card title="Service Desk">
+    <ConfirmModal title="Включить связку с Service Desk?" confirmLabel="Включить" busyLabel="Включаем…" onClose={onClose} onConfirm={confirm}>
+      <p>
+        Организации, заведённые вручную, будут удалены. Их компьютеры перейдут в «Неразобранные», история сеансов сохранится. Дальше клиенты берутся только
+        из Service Desk. Выключить связку можно только на сервере.
+      </p>
+    </ConfirmModal>
+  );
+}
+
+/** Связь с Service Desk: состояние и включение связки (только администратор). */
+function Integrations() {
+  const now = useNow(60_000);
+  const canEnable = isAdmin(useOptionalAuth()?.profile);
+  const [version, setVersion] = useState(0);
+  const [asking, setAsking] = useState(false);
+  const [notice, setNotice] = useState("");
+  const state = useLoad((api) => api.getIntegration(), [version]);
+
+  /** Окно закрывается, состояние перечитывается здесь и в меню. */
+  const finish = (text: string) => {
+    setAsking(false);
+    setNotice(text);
+    setVersion((v) => v + 1);
+    announceIntegrationChanged();
+  };
+  const enabled = (result: { removedOrganizations: number; movedDevices: number }) =>
+    finish(`Связка включена. Удалено организаций: ${result.removedOrganizations}, компьютеров в «Неразобранных»: ${result.movedDevices}`);
+
+  return (
+    <Card title="Service Desk" label="Service Desk">
+      {notice && (
+        <p role="status" className="rounded-control border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+          {notice}
+        </p>
+      )}
       <StateView state={state}>
         {(integration) => (
-          <p className="text-[13px] leading-relaxed text-ink-muted">
-            {integration.connected
-              ? "Связан: клиенты и оборудование берутся из Service Desk, итоги сеансов уходят туда же."
-              : "Не подключён — сервис работает сам по себе, итоги сеансов копятся в очереди."}
-          </p>
+          <>
+            <ul className="flex flex-col gap-1 text-[13px] leading-relaxed text-ink-muted">
+              <li>{integration.enabled ? "Связка: включена" : "Связка: не включена"}</li>
+              <li>
+                {integration.lastSyncAt !== undefined
+                  ? `Последний обмен: ${agoLabel(integration.lastSyncAt, now)}`
+                  : "Переходник деска ещё не выходил на связь"}
+              </li>
+              <li>Ждут отправки в деск: {integration.pendingOutbox}</li>
+            </ul>
+            {integration.lastError && <p className="text-[13px] text-red-700">Ошибка переходника: {integration.lastError}</p>}
+            {canEnable && !integration.enabled && integration.connected && (
+              <Button variant="primary" className="self-start" onClick={() => setAsking(true)}>
+                Включить связку с Service Desk
+              </Button>
+            )}
+            {canEnable && !integration.enabled && !integration.connected && (
+              <p className="text-[13px] text-ink-muted">Кнопка включения появится, когда переходник Service Desk выйдет на связь</p>
+            )}
+          </>
         )}
       </StateView>
-      <Button className="self-start" disabled title={NEEDS_SERVICE}>
-        Настроить подключение
-      </Button>
+      {asking && (
+        <EnableIntegrationModal onClose={() => setAsking(false)} onEnabled={enabled} onAlreadyEnabled={() => finish("Связка с Service Desk уже включена")} />
+      )}
     </Card>
   );
 }

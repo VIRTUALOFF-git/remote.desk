@@ -3,7 +3,7 @@ import { createQuickCode } from "../../domain/quickCode";
 import { ApiError, errorText } from "../http";
 import type { Engineer, OrgRef, RemoteApi, UnassignedDevice } from "../types";
 import { devicesAt } from "./devices";
-import { DEMO_PROFILE, SEED_ORGS, seedEngineers, seedJournal, seedUnassigned } from "./directory";
+import { DEMO_PROFILE, SEED_ORGS, type SeedOrg, seedEngineers, seedJournal, seedUnassigned } from "./directory";
 
 const MAX_LOGIN_FAILURES = 5;
 const MIN_DEMO_PASSWORD = 8;
@@ -41,7 +41,7 @@ export function createMockDirectory(clock: () => number, signedInAtStart: boolea
   let signedIn = signedInAtStart;
   let failures = 0;
   let engineers: readonly Engineer[] = seedEngineers(clock());
-  let orgs: readonly OrgRef[] = SEED_ORGS;
+  let orgs: readonly SeedOrg[] = SEED_ORGS;
   let unassigned: readonly UnassignedDevice[] = seedUnassigned(clock());
   let added: readonly string[] = [];
   let issued = 0;
@@ -52,7 +52,9 @@ export function createMockDirectory(clock: () => number, signedInAtStart: boolea
     return found;
   };
 
-  const orgById = (id: string): OrgRef => {
+  const toRef = ({ id, name }: OrgRef): OrgRef => ({ id, name });
+
+  const orgById = (id: string): SeedOrg => {
     const found = orgs.find((o) => o.id === id);
     if (!found) throw new ApiError(404, "Организация не найдена");
     return found;
@@ -96,14 +98,14 @@ export function createMockDirectory(clock: () => number, signedInAtStart: boolea
       engineerById(id);
     },
 
-    listOrganizations: async () => [...orgs],
+    listOrganizations: async () => orgs.map(toRef),
     createOrganization: async (raw) => {
       const name = raw.trim();
       if (!name) throw new ApiError(400, "Введите название организации");
       if (orgs.some((o) => o.name === name)) throw new ApiError(409, "Такая организация уже есть");
-      const org = { id: `org-${orgs.length + 1}`, name };
+      const org: SeedOrg = { id: `org-${orgs.length + 1}`, name, source: "own" };
       orgs = [...orgs, org];
-      return org;
+      return toRef(org);
     },
     listGroups: async (organizationId) => {
       const org = orgs.find((o) => o.id === organizationId);
@@ -121,7 +123,7 @@ export function createMockDirectory(clock: () => number, signedInAtStart: boolea
       if (!name) throw new ApiError(400, "Введите название организации");
       const renamed = { ...orgById(id), name };
       orgs = orgs.map((o) => (o.id === id ? renamed : o));
-      return renamed;
+      return toRef(renamed);
     },
     deleteOrganization: async (id) => {
       const org = orgById(id);

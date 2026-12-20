@@ -139,6 +139,9 @@ function OrgTable({ orgs, devices, sessions, now, selectedId, onSelect, onRename
                   <button type="button" aria-pressed={selected} className="whitespace-nowrap text-left font-semibold">
                     {org.name}
                   </button>
+                  {org.source === "service-desk" && (
+                    <span className="ml-2 whitespace-nowrap rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-ink-muted">из Service Desk</span>
+                  )}
                 </td>
                 <td className="whitespace-nowrap text-[13px] text-ink-muted">
                   {computers(org.devices)} · в сети {org.online}
@@ -151,6 +154,11 @@ function OrgTable({ orgs, devices, sessions, now, selectedId, onSelect, onRename
                 </td>
                 <td className="tabular-nums">{monthly.get(org.id) ?? 0}</td>
                 <td className="py-2 pr-4">
+                  {org.source === "service-desk" ? (
+                    <div className="text-right">
+                      <span className="whitespace-nowrap text-[12px] text-ink-muted">Изменяется в Service Desk</span>
+                    </div>
+                  ) : (
                   <div className="flex justify-end gap-2">
                     <Button className="min-h-[34px]" aria-label={`Переименовать: ${org.name}`} onClick={() => onRename(org)}>
                       Переименовать
@@ -159,6 +167,7 @@ function OrgTable({ orgs, devices, sessions, now, selectedId, onSelect, onRename
                       Удалить
                     </Button>
                   </div>
+                  )}
                 </td>
               </tr>
             );
@@ -182,6 +191,11 @@ export function OrganizationsPage({ now }: { now?: number }) {
     [version],
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [integrationVersion, setIntegrationVersion] = useState(0);
+  const integration = useLoad((api) => api.getIntegration(), [integrationVersion]);
+  const deskOwnsOrganizations = integration.status === "ready" && integration.data.enabled;
+  // Пока не знаем, включена ли связка, ручное создание не предлагаем: при связке клиентов заводят в деске.
+  const canCreate = integration.status === "ready" && !integration.data.enabled;
   const [dialog, setDialog] = useState<Dialog>(null);
   const [notice, setNotice] = useState("");
 
@@ -195,13 +209,23 @@ export function OrganizationsPage({ now }: { now?: number }) {
     <>
       <PageTitle
         title="Организации"
-        subtitle="Клиенты, к которым привязаны компьютеры."
+        subtitle={deskOwnsOrganizations ? "Клиенты из Service Desk. Новых клиентов заводят в деске." : "Клиенты, к которым привязаны компьютеры."}
         actions={
-          <Button variant="primary" onClick={() => setDialog({ kind: "new" })}>
-            Новая организация
-          </Button>
+          canCreate ? (
+            <Button variant="primary" onClick={() => setDialog({ kind: "new" })}>
+              Новая организация
+            </Button>
+          ) : undefined
         }
       />
+      {integration.status === "error" && (
+        <p className="flex flex-wrap items-center gap-3 rounded-control border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          Не удалось узнать состояние связки с Service Desk
+          <Button className="min-h-[30px]" onClick={() => setIntegrationVersion((v) => v + 1)}>
+            Повторить
+          </Button>
+        </p>
+      )}
       {notice && (
         <p role="status" className="rounded-control border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
           {notice}

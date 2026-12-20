@@ -66,6 +66,23 @@ describe("mockApi: organizations and unassigned devices", () => {
     await expect(mock.createOrganization(" ")).rejects.toMatchObject({ status: 400 });
   });
 
+  it("в демо связка включена, поэтому все клиенты — из Service Desk", async () => {
+    const mock = api();
+    expect((await mock.getIntegration()).enabled).toBe(true);
+    const summaries = await mock.listOrgSummaries();
+    expect(summaries.length).toBeGreaterThan(0);
+    expect(summaries.every((o) => o.source === "service-desk")).toBe(true);
+    // В выпадашках клиент остаётся просто «id и название».
+    expect(Object.keys((await mock.listOrganizations())[0]).sort()).toEqual(["id", "name"]);
+  });
+
+  it("клиент, заведённый вручную, помечен своим", async () => {
+    const mock = api();
+    await mock.createOrganization("Новая");
+    const created = (await mock.listOrgSummaries()).find((o) => o.name === "Новая");
+    expect(created?.source).toBe("own");
+  });
+
   it("assigns an unassigned device", async () => {
     const mock = api();
     const [first, ...rest] = await mock.listUnassigned();

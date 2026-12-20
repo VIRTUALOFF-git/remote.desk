@@ -5,6 +5,9 @@
 # строже всего: это перебор паролей и кодов. Сам сервис тоже считает попытки (вторая защита).
 limit_req_zone $binary_remote_addr zone=vo_api:10m rate=20r/s;
 limit_req_zone $binary_remote_addr zone=vo_guess:10m rate=10r/m;
+# Переходник Service Desk — один сервер, запросов мало: отметка раз в минуту, очередь итогов
+# раз в 10 с (с подтверждением), сверка раз в 10 мин, события по мере появления — ~13 в минуту.
+limit_req_zone $binary_remote_addr zone=vo_desk:1m rate=30r/m;
 
 server {
     listen 8444 ssl;
@@ -112,6 +115,19 @@ server {
         location = /api/quick-codes/redeem {
             limit_req zone=vo_guess burst=5 nodelay;
             proxy_pass $remote_service_upstream;
+        }
+        # Переходник Service Desk: своя строгая зона вместо vo_api; тело — 64 КБ, как везде.
+        location /api/integration/desk/ {
+            limit_req zone=vo_desk burst=10 nodelay;
+            proxy_pass $remote_service_upstream;
+
+            # Полная сверка клиентов (до 5000) — одним запросом: только ей 1 МБ,
+            # как у сервиса. Зона vo_desk наследуется.
+            location = /api/integration/desk/companies/snapshot {
+                client_max_body_size 1m;
+                proxy_read_timeout 60s;
+                proxy_pass $remote_service_upstream;
+            }
         }
     }
 

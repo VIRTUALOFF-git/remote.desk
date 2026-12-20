@@ -1,4 +1,4 @@
-import { engineAdmin, enginePass, loadConfig, migrationUrl } from "./config";
+import { deskKeyHash, engineAdmin, enginePass, loadConfig, migrationUrl } from "./config";
 
 const URL = "postgres://u:p@localhost:5432/remote";
 const OWNER_URL = "postgres://owner:p@localhost:5432/remote";
@@ -121,5 +121,20 @@ describe("migrationUrl", () => {
 
   test("с отдельной строкой — под владельцем таблиц", () => {
     expect(migrationUrl(loadConfig({ ...BASE, MIGRATION_DATABASE_URL: OWNER_URL }))).toBe(OWNER_URL);
+  });
+});
+
+describe("ключ интеграции с деском", () => {
+  test("не задан — связка выключена", () => {
+    expect(deskKeyHash(loadConfig(BASE))).toBeNull();
+  });
+  test("пустая строка из compose — то же, что не задан", () => {
+    expect(deskKeyHash(loadConfig({ ...BASE, DESK_INTEGRATION_KEY_HASH: "" }))).toBeNull();
+  });
+  test("хеш приводится к нижнему регистру", () => {
+    expect(deskKeyHash(loadConfig({ ...BASE, DESK_INTEGRATION_KEY_HASH: "A".repeat(64) }))).toBe("a".repeat(64));
+  });
+  test("не 64 hex-знака — сервис не стартует", () => {
+    expect(() => loadConfig({ ...BASE, DESK_INTEGRATION_KEY_HASH: "abc" })).toThrow(/DESK_INTEGRATION_KEY_HASH/);
   });
 });

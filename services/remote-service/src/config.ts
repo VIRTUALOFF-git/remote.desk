@@ -29,6 +29,13 @@ const configSchema = z.object({
    * без секрета, который лежит только в .env, хеш перебрать нельзя.
    */
   QUICK_CODE_SECRET: z.string().min(32, "QUICK_CODE_SECRET: нужно не меньше 32 символов"),
+  /**
+   * SHA-256 ключа интеграции с Service Desk (64 hex). Сам ключ лежит только у переходника деска.
+   * Не задан — раздел /api/integration/desk выключен.
+   */
+  DESK_INTEGRATION_KEY_HASH: optional(
+    z.string().regex(/^[0-9a-fA-F]{64}$/, "DESK_INTEGRATION_KEY_HASH: нужен SHA-256 ключа, 64 hex-знака"),
+  ),
 });
 
 export type AppConfig = z.infer<typeof configSchema>;
@@ -70,4 +77,9 @@ export function enginePass(config: AppConfig): EnginePassConfig | null {
   const { ENGINE_ADMIN_URL: url, ENGINE_SERVICE_TOKEN: token } = config;
   if (url === undefined || token === undefined) return null;
   return { url: url.replace(/\/+$/, ""), token };
+}
+
+/** Хеш ключа интеграции с деском (нижний регистр); null — связка не настроена. */
+export function deskKeyHash(config: AppConfig): string | null {
+  return config.DESK_INTEGRATION_KEY_HASH?.toLowerCase() ?? null;
 }

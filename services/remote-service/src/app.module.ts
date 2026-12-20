@@ -2,6 +2,7 @@ import { type DynamicModule, Module } from "@nestjs/common";
 import type { AppConfig } from "./config";
 import { CoreModule } from "./core.module";
 import { type Clock, type Db, systemClock } from "./db/types";
+import { DeskIntegrationModule } from "./desk-integration/desk-integration.module";
 import { EngineersModule } from "./engineers/engineers.module";
 import { DevicesModule } from "./devices/devices.module";
 import { SessionsModule } from "./sessions/sessions.module";
@@ -18,6 +19,7 @@ export class AppModule {
         DevicesModule,
         // Модули областей — по одной строке: EngineersModule, DevicesModule, SessionsModule.
         SessionsModule,
+        DeskIntegrationModule,
       ],
     };
   }

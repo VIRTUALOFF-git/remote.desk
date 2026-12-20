@@ -4,6 +4,16 @@ import { fail } from "./api";
 /** Тело запроса больше этого — 413 (nginx консоли пускает не больше 64 КБ). */
 export const BODY_LIMIT = "64kb";
 
+/** Полная сверка клиентов деска приходит одним запросом — единственный путь с большим лимитом. */
+export const DESK_SNAPSHOT_PATH = "/api/integration/desk/companies/snapshot";
+
+/**
+ * Лимит тела только для сверки (в nginx консоли для неё — тоже 1 МБ). Остальной раздел
+ * деска — обычные BODY_LIMIT. Сверка на 5000 клиентов (MAX_BATCH) при ~115 байтах
+ * на клиента — около 560 КБ, с запасом.
+ */
+export const DESK_SNAPSHOT_BODY_LIMIT = "1mb";
+
 const METHODS_WITH_BODY = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 function hasBody(request: Request): boolean {

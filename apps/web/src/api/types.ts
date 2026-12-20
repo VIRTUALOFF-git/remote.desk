@@ -88,6 +88,7 @@ export interface DeviceEdit {
 export interface OrgSummary extends OrgRef {
   readonly devices: number;
   readonly online: number;
+  readonly source: Source;
 }
 
 export interface NewDevice {
@@ -151,8 +152,13 @@ export interface JournalRecord {
 
 /** Связь с Service Desk: без неё сервис работает сам по себе. */
 export interface Integration {
+  /** Переходник деска хоть раз приходил с верным ключом. */
   readonly connected: boolean;
+  /** Связка включена администратором: клиенты — только из деска. */
+  readonly enabled: boolean;
   readonly lastSyncAt?: number;
+  readonly pendingOutbox: number;
+  readonly lastError?: string;
 }
 
 export interface Organization {
@@ -328,6 +334,8 @@ export interface Settings {
 export interface RemoteApi {
   getProfile(): Promise<Profile>;
   getIntegration(): Promise<Integration>;
+  /** Включить связку с деском (только администратор). Возвращает, сколько ручных клиентов и ПК затронуто. */
+  enableIntegration(): Promise<{ removedOrganizations: number; movedDevices: number }>;
   getOverview(): Promise<Overview>;
   listDevices(): Promise<Device[]>;
   getDevice(id: string): Promise<DeviceDetails>;

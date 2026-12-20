@@ -109,9 +109,16 @@ describe("кнопки в строках списков", () => {
 });
 
 describe("экран «Организации»", () => {
-  async function openPage() {
+  async function openPage({ bridgeEnabled = false, deskClient = false } = {}) {
     const user = userEvent.setup();
     const api = createMockApi(() => FIXED_NOW);
+    const integration = await api.getIntegration();
+    vi.spyOn(api, "getIntegration").mockResolvedValue({ ...integration, enabled: bridgeEnabled });
+    // Демо-клиенты пришли из деска; здесь проверяем ручную работу, поэтому помечаем их своими (кроме первого при deskClient).
+    const realSummaries = api.listOrgSummaries;
+    vi.spyOn(api, "listOrgSummaries").mockImplementation(async () =>
+      (await realSummaries()).map((o, i) => ({ ...o, source: deskClient && i === 0 ? ("service-desk" as const) : ("own" as const) })),
+    );
     renderWithApi(<App />, { api, route: "/organizations" });
     const list = await screen.findByRole("region", { name: "Список организаций" });
     await within(list).findAllByRole("row");
@@ -170,6 +177,66 @@ describe("экран «Организации»", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("«ООО «Пример»» удалена, 3 компьютера — в «Неразобранных»");
     const fresh = await screen.findByRole("region", { name: "Список организаций" });
     expect(within(fresh).queryByText("ООО «Пример»")).not.toBeInTheDocument();
+  });
+
+  it("клиент из Service Desk — только для просмотра", async () => {
+    const { list } = await openPage({ deskClient: true });
+    const row = (await within(list).findByText("ООО «Пример»")).closest("tr") as HTMLElement;
+    expect(row).toHaveTextContent("из Service Desk");
+    expect(row).toHaveTextContent("Изменяется в Service Desk");
+    expect(within(row).queryByRole("button", { name: /Переименовать/ })).not.toBeInTheDocument();
+    expect(within(row).queryByRole("button", { name: /Удалить/ })).not.toBeInTheDocument();
+    const own = within(list).getAllByRole("row")[2];
+    expect(within(own).getByRole("button", { name: /^Переименовать: / })).toBeInTheDocument();
+    expect(within(own).getByRole("button", { name: /^Удалить: / })).toBeInTheDocument();
+  });
+
+  it("в карточке клиента из Service Desk нет «Переименовать» и «Удалить»", async () => {
+    const { user, list } = await openPage({ deskClient: true });
+    await user.click(within(list).getByRole("button", { name: "ООО «Пример»" }));
+    const card = await screen.findByRole("complementary", { name: "Карточка организации" });
+    expect(card).toHaveTextContent("Изменяется в Service Desk");
+    expect(within(card).queryByRole("button", { name: "Переименовать" })).not.toBeInTheDocument();
+    expect(within(card).queryByRole("button", { name: "Удалить" })).not.toBeInTheDocument();
+  });
+
+  it("при включённой связке нет кнопки «Новая организация»", async () => {
+    await openPage({ bridgeEnabled: true });
+    expect(await screen.findByText("Клиенты из Service Desk. Новых клиентов заводят в деске.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Новая организация" })).not.toBeInTheDocument();
+  });
+
+  it("пока состояние связки неизвестно, кнопки «Новая организация» нет", async () => {
+    const api = createMockApi(() => FIXED_NOW);
+    vi.spyOn(api, "getIntegration").mockReturnValue(new Promise(() => undefined));
+    renderWithApi(<App />, { api, route: "/organizations" });
+    const list = await screen.findByRole("region", { name: "Список организаций" });
+    await within(list).findAllByRole("row");
+    expect(screen.queryByRole("button", { name: "Новая организация" })).not.toBeInTheDocument();
+  });
+
+  it("если состояние связки не узнать, подсказывает и даёт повторить", async () => {
+    const user = userEvent.setup();
+    const api = createMockApi(() => FIXED_NOW);
+    const integration = await api.getIntegration();
+    let broken = true;
+    const load = vi
+      .spyOn(api, "getIntegration")
+      .mockImplementation(async () => (broken ? Promise.reject(new Error("сервис недоступен")) : { ...integration, enabled: false }));
+    renderWithApi(<App />, { api, route: "/organizations" });
+    const main = await screen.findByRole("main");
+    expect(await within(main).findByText("Не удалось узнать состояние связки с Service Desk")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Новая организация" })).not.toBeInTheDocument();
+    broken = false;
+    await user.click(within(main).getByRole("button", { name: "Повторить" }));
+    expect(await screen.findByRole("button", { name: "Новая организация" })).toBeInTheDocument();
+    expect(within(main).queryByText("Не удалось узнать состояние связки с Service Desk")).not.toBeInTheDocument();
+    expect(load.mock.calls.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("без связки кнопка «Новая организация» есть", async () => {
+    await openPage();
+    expect(await screen.findByRole("button", { name: "Новая организация" })).toBeInTheDocument();
   });
 
   it("создаёт новую организацию", async () => {

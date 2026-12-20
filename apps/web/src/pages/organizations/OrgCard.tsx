@@ -124,12 +124,18 @@ export function OrgCard({ org, devices, sessions, now, onClose, onRename, onDele
             <Button className="min-h-[34px]" onClick={() => openFiltered("/devices")}>
               Компьютеры
             </Button>
-            <Button className="min-h-[34px]" onClick={onRename}>
-              Переименовать
-            </Button>
-            <Button className="min-h-[34px] text-red-700" onClick={onDelete}>
-              Удалить
-            </Button>
+            {org.source === "service-desk" ? (
+              <span className="self-center text-[12px] text-ink-muted">Изменяется в Service Desk</span>
+            ) : (
+              <>
+                <Button className="min-h-[34px]" onClick={onRename}>
+                  Переименовать
+                </Button>
+                <Button className="min-h-[34px] text-red-700" onClick={onDelete}>
+                  Удалить
+                </Button>
+              </>
+            )}
           </>
         }
       >

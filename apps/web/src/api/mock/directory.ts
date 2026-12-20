@@ -1,4 +1,4 @@
-import type { Engineer, JournalRecord, OrgRef, Profile, UnassignedDevice } from "../types";
+import type { Engineer, JournalRecord, OrgRef, Profile, Source, UnassignedDevice } from "../types";
 import { MINUTE, ORGS } from "./devices";
 
 // Учётки, организации и компьютеры — придуманные (репозиторий публичный).
@@ -14,7 +14,13 @@ export function seedEngineers(now: number): Engineer[] {
   ];
 }
 
-export const SEED_ORGS: readonly OrgRef[] = Object.values(ORGS).map((name, index) => ({ id: `org-${index + 1}`, name }));
+/** Тестовый клиент и откуда он: заведён вручную или пришёл из Service Desk. */
+export interface SeedOrg extends OrgRef {
+  readonly source: Source;
+}
+
+/** В демо связка с Service Desk включена, поэтому все клиенты пришли из деска. */
+export const SEED_ORGS: readonly SeedOrg[] = Object.values(ORGS).map((name, index) => ({ id: `org-${index + 1}`, name, source: "service-desk" }));
 
 export function seedUnassigned(now: number): UnassignedDevice[] {
   return [

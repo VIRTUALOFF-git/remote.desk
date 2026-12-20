@@ -165,7 +165,17 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
 
   return {
     getProfile: async () => toProfile(await me()),
-    getIntegration: async () => ({ connected: false }),
+    getIntegration: async () => {
+      const s = await http.get<{ enabled: boolean; lastExchangeAt: string | null; lastError: string | null; pendingOutbox: number }>("/integration");
+      return {
+        connected: s.lastExchangeAt !== null,
+        enabled: s.enabled,
+        ...(s.lastExchangeAt !== null ? { lastSyncAt: Date.parse(s.lastExchangeAt) } : {}),
+        pendingOutbox: s.pendingOutbox,
+        ...(s.lastError !== null ? { lastError: s.lastError } : {}),
+      };
+    },
+    enableIntegration: async () => http.post<{ removedOrganizations: number; movedDevices: number }>("/integration/enable", {}),
 
     getOverview: async () => {
       const [deviceList, orgs, sessions, codes] = await Promise.all([
@@ -247,7 +257,7 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
     listGroups: async (organizationId) => (await http.get<ServerGroup[]>(`/organizations/${seg(organizationId)}/groups`)).map(({ id, name }) => ({ id, name })),
 
     listOrgSummaries: async () =>
-      (await organizations()).filter((o) => !o.archived).map(({ id, name, devices: count, online }) => ({ id, name, devices: count, online })),
+      (await organizations()).filter((o) => !o.archived).map(({ id, name, devices: count, online, source }) => ({ id, name, devices: count, online, source })),
     renameOrganization: async (id, name) => {
       const saved = await http.patch<ServerOrganization>(`/organizations/${seg(id)}`, { name: name.trim() });
       return { id: saved.id, name: saved.name };
