@@ -74,8 +74,9 @@ export function dropSessions(tx: DbOrTx, engineerId: string) {
 }
 
 /**
- * Не даёт оставить сервис без администратора: если цель — активный админ и изменение
- * отнимает у него права, нужен ещё хотя бы один активный админ. Строки активных админов
+ * Не даёт оставить сервис без своего администратора: если цель — активный свой админ и
+ * изменение отнимает у него права, нужен ещё хотя бы один активный свой админ. Админы из
+ * деска не считаются: при недоступном деске у Remote должен остаться аварийный вход. Строки активных админов
  * блокируются до конца транзакции, поэтому два админа, одновременно понижающие друг друга,
  * не пройдут оба.
  */
@@ -83,7 +84,8 @@ async function ensureAnotherActiveAdmin(tx: Tx, targetId: string): Promise<void>
   const admins = await tx
     .select({ id: engineers.id })
     .from(engineers)
-    .where(and(eq(engineers.role, "admin"), eq(engineers.active, true)))
+    .where(and(eq(engineers.role, "admin"), eq(engineers.active, true), eq(engineers.source, "own")))
+    .orderBy(asc(engineers.id))
     .for("update");
   const targetIsActiveAdmin = admins.some((row) => row.id === targetId);
   if (targetIsActiveAdmin && admins.length === 1) {

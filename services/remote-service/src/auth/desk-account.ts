@@ -1,6 +1,7 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { engineers } from "../db/schema";
 import type { DbOrTx } from "../db/types";
+import { dropSessions } from "../engineers/engineers.service";
 import { appendJournal } from "../journal/journal";
 import type { DeskTicketClaims } from "./desk-ticket";
 
@@ -52,7 +53,8 @@ function changesFor(row: EngineerRow, claims: DeskTicketClaims): Partial<Pick<En
 }
 
 /**
- * Учётка сотрудника деска по id в деске (sub): нет — завести, есть — обновить и включить.
+ * Учётка сотрудника деска по id в деске (sub): нет — завести, есть — обновить и включить;
+ * при смене роли прежние входы учётки обрываются.
  * Вызывать внутри транзакции, где уже взята блокировка состояния связки:
  * так два одновременных первых входа одного сотрудника не заведут две учётки.
  */
@@ -61,12 +63,15 @@ export async function upsertDeskAccount(tx: DbOrTx, claims: DeskTicketClaims): P
     .select()
     .from(engineers)
     .where(and(eq(engineers.source, "service-desk"), eq(engineers.externalId, claims.sub)))
+    .orderBy(asc(engineers.id))
     .for("update");
   if (current === undefined) return createAccount(tx, claims);
 
   const changes = changesFor(current, claims);
   if (Object.keys(changes).length === 0) return current;
   const [row] = await tx.update(engineers).set(changes).where(eq(engineers.id, current.id)).returning();
+  // Роль сменилась — прежние входы обрываются, как при сверке списка (новая сессия откроется после).
+  if (changes.role !== undefined) await dropSessions(tx, current.id);
   await appendJournal(tx, {
     engineerId: null,
     action: "engineer.updated",

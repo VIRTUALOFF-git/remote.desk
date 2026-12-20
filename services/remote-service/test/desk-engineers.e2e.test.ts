@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import request from "supertest";
 import { hashPassword } from "../src/auth/password";
-import { authSessions, engineers, journal } from "../src/db/schema";
+import { authSessions, engineers, integrationState, journal } from "../src/db/schema";
 import { deskClient, enableDirectly, type Harness, HASH, NOW, startApp } from "./desk-harness";
 import { claimsAt, PUBLIC_KEY_B64, signTicket, type TicketClaims } from "./desk-ticket-helper";
 
@@ -45,6 +45,13 @@ describe("список сотрудников из деска до включе�
   test("без ключа — 401, связка выключена — 409", async () => {
     await request(server()).put(ROSTER).send({ engineers: [] }).expect(401);
     await desk.put(ROSTER, { engineers: [] }).expect(409);
+  });
+
+  test("обращение со списком отмечает время последнего обмена, даже при отказе", async () => {
+    await h.t.db.update(integrationState).set({ lastExchangeAt: null }).where(eq(integrationState.id, 1));
+    await desk.put(ROSTER, { engineers: [] }).expect(409);
+    const [state] = await h.t.db.select().from(integrationState);
+    expect(state.lastExchangeAt?.toISOString()).toBe(NOW.toISOString());
   });
 });
 
@@ -92,12 +99,18 @@ describe("учётки из деска в консоли", () => {
       .expect(404);
   });
 
-  test("администратор из деска считается при проверке «последний администратор»", async () => {
+  test("последнего своего админа нельзя выключить или понизить, даже если есть админ из деска", async () => {
     const deskAdmin = await deskLogin({ sub: "c-admin", email: "adm@example.test", role: "admin" });
     const [boss] = await h.t.db.select().from(engineers).where(eq(engineers.login, "boss"));
-    // Свой «boss» — не последний активный админ: есть админ из деска, и тот может его выключить.
-    await request(server()).patch(`/api/engineers/${boss.id}`).set("Cookie", deskAdmin.cookie).send({ active: false }).expect(200);
-    await request(server()).patch(`/api/engineers/${boss.id}`).set("Cookie", deskAdmin.cookie).send({ active: true }).expect(200);
+    for (const body of [{ active: false }, { role: "senior" }]) {
+      const res = await request(server()).patch(`/api/engineers/${boss.id}`).set("Cookie", deskAdmin.cookie).send(body).expect(409);
+      expect(res.body.error).toContain("последнего активного администратора");
+    }
+    expect(await account(boss.id)).toMatchObject({ role: "admin", active: true });
+    // Второй свой админ — и первого уже можно понизить.
+    await h.t.db.insert(engineers).values({ login: "boss2", name: "Второй", role: "admin", passwordHash: "x" });
+    await request(server()).patch(`/api/engineers/${boss.id}`).set("Cookie", deskAdmin.cookie).send({ role: "senior" }).expect(200);
+    await request(server()).patch(`/api/engineers/${boss.id}`).set("Cookie", deskAdmin.cookie).send({ role: "admin" }).expect(200);
   });
 });
 

@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { eq } from "drizzle-orm";
-import { authSessions, engineers } from "../db/schema";
+import { authSessions, engineers, integrationState } from "../db/schema";
 import { CLOCK, DB, type Clock, type Db, type DbOrTx } from "../db/types";
 import { appendJournal } from "../journal/journal";
 import { LoginLimiter } from "./login-limiter";
@@ -107,7 +107,7 @@ export class AuthService {
       .where(eq(authSessions.tokenHash, hashToken(token)))
       .limit(1);
     if (row === undefined) return null;
-    if (row.session.expiresAt <= now || !row.engineer.active) {
+    if (row.session.expiresAt <= now || !row.engineer.active || !(await this.deskLinkAllows(row.engineer))) {
       await this.db.delete(authSessions).where(eq(authSessions.id, row.session.id));
       return null;
     }
@@ -116,6 +116,13 @@ export class AuthService {
       .set({ lastSeenAt: now, expiresAt: new Date(now.getTime() + SESSION_IDLE_MS) })
       .where(eq(authSessions.id, row.session.id));
     return toCurrent(row.engineer);
+  }
+
+  /** Учётки из деска работают, только пока связка включена. Для своих учёток — без запроса. */
+  private async deskLinkAllows(engineer: EngineerRow): Promise<boolean> {
+    if (engineer.source !== "service-desk") return true;
+    const [state] = await this.db.select({ enabled: integrationState.enabled }).from(integrationState).where(eq(integrationState.id, 1));
+    return state?.enabled === true;
   }
 
   async logout(token: string, engineerId: string, ip: string | null): Promise<void> {

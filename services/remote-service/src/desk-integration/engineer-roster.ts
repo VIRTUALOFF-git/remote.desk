@@ -1,5 +1,5 @@
 import { BadRequestException } from "@nestjs/common";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import type { Role } from "../auth/roles";
 import { BY_DESK } from "../auth/desk-account";
 import { engineers } from "../db/schema";
@@ -44,7 +44,7 @@ function changesFor(row: EngineerRow, entry: RosterEntry | undefined): Changes {
  * Вызывать в транзакции под блокировкой состояния связки.
  */
 export async function applyRoster(tx: DbOrTx, roster: readonly RosterEntry[]): Promise<RosterResult> {
-  const accounts = await tx.select().from(engineers).where(eq(engineers.source, "service-desk")).for("update");
+  const accounts = await tx.select().from(engineers).where(eq(engineers.source, "service-desk")).orderBy(asc(engineers.id)).for("update");
   if (roster.length === 0 && accounts.some((row) => row.active)) throw new BadRequestException(EMPTY_ROSTER);
 
   const byId = new Map(roster.map((entry) => [entry.id, entry]));

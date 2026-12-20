@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import request from "supertest";
 import { hashPassword } from "../src/auth/password";
-import { deskTicketsUsed, engineers, journal } from "../src/db/schema";
+import { deskTicketsUsed, engineers, integrationState, journal } from "../src/db/schema";
 import { enableDirectly, type Harness, HASH, NOW, startApp } from "./desk-harness";
 import { claimsAt, PUBLIC_KEY_B64, signTicket, type TicketClaims } from "./desk-ticket-helper";
 
@@ -135,6 +135,34 @@ describe("вход через деск", () => {
       .send({ login: "ivanov@example.test", password: "любой-пароль" })
       .expect(401);
     expect(res.body.error).toBe("Неверный логин или пароль");
+  });
+
+  test("смена роли при входе обрывает прежние сессии учётки, без смены — нет", async () => {
+    const first = cookieOf(await deskLogin(ticket({ sub: "sd-role", email: "role@example.test" })).expect(200));
+    const same = cookieOf(await deskLogin(ticket({ sub: "sd-role", email: "role@example.test" })).expect(200));
+    await request(server()).get("/api/auth/me").set("Cookie", first).expect(200);
+    const promoted = cookieOf(await deskLogin(ticket({ sub: "sd-role", email: "role@example.test", role: "senior" })).expect(200));
+    await request(server()).get("/api/auth/me").set("Cookie", first).expect(401);
+    await request(server()).get("/api/auth/me").set("Cookie", same).expect(401);
+    const me = await request(server()).get("/api/auth/me").set("Cookie", promoted).expect(200);
+    expect(me.body.data.role).toBe("senior");
+  });
+
+  test("связка выключена — входы учёток из деска недействительны, свои работают", async () => {
+    const deskCookie = cookieOf(await deskLogin(ticket({ sub: "sd-off", email: "off@example.test" })).expect(200));
+    await h.t.db.insert(engineers).values({ login: "own-off", name: "Свой", passwordHash: await hashPassword("пароль-своего-1") });
+    const own = await request(server())
+      .post("/api/auth/login")
+      .set("X-Forwarded-For", nextIp())
+      .send({ login: "own-off", password: "пароль-своего-1" })
+      .expect(200);
+    await h.t.db.update(integrationState).set({ enabled: false }).where(eq(integrationState.id, 1));
+    try {
+      await request(server()).get("/api/auth/me").set("Cookie", deskCookie).expect(401);
+      await request(server()).get("/api/auth/me").set("Cookie", cookieOf(own)).expect(200);
+    } finally {
+      await h.t.db.update(integrationState).set({ enabled: true }).where(eq(integrationState.id, 1));
+    }
   });
 
   test("использованные пропуска старше суток вычищаются", async () => {
