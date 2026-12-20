@@ -3,6 +3,7 @@ import { APP_FILTER, APP_GUARD } from "@nestjs/core";
 import { AuthController } from "./auth/auth.controller";
 import { AuthGuard } from "./auth/auth.guard";
 import { AuthService } from "./auth/auth.service";
+import { DeskLoginService } from "./auth/desk-login.service";
 import { LoginLimiter } from "./auth/login-limiter";
 import { ApiExceptionFilter } from "./common/api-exception.filter";
 import { APP_CONFIG, type AppConfig } from "./config";
@@ -30,6 +31,7 @@ export class CoreModule {
         { provide: CLOCK, useFactory: () => clock },
         { provide: LoginLimiter, useFactory: () => new LoginLimiter(() => clock.now().getTime()) },
         AuthService,
+        DeskLoginService,
         { provide: APP_GUARD, useClass: AuthGuard },
         { provide: APP_FILTER, useClass: ApiExceptionFilter },
       ],

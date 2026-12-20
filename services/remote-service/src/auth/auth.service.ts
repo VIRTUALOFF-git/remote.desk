@@ -1,7 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { eq } from "drizzle-orm";
 import { authSessions, engineers } from "../db/schema";
-import { CLOCK, DB, type Clock, type Db } from "../db/types";
+import { CLOCK, DB, type Clock, type Db, type DbOrTx } from "../db/types";
 import { appendJournal } from "../journal/journal";
 import { LoginLimiter } from "./login-limiter";
 import { hashPassword, verifyPassword } from "./password";
@@ -33,8 +33,21 @@ export function journalLogin(login: string): string {
   return LOGIN_SHAPE.test(login) ? login : "<не логин>";
 }
 
-function toCurrent(row: EngineerRow): CurrentEngineer {
+export function toCurrent(row: EngineerRow): CurrentEngineer {
   return { id: row.id, login: row.login, name: row.name, role: row.role };
+}
+
+/** Открывает вход инженера: в базе — только хеш токена. Токен уходит в cookie. */
+export async function openSession(tx: DbOrTx, engineerId: string, now: Date): Promise<string> {
+  const token = newToken();
+  await tx.insert(authSessions).values({
+    tokenHash: hashToken(token),
+    engineerId,
+    createdAt: now,
+    lastSeenAt: now,
+    expiresAt: new Date(now.getTime() + SESSION_IDLE_MS),
+  });
+  return token;
 }
 
 // Для неизвестного логина тоже проверяем пароль (по пустышке),
@@ -66,8 +79,9 @@ export class AuthService {
     }
 
     const [row] = await this.db.select().from(engineers).where(eq(engineers.login, login)).limit(1);
+    // У учётки из деска пароля нет: проверяем пустышку и отвечаем как на неверный пароль.
     const passwordOk = await verifyPassword(row?.passwordHash ?? (await getDummyHash()), password);
-    if (row === undefined || !row.active || !passwordOk) {
+    if (row === undefined || !row.active || row.source !== "own" || !passwordOk) {
       await this.recordFailure(row?.id ?? null, login, row?.active === false ? "inactive" : "invalid", ip);
       return { ok: false, reason: "invalid" };
     }
@@ -75,17 +89,10 @@ export class AuthService {
     // Удачная попытка не копится против адреса; счётчик логина сбрасывается целиком.
     this.limiter.forgive(keys, ticket);
     this.limiter.reset([loginKey]);
-    const token = newToken();
-    const now = this.clock.now();
-    await this.db.transaction(async (tx) => {
-      await tx.insert(authSessions).values({
-        tokenHash: hashToken(token),
-        engineerId: row.id,
-        createdAt: now,
-        lastSeenAt: now,
-        expiresAt: new Date(now.getTime() + SESSION_IDLE_MS),
-      });
+    const token = await this.db.transaction(async (tx) => {
+      const opened = await openSession(tx, row.id, this.clock.now());
       await appendJournal(tx, { engineerId: row.id, action: "auth.login", ip });
+      return opened;
     });
     return { ok: true, token, engineer: toCurrent(row) };
   }

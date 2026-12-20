@@ -25,6 +25,17 @@ test("миграции применяются и включают запрет �
     // 0005: единственная строка состояния связки с Service Desk.
     const [state] = await db.select().from(schema.integrationState);
     expect(state).toMatchObject({ id: 1, enabled: false });
+    // 0006: учётки из деска без пароля; свои — только с паролем.
+    const [deskEngineer] = await db
+      .insert(schema.engineers)
+      .values({ login: "a@b.test", name: "Из деска", source: "service-desk", externalId: "e1" })
+      .returning();
+    expect(deskEngineer).toMatchObject({ passwordHash: null, source: "service-desk" });
+    await expect(db.insert(schema.engineers).values({ login: "own", name: "Свой" })).rejects.toThrow();
+    await expect(
+      db.insert(schema.engineers).values({ login: "c@b.test", name: "Дубль", source: "service-desk", externalId: "e1" }),
+    ).rejects.toThrow();
+    await db.insert(schema.deskTicketsUsed).values({ jti: "j1", usedAt: new Date() });
   } finally {
     await client.close();
   }

@@ -34,7 +34,7 @@ test("создание: логин в нижнем регистре, парол�
   expect(created).not.toHaveProperty("passwordHash");
   expect(typeof created.createdAt).toBe("string");
   const [row] = await t.db.select().from(engineers).where(eq(engineers.id, created.id));
-  expect(await verifyPassword(row.passwordHash, "пароль-сидорова")).toBe(true);
+  expect(await verifyPassword(row.passwordHash ?? "", "пароль-сидорова")).toBe(true);
   const [entry] = await t.db.select().from(journal).where(eq(journal.targetId, created.id));
   expect(entry).toMatchObject({ action: "engineer.created", engineerId: admin.id, ip: "192.0.2.1" });
   expect(entry.details).toMatchObject({ login: "sidorov", by: "console" });
@@ -95,7 +95,7 @@ test("смена пароля: новый подходит, входы обор�
   await t.db.insert(authSessions).values({ tokenHash: "h2", engineerId: id, expiresAt: new Date(Date.now() + 60_000) });
   await service.resetPassword(id, "совсем-новый-пароль", admin, "192.0.2.2");
   const [row] = await t.db.select().from(engineers).where(eq(engineers.id, id));
-  expect(await verifyPassword(row.passwordHash, "совсем-новый-пароль")).toBe(true);
+  expect(await verifyPassword(row.passwordHash ?? "", "совсем-новый-пароль")).toBe(true);
   expect(await t.db.select().from(authSessions).where(eq(authSessions.engineerId, id))).toHaveLength(0);
   const [entry] = await t.db.select().from(journal).where(eq(journal.action, "engineer.password_reset"));
   expect(entry).toMatchObject({ engineerId: admin.id, targetId: id, ip: "192.0.2.2" });

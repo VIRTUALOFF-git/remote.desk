@@ -48,7 +48,7 @@ test("создаёт администратора: пароль спрашива
   expect(io.out.join("\n")).toContain("ivanov");
   const [row] = await t.db.select().from(engineers).where(eq(engineers.login, "ivanov"));
   expect(row).toMatchObject({ name: "Иван Иванов", role: "admin", active: true });
-  expect(await verifyPassword(row.passwordHash, "пароль-админа-1")).toBe(true);
+  expect(await verifyPassword(row.passwordHash ?? "", "пароль-админа-1")).toBe(true);
   const [entry] = await t.db.select().from(journal).where(eq(journal.targetId, row.id));
   expect(entry).toMatchObject({ action: "engineer.created", engineerId: null });
   expect(entry.details).toMatchObject({ by: "cli" });
