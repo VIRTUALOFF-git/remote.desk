@@ -1,5 +1,5 @@
 import { ApiError } from "../api/http";
-import { isAdmin, loginErrorText, returnPath } from "./auth";
+import { deskLoginErrorText, deskLoginLink, isAdmin, loginErrorText, readDeskTicket, returnPath } from "./auth";
 
 describe("sign-in texts", () => {
   it("explains a wrong login or password", () => {
@@ -36,5 +36,42 @@ describe("roles", () => {
     expect(isAdmin({ role: "admin" })).toBe(true);
     expect(isAdmin({ role: "senior" })).toBe(false);
     expect(isAdmin(undefined)).toBe(false);
+  });
+});
+
+describe("sign-in through Service Desk", () => {
+  it("reads the ticket from the address fragment", () => {
+    expect(readDeskTicket("#ticket=abc.def-123")).toBe("abc.def-123");
+    expect(readDeskTicket("#other=1&ticket=xyz")).toBe("xyz");
+    expect(readDeskTicket("#ticket=a+b/c%3D")).toBe("a+b/c=");
+  });
+
+  it("has no ticket when the fragment is empty or has none", () => {
+    expect(readDeskTicket("")).toBeNull();
+    expect(readDeskTicket("#")).toBeNull();
+    expect(readDeskTicket("#ticket=")).toBeNull();
+    expect(readDeskTicket("#ticket=%20%20")).toBeNull();
+    expect(readDeskTicket("#foo=bar")).toBeNull();
+    expect(readDeskTicket("#ticket=%E0%A4%A")).toBeNull();
+  });
+
+  it("explains why the sign-in did not work", () => {
+    expect(deskLoginErrorText(new ApiError(401, "x"))).toBe("Пропуск недействителен, войдите заново из Service Desk");
+    expect(deskLoginErrorText(new ApiError(400, "x"))).toBe("Пропуск недействителен, войдите заново из Service Desk");
+    expect(deskLoginErrorText(new ApiError(503, "x"))).toBe("Вход через Service Desk не настроен");
+    expect(deskLoginErrorText(new ApiError(429, "x"))).toBe("Слишком много попыток. Подождите 15 минут и попробуйте снова");
+    expect(deskLoginErrorText(new ApiError(0, "Сервис недоступен — проверьте связь"))).toBe("Сервис недоступен — проверьте связь");
+    expect(deskLoginErrorText(new ApiError(500, "Сервис временно недоступен"))).toBe("Сервис временно недоступен");
+    expect(deskLoginErrorText(new Error("сбой"))).toBe("Пропуск недействителен, войдите заново из Service Desk");
+  });
+
+  it("accepts only a web address for the Service Desk button", () => {
+    expect(deskLoginLink("https://desk.example.test/remote-login")).toBe("https://desk.example.test/remote-login");
+    expect(deskLoginLink("http://desk.example.test/remote-login")).toBe("http://desk.example.test/remote-login");
+    expect(deskLoginLink("javascript:alert(1)")).toBeNull();
+    expect(deskLoginLink("/relative")).toBeNull();
+    expect(deskLoginLink("")).toBeNull();
+    expect(deskLoginLink(null)).toBeNull();
+    expect(deskLoginLink(42)).toBeNull();
   });
 });

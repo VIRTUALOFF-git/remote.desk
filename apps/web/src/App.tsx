@@ -8,7 +8,8 @@ import { DevicesPage } from "./pages/DevicesPage";
 import { DownloadPage } from "./pages/DownloadPage";
 import { EngineersPage } from "./pages/engineers/EngineersPage";
 import { HomePage } from "./pages/HomePage";
-import { LoginPage } from "./pages/LoginPage";
+import { DeskLoginPage } from "./pages/login/DeskLoginPage";
+import { LoginPage } from "./pages/login/LoginPage";
 import { OrganizationsPage } from "./pages/organizations/OrganizationsPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { QuickConnectPage } from "./pages/QuickConnectPage";
@@ -24,6 +25,8 @@ export function App() {
       <OrgProvider>
         <Routes>
           <Route path="login" element={<LoginPage />} />
+          {/* Вход по пропуску из Service Desk: /login/desk#ticket=… */}
+          <Route path="login/desk" element={<DeskLoginPage />} />
           {/* Открытая страница для клиентов — без входа и без меню консоли. */}
           <Route path="download" element={<DownloadPage />} />
           {/* Всё остальное — только после входа. */}

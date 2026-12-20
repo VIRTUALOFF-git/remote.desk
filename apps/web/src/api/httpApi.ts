@@ -3,6 +3,7 @@
  * (договор: docs/specs/2026-12-14-remote-service-api.md).
  * Чего в сервисе пока нет — стена экранов и настройки — берётся из тестовой реализации.
  */
+import { deskLoginLink } from "../domain/auth";
 import { describeDirectFailure, isLinkedDevice } from "../domain/directConnect";
 import { normalizeEngineId, sameEngineId } from "../domain/engineId";
 import { ApiError, createHttp, type HttpOptions } from "./http";
@@ -237,8 +238,7 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
     login: async (login, password) => toProfile(await http.post<ServerEngineer>("/auth/login", { login, password })),
     getAuthOptions: async () => {
       const options = await http.get<ServerAuthOptions | null>("/auth/options");
-      const url = options?.deskLoginUrl;
-      return { deskLoginUrl: typeof url === "string" && url ? url : null };
+      return { deskLoginUrl: deskLoginLink(options?.deskLoginUrl) };
     },
     loginWithDesk: async (ticket) => toProfile(await http.post<ServerEngineer>("/auth/desk", { ticket })),
     logout: async () => {

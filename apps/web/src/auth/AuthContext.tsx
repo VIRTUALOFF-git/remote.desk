@@ -13,6 +13,8 @@ interface Auth {
   readonly state: AuthState;
   readonly profile?: Profile;
   readonly login: (login: string, password: string) => Promise<void>;
+  /** Вход по одноразовому пропуску из Service Desk. */
+  readonly loginWithDesk: (ticket: string) => Promise<void>;
   readonly logout: () => Promise<void>;
   readonly retry: () => void;
 }
@@ -53,6 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       state,
       profile: state.status === "signed-in" ? state.profile : undefined,
       login: async (login, password) => setState({ status: "signed-in", profile: await api.login(login, password) }),
+      loginWithDesk: async (ticket) => setState({ status: "signed-in", profile: await api.loginWithDesk(ticket) }),
       logout: async () => {
         try {
           await api.logout();
