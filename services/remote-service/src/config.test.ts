@@ -1,4 +1,5 @@
-import { deskKeyHash, engineAdmin, enginePass, loadConfig, migrationUrl } from "./config";
+import { generateKeyPairSync } from "node:crypto";
+import { deskKeyHash, deskLoginKey, deskLoginUrl, engineAdmin, enginePass, loadConfig, migrationUrl } from "./config";
 
 const URL = "postgres://u:p@localhost:5432/remote";
 const OWNER_URL = "postgres://owner:p@localhost:5432/remote";
@@ -136,5 +137,37 @@ describe("ключ интеграции с деском", () => {
   });
   test("не 64 hex-знака — сервис не стартует", () => {
     expect(() => loadConfig({ ...BASE, DESK_INTEGRATION_KEY_HASH: "abc" })).toThrow(/DESK_INTEGRATION_KEY_HASH/);
+  });
+});
+
+describe("вход через деск", () => {
+  const ed = generateKeyPairSync("ed25519").publicKey.export({ format: "der", type: "spki" }).toString("base64");
+  const rsa = generateKeyPairSync("rsa", { modulusLength: 1024 }).publicKey.export({ format: "der", type: "spki" }).toString("base64");
+
+  test("не заданы (или пустые из compose) — входа через деск и кнопки нет", () => {
+    const config = loadConfig({ ...BASE, DESK_LOGIN_PUBLIC_KEY: "", DESK_URL: "" });
+    expect(config).not.toHaveProperty("DESK_LOGIN_PUBLIC_KEY");
+    expect(deskLoginKey(config)).toBeNull();
+    expect(deskLoginUrl(config)).toBeNull();
+  });
+
+  test("ключ Ed25519 читается", () => {
+    expect(deskLoginKey(loadConfig({ ...BASE, DESK_LOGIN_PUBLIC_KEY: ed }))?.asymmetricKeyType).toBe("ed25519");
+  });
+
+  test("не ключ или ключ не Ed25519 — сервис не стартует", () => {
+    expect(() => loadConfig({ ...BASE, DESK_LOGIN_PUBLIC_KEY: "не-ключ" })).toThrow(/DESK_LOGIN_PUBLIC_KEY/);
+    expect(() => loadConfig({ ...BASE, DESK_LOGIN_PUBLIC_KEY: rsa })).toThrow(/DESK_LOGIN_PUBLIC_KEY/);
+  });
+
+  test("адрес деска: косые черты в конце убираются, к нему добавляется /remote-login", () => {
+    const config = loadConfig({ ...BASE, DESK_URL: "https://desk.example.test//" });
+    expect(config.DESK_URL).toBe("https://desk.example.test");
+    expect(deskLoginUrl(config)).toBe("https://desk.example.test/remote-login");
+  });
+
+  test("адрес деска не https — сервис не стартует", () => {
+    expect(() => loadConfig({ ...BASE, DESK_URL: "http://desk.example.test" })).toThrow(/DESK_URL/);
+    expect(() => loadConfig({ ...BASE, DESK_URL: "не-адрес" })).toThrow(/DESK_URL/);
   });
 });

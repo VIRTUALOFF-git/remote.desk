@@ -229,6 +229,10 @@ services:
       QUICK_CODE_SECRET: "${QUICK_CODE_SECRET:?Set QUICK_CODE_SECRET in .env}"
       # Связка с Service Desk: SHA-256 ключа переходника (64 hex-знака). Пусто — связка не настроена.
       DESK_INTEGRATION_KEY_HASH: "${DESK_INTEGRATION_KEY_HASH:-}"
+      # Вход через Service Desk: открытый ключ Ed25519 деска (base64 от DER) и адрес деска для кнопки.
+      # Пусто — вход через деск отвечает 503, кнопки «Войти через Service Desk» нет.
+      DESK_LOGIN_PUBLIC_KEY: "${DESK_LOGIN_PUBLIC_KEY:-}"
+      DESK_URL: "${DESK_URL:-}"
     mem_limit: 384m
     pids_limit: 256
     logging: *logging

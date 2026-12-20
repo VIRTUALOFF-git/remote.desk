@@ -1,0 +1,91 @@
+import { type KeyObject, verify } from "node:crypto";
+import { z } from "zod";
+import type { Role } from "./roles";
+
+/**
+ * Пропуск входа через Service Desk: base64url(JSON).base64url(подпись Ed25519 над первой частью).
+ * Деск подписывает закрытым ключом, Remote проверяет открытым. Здесь — только проверка
+ * подписи, вида и сроков; одноразовость и включённость связки проверяет служба входа.
+ */
+
+export const TICKET_AUDIENCE = "virtualoff-remote";
+/** Пропуск живёт не дольше минуты. */
+export const TICKET_MAX_LIFETIME_S = 60;
+/** Запас на расхождение часов деска и Remote. */
+export const TICKET_CLOCK_SKEW_S = 30;
+/** Длиннее настоящий пропуск не бывает: отсекаем мусор до разбора. */
+const TICKET_MAX_LENGTH = 4096;
+const NAME_MAX = 120;
+const BASE64URL = /^[A-Za-z0-9_-]+$/;
+
+export interface DeskTicketClaims {
+  readonly jti: string;
+  /** id сотрудника в деске. */
+  readonly sub: string;
+  readonly email: string;
+  readonly name: string;
+  readonly role: Role;
+}
+
+/** Почему отказ — только для журнала; наружу всегда один общий текст. */
+export type DeskTicketCause = "format" | "signature" | "claims" | "time";
+
+export type DeskTicketCheck =
+  | { readonly ok: true; readonly claims: DeskTicketClaims }
+  | { readonly ok: false; readonly cause: DeskTicketCause };
+
+const nonEmpty = (max: number) => z.string().trim().min(1).max(max);
+
+const claimsSchema = z.object({
+  v: z.literal(1),
+  aud: z.literal(TICKET_AUDIENCE),
+  jti: nonEmpty(128),
+  sub: nonEmpty(200),
+  email: nonEmpty(254),
+  name: z.string().max(1000).optional(),
+  role: z.enum(["engineer", "senior", "admin"]),
+  iat: z.number().int(),
+  exp: z.number().int(),
+});
+
+function fail(cause: DeskTicketCause): DeskTicketCheck {
+  return { ok: false, cause };
+}
+
+function parseJson(body: string): unknown {
+  try {
+    return JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
+  } catch {
+    return undefined;
+  }
+}
+
+/** Сроки: 0 < exp − iat ≤ 60 и iat − 30 ≤ сейчас < exp + 30 (секунды Unix). */
+function inTime(iat: number, exp: number, nowMs: number): boolean {
+  const now = nowMs / 1000;
+  const lifetime = exp - iat;
+  if (lifetime <= 0 || lifetime > TICKET_MAX_LIFETIME_S) return false;
+  return iat - TICKET_CLOCK_SKEW_S <= now && now < exp + TICKET_CLOCK_SKEW_S;
+}
+
+/** Проверяет пропуск. Чистая функция: ключ и текущее время приходят снаружи. */
+export function verifyDeskTicket(ticket: string, publicKey: KeyObject, nowMs: number): DeskTicketCheck {
+  if (ticket.length > TICKET_MAX_LENGTH) return fail("format");
+  const parts = ticket.split(".");
+  if (parts.length !== 2 || !parts.every((part) => BASE64URL.test(part))) return fail("format");
+  const [body, signature] = parts;
+
+  // Подпись — над первой частью как ASCII-строкой, ровно как пришла.
+  if (!verify(null, Buffer.from(body, "ascii"), publicKey, Buffer.from(signature, "base64url"))) return fail("signature");
+
+  const parsed = claimsSchema.safeParse(parseJson(body));
+  if (!parsed.success) return fail("claims");
+  const claims = parsed.data;
+  if (!inTime(claims.iat, claims.exp, nowMs)) return fail("time");
+
+  const name = (claims.name ?? "").trim().slice(0, NAME_MAX);
+  return {
+    ok: true,
+    claims: { jti: claims.jti, sub: claims.sub, email: claims.email, name: name === "" ? claims.email : name, role: claims.role },
+  };
+}
