@@ -46,7 +46,7 @@ test("список в форме договора: EngineerView без хеша 
   const res = await request(app.getHttpServer()).get("/api/engineers").set("Cookie", adminCookie).expect(200);
   expect(res.body.success).toBe(true);
   const boss = res.body.data.find((e: { login: string }) => e.login === "boss");
-  expect(Object.keys(boss).sort()).toEqual(["active", "createdAt", "id", "login", "name", "role"]);
+  expect(Object.keys(boss).sort()).toEqual(["active", "createdAt", "id", "login", "name", "role", "source"]);
   expect(boss).toMatchObject({ name: "Админ", role: "admin", active: true });
 });
 

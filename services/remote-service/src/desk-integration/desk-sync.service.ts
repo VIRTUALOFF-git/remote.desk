@@ -4,6 +4,7 @@ import { deskOutbox, integrationState, organizations } from "../db/schema";
 import { CLOCK, type Clock, DB, type Db, type DbOrTx } from "../db/types";
 import { removeOrganization } from "../devices/organization-removal";
 import { appendJournal } from "../journal/journal";
+import { applyRoster, type RosterEntry, type RosterResult } from "./engineer-roster";
 import { readState } from "./integration.service";
 
 /** Живой клиент деска. Удаление — только полной сверкой (см. applySnapshot). */
@@ -91,6 +92,15 @@ export class DeskSyncService {
       const applied = await this.apply(tx, active);
       for (const org of gone) await removeOrganization(tx, org, this.clock.now(), FROM_DESK);
       return { ...applied, removed: gone.length };
+    });
+  }
+
+  /** Полный список сотрудников деска с доступом к Remote (см. applyRoster). */
+  async applyEngineers(roster: readonly RosterEntry[]): Promise<RosterResult> {
+    await this.touch();
+    return this.db.transaction(async (tx) => {
+      await this.requireEnabled(tx);
+      return applyRoster(tx, roster);
     });
   }
 

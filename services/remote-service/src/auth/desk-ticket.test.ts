@@ -24,6 +24,11 @@ describe("verifyDeskTicket", () => {
     expect(verifyDeskTicket(signTicket(claimsAt(NOW_MS), true), PUBLIC_KEY, NOW_MS)).toEqual({ ok: false, cause: "signature" });
   });
 
+  test("подпись не той длины — отказ, без исключения", () => {
+    const [body] = signTicket(claimsAt(NOW_MS)).split(".");
+    expect(verifyDeskTicket(`${body}.AAAA`, PUBLIC_KEY, NOW_MS)).toEqual({ ok: false, cause: "signature" });
+  });
+
   test("подменённое содержимое при старой подписи — отказ", () => {
     const [, signature] = signTicket(claimsAt(NOW_MS)).split(".");
     const forged = Buffer.from(JSON.stringify(claimsAt(NOW_MS, { role: "admin" }))).toString("base64url");

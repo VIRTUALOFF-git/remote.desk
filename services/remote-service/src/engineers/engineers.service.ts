@@ -41,6 +41,8 @@ export interface EngineerView {
   readonly name: string;
   readonly role: CurrentEngineer["role"];
   readonly active: boolean;
+  /** own — своя учётка Remote; service-desk — из деска, меняется только там. */
+  readonly source: EngineerRow["source"];
   readonly createdAt: string;
 }
 
@@ -48,7 +50,15 @@ type EngineerRow = typeof engineers.$inferSelect;
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 function toView(row: EngineerRow): EngineerView {
-  return { id: row.id, login: row.login, name: row.name, role: row.role, active: row.active, createdAt: row.createdAt.toISOString() };
+  return {
+    id: row.id,
+    login: row.login,
+    name: row.name,
+    role: row.role,
+    active: row.active,
+    source: row.source,
+    createdAt: row.createdAt.toISOString(),
+  };
 }
 
 /** Изменение отнимает у инженера права администратора (выключение или другая роль). */
@@ -56,8 +66,10 @@ function removesAdmin(input: UpdateEngineerInput): boolean {
   return input.active === false || (input.role !== undefined && input.role !== "admin");
 }
 
-/** Обрывает все входы инженера (после выключения или смены пароля). */
-function dropSessions(tx: DbOrTx, engineerId: string) {
+export const DESK_MANAGED = "Изменяется в Service Desk";
+
+/** Обрывает все входы инженера (после выключения, смены пароля или роли). */
+export function dropSessions(tx: DbOrTx, engineerId: string) {
   return tx.delete(authSessions).where(eq(authSessions.engineerId, engineerId));
 }
 
@@ -77,6 +89,16 @@ async function ensureAnotherActiveAdmin(tx: Tx, targetId: string): Promise<void>
   if (targetIsActiveAdmin && admins.length === 1) {
     throw new ConflictException("Нельзя выключить или понизить последнего активного администратора — сначала назначьте другого");
   }
+}
+
+/**
+ * Учётку из деска в Remote менять нельзя: 409. Источник учётки не меняется никогда,
+ * поэтому строку не блокируем (блокировки админов берёт ensureAnotherActiveAdmin).
+ */
+async function ensureOwnAccount(tx: Tx, id: string): Promise<void> {
+  const [row] = await tx.select({ source: engineers.source }).from(engineers).where(eq(engineers.id, id));
+  if (row === undefined) throw new NotFoundException("Инженер не найден");
+  if (row.source !== "own") throw new ConflictException(DESK_MANAGED);
 }
 
 @Injectable()
@@ -114,6 +136,7 @@ export class EngineersService {
     const losesAdmin = removesAdmin(input);
     if (id === actor.id && losesAdmin) throw new BadRequestException("Нельзя выключить себя или снять с себя роль администратора");
     return this.db.transaction(async (tx) => {
+      await ensureOwnAccount(tx, id);
       if (losesAdmin) await ensureAnotherActiveAdmin(tx, id);
       const [row] = await tx.update(engineers).set(input).where(eq(engineers.id, id)).returning();
       if (row === undefined) throw new NotFoundException("Инженер не найден");
@@ -126,6 +149,7 @@ export class EngineersService {
   async resetPassword(id: string, password: string, actor: CurrentEngineer, ip: string | null): Promise<void> {
     const passwordHash = await hashPassword(password);
     await this.db.transaction(async (tx) => {
+      await ensureOwnAccount(tx, id);
       const [row] = await tx.update(engineers).set({ passwordHash }).where(eq(engineers.id, id)).returning({ id: engineers.id });
       if (row === undefined) throw new NotFoundException("Инженер не найден");
       await dropSessions(tx, id);

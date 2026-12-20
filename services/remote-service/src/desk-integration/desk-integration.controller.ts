@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Inject, Post, Put, Query, UseGuards } from "@nestjs/common";
 import { z } from "zod";
 import { Public } from "../auth/decorators";
+import { deskName } from "../auth/desk-ticket";
 import { ok, ZodPipe } from "../common/api";
 import { DeskKeyGuard } from "./desk-key.guard";
 import { DeskSyncService } from "./desk-sync.service";
@@ -17,6 +18,23 @@ const changes = z.object({
 });
 const snapshot = z.object({
   companies: z.array(z.object({ id: companyId, name: companyName })).max(MAX_BATCH),
+});
+/** Сотрудников с доступом к Remote немного; тело всё равно не больше общего лимита (64 КБ). */
+const MAX_ROSTER = 1000;
+const engineersSnapshot = z.object({
+  engineers: z
+    .array(
+      z
+        .object({
+          id: z.string().trim().min(1, "не может быть пустым").max(200),
+          email: z.string().trim().min(1, "не может быть пустой").max(254),
+          name: z.string().max(1000),
+          role: z.enum(["engineer", "senior", "admin"]),
+        })
+        // Имя — как при входе по пропуску: обрезается до 120 знаков, пустое заменяется почтой.
+        .transform((entry) => ({ ...entry, name: deskName(entry.name, entry.email) })),
+    )
+    .max(MAX_ROSTER),
 });
 const heartbeat = z.object({ lastError: z.string().max(500).nullable() });
 const outboxQuery = z.object({ limit: z.coerce.number().int().min(1).max(200).default(50) });
@@ -44,6 +62,12 @@ export class DeskIntegrationController {
   @HttpCode(200)
   async snapshot(@Body(new ZodPipe(snapshot)) body: z.infer<typeof snapshot>) {
     return ok(await this.sync.applySnapshot(body.companies));
+  }
+
+  /** Полный список сотрудников деска с доступом: обновляет и выключает учётки из деска. */
+  @Put("engineers/snapshot")
+  async engineers(@Body(new ZodPipe(engineersSnapshot)) body: z.infer<typeof engineersSnapshot>) {
+    return ok(await this.sync.applyEngineers(body.engineers));
   }
 
   @Get("outbox")

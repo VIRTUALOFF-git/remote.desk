@@ -48,6 +48,12 @@ const claimsSchema = z.object({
   exp: z.number().int(),
 });
 
+/** Имя учётки из деска: обрезанное до 120 знаков, пустое — заменяется почтой. */
+export function deskName(name: string | undefined, email: string): string {
+  const trimmed = (name ?? "").trim().slice(0, NAME_MAX);
+  return trimmed === "" ? email : trimmed;
+}
+
 function fail(cause: DeskTicketCause): DeskTicketCheck {
   return { ok: false, cause };
 }
@@ -83,9 +89,8 @@ export function verifyDeskTicket(ticket: string, publicKey: KeyObject, nowMs: nu
   const claims = parsed.data;
   if (!inTime(claims.iat, claims.exp, nowMs)) return fail("time");
 
-  const name = (claims.name ?? "").trim().slice(0, NAME_MAX);
   return {
     ok: true,
-    claims: { jti: claims.jti, sub: claims.sub, email: claims.email, name: name === "" ? claims.email : name, role: claims.role },
+    claims: { jti: claims.jti, sub: claims.sub, email: claims.email, name: deskName(claims.name, claims.email), role: claims.role },
   };
 }
