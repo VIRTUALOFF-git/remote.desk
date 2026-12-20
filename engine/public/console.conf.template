@@ -107,8 +107,12 @@ server {
         add_header Referrer-Policy no-referrer always;
         add_header Strict-Transport-Security "max-age=31536000" always;
 
-        # Вход и ввод кода: 10 в минуту с адреса (с запасом 5 подряд). Остальное наследуется.
+        # Вход, вход через Service Desk и ввод кода: 10 в минуту с адреса (с запасом 5 подряд). Остальное наследуется.
         location = /api/auth/login {
+            limit_req zone=vo_guess burst=5 nodelay;
+            proxy_pass $remote_service_upstream;
+        }
+        location = /api/auth/desk {
             limit_req zone=vo_guess burst=5 nodelay;
             proxy_pass $remote_service_upstream;
         }
