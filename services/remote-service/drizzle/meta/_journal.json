@@ -50,6 +50,13 @@
       "when": 1797807300282,
       "tag": "0006_desk_login",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797808643997,
+      "tag": "0007_desk_engineer_external_id",
+      "breakpoints": true
     }
   ]
 }

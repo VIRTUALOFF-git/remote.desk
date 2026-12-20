@@ -33,6 +33,8 @@ export const engineers = pgTable(
       .where(sql`${table.source} = 'service-desk'`),
     // Без пароля может быть только учётка из деска.
     check("engineers_password_source", sql`${table.passwordHash} IS NOT NULL OR ${table.source} = 'service-desk'`),
+    // У учётки из деска всегда есть id сотрудника в деске.
+    check("engineers_desk_external_id", sql`${table.source} <> 'service-desk' OR ${table.externalId} IS NOT NULL`),
   ],
 );
 

@@ -1,0 +1,1 @@
+ALTER TABLE "engineers" ADD CONSTRAINT "engineers_desk_external_id" CHECK ("engineers"."source" <> 'service-desk' OR "engineers"."external_id" IS NOT NULL);

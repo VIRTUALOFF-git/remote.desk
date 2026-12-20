@@ -36,6 +36,8 @@ test("миграции применяются и включают запрет �
       db.insert(schema.engineers).values({ login: "c@b.test", name: "Дубль", source: "service-desk", externalId: "e1" }),
     ).rejects.toThrow();
     await db.insert(schema.deskTicketsUsed).values({ jti: "j1", usedAt: new Date() });
+    // 0007: у учётки из деска обязателен id сотрудника в деске.
+    await expect(db.insert(schema.engineers).values({ login: "d@b.test", name: "Без id", source: "service-desk" })).rejects.toThrow();
   } finally {
     await client.close();
   }
