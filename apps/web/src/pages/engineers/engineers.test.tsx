@@ -153,4 +153,28 @@ describe("карточка инженера", () => {
     await user.click(screen.getByRole("button", { name: /^Выключены/ }));
     expect(within(list).queryByText("Мария Т.")).not.toBeInTheDocument();
   });
+
+  it("учётка из Service Desk — только для просмотра", async () => {
+    const { list } = await openPage();
+    const row = rowOf(list, "Светлана В.");
+    expect(row).toHaveTextContent("из Service Desk");
+    expect(row).toHaveTextContent("Изменяется в Service Desk");
+    expect(within(row).queryByRole("button", { name: /Роль/ })).not.toBeInTheDocument();
+    expect(within(row).queryByRole("button", { name: "Сменить пароль" })).not.toBeInTheDocument();
+    expect(within(row).queryByRole("button", { name: "Выключить" })).not.toBeInTheDocument();
+    const own = rowOf(list, "Мария Т.");
+    expect(own).not.toHaveTextContent("из Service Desk");
+    expect(within(own).getByRole("button", { name: "Сменить пароль" })).toBeInTheDocument();
+  });
+
+  it("в карточке учётки из Service Desk нет смены роли, пароля и выключения", async () => {
+    const { user, list } = await openPage();
+    await user.click(within(list).getByText("Светлана В."));
+    const card = await screen.findByRole("complementary", { name: "Карточка инженера" });
+    expect(card).toHaveTextContent("из Service Desk");
+    expect(card).toHaveTextContent("Изменяется в Service Desk");
+    expect(within(card).queryByRole("button", { name: /Роль/ })).not.toBeInTheDocument();
+    expect(within(card).queryByRole("button", { name: "Сменить пароль" })).not.toBeInTheDocument();
+    expect(within(card).queryByRole("button", { name: "Выключить" })).not.toBeInTheDocument();
+  });
 });

@@ -5,6 +5,7 @@ import { ROLE_HINTS, engineerStats, roleRights } from "../../domain/roles";
 import { formatDuration, whenLabel, type SessionRecord } from "../../domain/sessions";
 import { Badge } from "../../ui/Badge";
 import { Button } from "../../ui/Button";
+import { DeskBadge, DeskManaged } from "../../ui/DeskMark";
 import { ErrorText } from "../../ui/Field";
 import { PANEL_SLOT, PanelSection, QuickPanel } from "../../ui/QuickPanel";
 import { Select } from "../../ui/Select";
@@ -34,6 +35,7 @@ interface EngineerCardProps {
 export function EngineerCard({ engineer, isSelf, sessions, live, now, changes, onClose, onPassword }: EngineerCardProps) {
   const [tab, setTab] = useState<EngineerTab>("rights");
   const stats = engineerStats(engineer.name, sessions, now);
+  const fromDesk = engineer.source === "service-desk";
   return (
     <aside aria-label="Карточка инженера" className={PANEL_SLOT}>
       <QuickPanel
@@ -45,6 +47,7 @@ export function EngineerCard({ engineer, isSelf, sessions, live, now, changes, o
           <>
             <Badge tone="green">{ROLE_LABELS[engineer.role]}</Badge>
             {!engineer.active && <Badge tone="gray">выключен</Badge>}
+            {fromDesk && <DeskBadge />}
           </>
         }
         onClose={onClose}
@@ -63,20 +66,24 @@ export function EngineerCard({ engineer, isSelf, sessions, live, now, changes, o
           { value: stats.rating === null ? "—" : stats.rating.toLocaleString("ru-RU", { maximumFractionDigits: 1 }), label: "оценка" },
         ]}
         footer={
-          <>
-            <Button className="min-h-[34px]" onClick={onPassword}>
-              Сменить пароль
-            </Button>
-            <Button
-              variant={engineer.active ? "danger" : "secondary"}
-              className="min-h-[34px]"
-              onClick={() => changes.change({ active: !engineer.active })}
-              disabled={changes.busy || isSelf}
-              title={isSelf ? "Себя выключить нельзя" : undefined}
-            >
-              {engineer.active ? "Выключить" : "Включить"}
-            </Button>
-          </>
+          fromDesk ? (
+            <DeskManaged className="self-center" />
+          ) : (
+            <>
+              <Button className="min-h-[34px]" onClick={onPassword}>
+                Сменить пароль
+              </Button>
+              <Button
+                variant={engineer.active ? "danger" : "secondary"}
+                className="min-h-[34px]"
+                onClick={() => changes.change({ active: !engineer.active })}
+                disabled={changes.busy || isSelf}
+                title={isSelf ? "Себя выключить нельзя" : undefined}
+              >
+                {engineer.active ? "Выключить" : "Включить"}
+              </Button>
+            </>
+          )
         }
       >
         {tab === "rights" ? (
@@ -84,6 +91,8 @@ export function EngineerCard({ engineer, isSelf, sessions, live, now, changes, o
             <PanelSection title="Роль">
               {isSelf ? (
                 <p className="text-[13px]">{ROLE_LABELS[engineer.role]} — свою роль поменять нельзя.</p>
+              ) : fromDesk ? (
+                <p className="text-[13px]">{ROLE_LABELS[engineer.role]} — роль задаётся в Service Desk.</p>
               ) : (
                 <Select label="Роль" value={engineer.role} options={ROLE_OPTIONS} onChange={(role) => changes.change({ role: role as Role })} />
               )}

@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
+import { DeskBadge, DeskManaged } from "../../ui/DeskMark";
 import { useApi, useLoad } from "../../api/ApiContext";
 import type { OrgSummary } from "../../api/types";
 import type { Device } from "../../domain/devices";
@@ -140,7 +141,7 @@ function OrgTable({ orgs, devices, sessions, now, selectedId, onSelect, onRename
                     {org.name}
                   </button>
                   {org.source === "service-desk" && (
-                    <span className="ml-2 whitespace-nowrap rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-ink-muted">из Service Desk</span>
+                    <DeskBadge className="ml-2" />
                   )}
                 </td>
                 <td className="whitespace-nowrap text-[13px] text-ink-muted">
@@ -156,7 +157,7 @@ function OrgTable({ orgs, devices, sessions, now, selectedId, onSelect, onRename
                 <td className="py-2 pr-4">
                   {org.source === "service-desk" ? (
                     <div className="text-right">
-                      <span className="whitespace-nowrap text-[12px] text-ink-muted">Изменяется в Service Desk</span>
+                      <DeskManaged />
                     </div>
                   ) : (
                   <div className="flex justify-end gap-2">

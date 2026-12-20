@@ -10,6 +10,7 @@ import { useEngineerChange } from "./useEngineerChange";
 import { useAuth } from "../../auth/AuthContext";
 import { isAdmin } from "../../domain/auth";
 import { Badge } from "../../ui/Badge";
+import { DeskBadge, DeskManaged } from "../../ui/DeskMark";
 import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Card";
 import { ErrorText } from "../../ui/Field";
@@ -33,6 +34,7 @@ interface RowProps {
 
 function EngineerRow({ engineer, isSelf, selected, busyNow, sessionsMonth, onSelect, onChanged, onPassword }: RowProps) {
   const { busy, error, change } = useEngineerChange(engineer.id, onChanged);
+  const fromDesk = engineer.source === "service-desk";
 
   return (
     <tr
@@ -46,10 +48,11 @@ function EngineerRow({ engineer, isSelf, selected, busyNow, sessionsMonth, onSel
           <span className="block font-semibold">{engineer.name}</span>
           <span className="block text-xs text-ink-muted">{engineer.login}</span>
         </button>
+        {fromDesk && <DeskBadge className="mt-1 inline-block" />}
       </td>
       <td className="py-2.5 pr-3">
-        {/* Свою роль админ не меняет: иначе можно потерять доступ к этому экрану. */}
-        {isSelf ? (
+        {/* Свою роль админ не меняет: иначе можно потерять доступ к этому экрану. Роль учётки из деска задаёт деск. */}
+        {isSelf || fromDesk ? (
           <Badge tone="green">{ROLE_LABELS[engineer.role]}</Badge>
         ) : (
           <Select label="Роль" value={engineer.role} options={ROLE_OPTIONS} onChange={(role) => change({ role: role as Role })} className="w-[170px]" />
@@ -61,18 +64,26 @@ function EngineerRow({ engineer, isSelf, selected, busyNow, sessionsMonth, onSel
       </td>
       <td className="py-2.5 pr-3 tabular-nums">{sessionsMonth}</td>
       <td className="py-2.5">
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button onClick={onPassword}>Сменить пароль</Button>
-          <Button
-            variant={engineer.active ? "danger" : "secondary"}
-            onClick={() => change({ active: !engineer.active })}
-            disabled={busy || isSelf}
-            title={isSelf ? "Себя выключить нельзя" : undefined}
-          >
-            {engineer.active ? "Выключить" : "Включить"}
-          </Button>
-        </div>
-        <ErrorText>{error}</ErrorText>
+        {fromDesk ? (
+          <div className="text-right">
+            <DeskManaged />
+          </div>
+        ) : (
+          <>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button onClick={onPassword}>Сменить пароль</Button>
+              <Button
+                variant={engineer.active ? "danger" : "secondary"}
+                onClick={() => change({ active: !engineer.active })}
+                disabled={busy || isSelf}
+                title={isSelf ? "Себя выключить нельзя" : undefined}
+              >
+                {engineer.active ? "Выключить" : "Включить"}
+              </Button>
+            </div>
+            <ErrorText>{error}</ErrorText>
+          </>
+        )}
       </td>
     </tr>
   );

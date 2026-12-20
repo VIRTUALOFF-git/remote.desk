@@ -1,4 +1,5 @@
 import { Building2 } from "lucide-react";
+import { DeskManaged } from "../../ui/DeskMark";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { OrgSummary } from "../../api/types";
@@ -125,7 +126,7 @@ export function OrgCard({ org, devices, sessions, now, onClose, onRename, onDele
               Компьютеры
             </Button>
             {org.source === "service-desk" ? (
-              <span className="self-center text-[12px] text-ink-muted">Изменяется в Service Desk</span>
+              <DeskManaged className="self-center" />
             ) : (
               <>
                 <Button className="min-h-[34px]" onClick={onRename}>
