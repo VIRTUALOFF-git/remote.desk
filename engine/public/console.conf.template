@@ -125,9 +125,14 @@ server {
             limit_req zone=vo_desk burst=10 nodelay;
             proxy_pass $remote_service_upstream;
 
-            # Полная сверка клиентов (до 5000) — одним запросом: только ей 1 МБ,
-            # как у сервиса. Зона vo_desk наследуется.
+            # Полные списки — одним запросом: сверке клиентов (до 5000) и списку
+            # сотрудников (до 1000) — 1 МБ, как у сервиса. Зона vo_desk наследуется.
             location = /api/integration/desk/companies/snapshot {
+                client_max_body_size 1m;
+                proxy_read_timeout 60s;
+                proxy_pass $remote_service_upstream;
+            }
+            location = /api/integration/desk/engineers/snapshot {
                 client_max_body_size 1m;
                 proxy_read_timeout 60s;
                 proxy_pass $remote_service_upstream;

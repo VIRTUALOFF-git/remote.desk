@@ -4,7 +4,7 @@ import { fail } from "./api";
 /** Тело запроса больше этого — 413 (nginx консоли пускает не больше 64 КБ). */
 export const BODY_LIMIT = "64kb";
 
-/** Полная сверка клиентов деска приходит одним запросом — единственный путь с большим лимитом. */
+/** Полная сверка клиентов деска приходит одним запросом — путь с большим лимитом. */
 export const DESK_SNAPSHOT_PATH = "/api/integration/desk/companies/snapshot";
 
 /**
@@ -13,6 +13,14 @@ export const DESK_SNAPSHOT_PATH = "/api/integration/desk/companies/snapshot";
  * на клиента — около 560 КБ, с запасом.
  */
 export const DESK_SNAPSHOT_BODY_LIMIT = "1mb";
+
+/**
+ * Полный список сотрудников деска — тоже одним запросом и тоже до 1 МБ (в nginx — так же).
+ * 1000 сотрудников (MAX_ROSTER) даже с полями предельной длины (id 200, почта 254,
+ * имя 200 знаков кириллицей) — около 0,9 МБ.
+ */
+export const DESK_ROSTER_PATH = "/api/integration/desk/engineers/snapshot";
+export const DESK_ROSTER_BODY_LIMIT = "1mb";
 
 const METHODS_WITH_BODY = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 

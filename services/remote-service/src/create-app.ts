@@ -5,7 +5,15 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { json } from "express";
 import { AppModule } from "./app.module";
 import type { AppConfig } from "./config";
-import { BODY_LIMIT, bodyErrorHandler, DESK_SNAPSHOT_BODY_LIMIT, DESK_SNAPSHOT_PATH, requireJsonBody } from "./common/body-guards";
+import {
+  BODY_LIMIT,
+  bodyErrorHandler,
+  DESK_ROSTER_BODY_LIMIT,
+  DESK_ROSTER_PATH,
+  DESK_SNAPSHOT_BODY_LIMIT,
+  DESK_SNAPSHOT_PATH,
+  requireJsonBody,
+} from "./common/body-guards";
 import type { Clock, Db } from "./db/types";
 
 export interface CreateAppOptions {
@@ -21,9 +29,10 @@ export async function createApp(db: Db, config: AppConfig, options: CreateAppOpt
   });
   app.disable("x-powered-by");
   app.use(requireJsonBody);
-  // Полная сверка клиентов деска — свой, больший лимит. Разобранное тело общий
+  // Полные списки из деска (клиенты, сотрудники) — свой, больший лимит. Разобранное тело общий
   // разборщик дальше не трогает; остальным маршрутам (и остальному разделу деска) — BODY_LIMIT.
   app.use(DESK_SNAPSHOT_PATH, json({ limit: DESK_SNAPSHOT_BODY_LIMIT }));
+  app.use(DESK_ROSTER_PATH, json({ limit: DESK_ROSTER_BODY_LIMIT }));
   app.useBodyParser("json", { limit: BODY_LIMIT });
   app.use(bodyErrorHandler);
   app.setGlobalPrefix("api");

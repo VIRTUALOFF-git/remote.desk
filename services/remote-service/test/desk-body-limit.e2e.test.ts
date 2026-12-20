@@ -68,3 +68,38 @@ test("обычный маршрут с телом больше 64 КБ — по-
     .expect(413);
   expect(res.body).toEqual(TOO_LARGE);
 });
+
+describe("список сотрудников из деска — тоже до 1 МБ", () => {
+  const ROSTER = "/api/integration/desk/engineers/snapshot";
+  const put = () => request(h.app.getHttpServer()).put(ROSTER).set("Authorization", `Bearer ${KEY}`);
+
+  test("1000 сотрудников (больше 64 КБ) проходят", async () => {
+    const engineers = Array.from({ length: 1000 }, (_, i) => ({
+      id: randomUUID(),
+      email: `employee-${i}@example.test`,
+      name: `Сотрудник номер ${i}`,
+      role: "engineer",
+    }));
+    expect(Buffer.byteLength(JSON.stringify({ engineers }))).toBeGreaterThan(64 * 1024);
+    const res = await put().send({ engineers }).expect(200);
+    expect(res.body.data).toEqual({ updated: 0, deactivated: 0 });
+  });
+
+  test("1000 сотрудников с полями предельной длины укладываются в 1 МБ (без ключа — 401, не 413)", async () => {
+    const engineers = Array.from({ length: 1000 }, (_, i) => ({
+      id: String(i).padStart(200, "0"),
+      email: `${"e".repeat(240)}@example.test`.slice(0, 254),
+      name: "Я".repeat(200),
+      role: "engineer",
+    }));
+    expect(Buffer.byteLength(JSON.stringify({ engineers }))).toBeLessThan(1024 * 1024);
+    await request(h.app.getHttpServer()).put(ROSTER).send({ engineers }).expect(401);
+  });
+
+  test("больше 1 МБ — 413 в формате API", async () => {
+    const res = await put()
+      .send({ engineers: [{ id: "1", email: "a@example.test", name: "x".repeat(1024 * 1024 + 1), role: "engineer" }] })
+      .expect(413);
+    expect(res.body).toEqual(TOO_LARGE);
+  });
+});

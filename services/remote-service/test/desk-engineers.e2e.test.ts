@@ -187,7 +187,7 @@ describe("полный список сотрудников из деска", () 
       .put(ROSTER, {
         engineers: [
           { id: "n-1", email: "n1@example.test", name: "  ", role: "engineer" },
-          { id: "n-2", email: "n2@example.test", name: "Я".repeat(300), role: "engineer" },
+          { id: "n-2", email: "n2@example.test", name: "Я".repeat(200), role: "engineer" },
         ],
       })
       .expect(200);

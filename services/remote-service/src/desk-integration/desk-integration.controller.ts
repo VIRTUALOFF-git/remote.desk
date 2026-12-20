@@ -19,7 +19,7 @@ const changes = z.object({
 const snapshot = z.object({
   companies: z.array(z.object({ id: companyId, name: companyName })).max(MAX_BATCH),
 });
-/** Сотрудников с доступом к Remote немного; тело всё равно не больше общего лимита (64 КБ). */
+/** До 1000 сотрудников за раз; тело — до DESK_ROSTER_BODY_LIMIT (1 МБ, см. body-guards). */
 const MAX_ROSTER = 1000;
 const engineersSnapshot = z.object({
   engineers: z
@@ -28,7 +28,7 @@ const engineersSnapshot = z.object({
         .object({
           id: z.string().trim().min(1, "не может быть пустым").max(200),
           email: z.string().trim().min(1, "не может быть пустой").max(254),
-          name: z.string().max(1000),
+          name: z.string().max(200),
           role: z.enum(["engineer", "senior", "admin"]),
         })
         // Имя — как при входе по пропуску: обрезается до 120 знаков, пустое заменяется почтой.
