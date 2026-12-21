@@ -9,6 +9,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   Req,
 } from "@nestjs/common";
@@ -18,6 +19,7 @@ import { type AuthedRequest, CurrentEngineer, Requires } from "../auth/decorator
 import { can } from "../auth/roles";
 import { ok, ZodPipe } from "../common/api";
 import { CONSENT_OVERRIDES } from "../db/schema";
+import { CmdbService } from "./cmdb.service";
 import { DevicesService } from "./devices.service";
 import { type Actor, OrganizationsService } from "./organizations.service";
 
@@ -67,6 +69,8 @@ const devicePatch = z
   })
   .refine(notEmpty, NOTHING_TO_CHANGE);
 
+const cmdbBody = z.object({ cmdbItemId: id.nullable() });
+
 /** Настройки согласия — политика безопасности: менять может только администратор. */
 function requirePolicies(engineer: Engineer, touchesPolicy: boolean): void {
   if (touchesPolicy && !can(engineer.role, "manage-policies")) throw new ForbiddenException("Недостаточно прав");
@@ -76,7 +80,10 @@ const actorOf = (engineer: Engineer, request: AuthedRequest): Actor => ({ engine
 
 @Controller()
 export class OrganizationsController {
-  constructor(@Inject(OrganizationsService) private readonly organizations: OrganizationsService) {}
+  constructor(
+    @Inject(OrganizationsService) private readonly organizations: OrganizationsService,
+    @Inject(CmdbService) private readonly cmdb: CmdbService,
+  ) {}
 
   @Get("organizations")
   @Requires("view")
@@ -118,6 +125,13 @@ export class OrganizationsController {
     return ok(await this.organizations.listGroups(orgId));
   }
 
+  /** Карточки оборудования клиента из деска — для окна «Привязать» в карточке ПК. */
+  @Get("organizations/:id/cmdb-items")
+  @Requires("view")
+  async cmdbItems(@Param("id", idPipe) orgId: string) {
+    return ok(await this.cmdb.listForOrganization(orgId));
+  }
+
   @Post("organizations/:id/groups")
   @Requires("manage-devices")
   async createGroup(
@@ -143,7 +157,10 @@ export class OrganizationsController {
 
 @Controller("devices")
 export class DevicesController {
-  constructor(@Inject(DevicesService) private readonly devices: DevicesService) {}
+  constructor(
+    @Inject(DevicesService) private readonly devices: DevicesService,
+    @Inject(CmdbService) private readonly cmdb: CmdbService,
+  ) {}
 
   @Get()
   @Requires("view")
@@ -178,6 +195,18 @@ export class DevicesController {
   ) {
     requirePolicies(engineer, body.consentOverride !== undefined);
     return ok(await this.devices.update(deviceId, body, actorOf(engineer, request)));
+  }
+
+  /** Привязать ПК к карточке оборудования в деске (null — отвязать). Право — как у правки ПК. */
+  @Put(":id/cmdb")
+  @Requires("manage-devices")
+  async setCmdb(
+    @Param("id", idPipe) deviceId: string,
+    @Body(new ZodPipe(cmdbBody)) body: z.infer<typeof cmdbBody>,
+    @CurrentEngineer() engineer: Engineer,
+    @Req() request: AuthedRequest,
+  ) {
+    return ok(await this.cmdb.setForDevice(deviceId, body.cmdbItemId, actorOf(engineer, request)));
   }
 
   @Delete(":id")

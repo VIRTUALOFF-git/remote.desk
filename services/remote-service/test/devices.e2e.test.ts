@@ -205,6 +205,7 @@ describe("устройства", () => {
       lastSeenAt: null,
       consentOverride: "inherit",
       askConsent: false,
+      cmdb: null,
     });
     const dup = await asEngineer.post("/api/devices", { engineId: "123456789", name: "Дубль", organizationId: orgId }).expect(409);
     expect(dup.body.error).toContain("123456789");

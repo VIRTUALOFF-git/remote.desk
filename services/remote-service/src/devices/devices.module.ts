@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { APP_CONFIG, type AppConfig, engineAdmin } from "../config";
+import { CmdbService } from "./cmdb.service";
 import { DevicesController, OrganizationsController } from "./devices.controller";
 import { DevicesService } from "./devices.service";
 import { EngineClient } from "./engine-sync/engine-client";
@@ -12,6 +13,7 @@ import { OrganizationsService } from "./organizations.service";
   providers: [
     OrganizationsService,
     DevicesService,
+    CmdbService,
     {
       provide: ENGINE_DEVICE_SOURCE,
       inject: [APP_CONFIG],

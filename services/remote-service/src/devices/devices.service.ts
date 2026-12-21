@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, asc, eq, ilike, isNull, or, type SQL } from "drizzle-orm";
-import { type ConsentOverride, deviceGroups, devices, organizations } from "../db/schema";
+import { cmdbItems, type ConsentOverride, deviceGroups, devices, organizations } from "../db/schema";
 import { CLOCK, type Clock, DB, type Db, type DbOrTx } from "../db/types";
 import { appendJournal } from "../journal/journal";
 import { unlinkDevices } from "./cmdb-links";
@@ -231,10 +231,14 @@ export class DevicesService {
         organizationName: organizations.name,
         organizationAskConsent: organizations.askConsent,
         groupName: deviceGroups.name,
+        cmdbName: cmdbItems.name,
+        cmdbCardNo: cmdbItems.cardNo,
+        cmdbSerial: cmdbItems.serialNumber,
       })
       .from(devices)
       .leftJoin(organizations, eq(organizations.id, devices.organizationId))
-      .leftJoin(deviceGroups, eq(deviceGroups.id, devices.groupId));
+      .leftJoin(deviceGroups, eq(deviceGroups.id, devices.groupId))
+      .leftJoin(cmdbItems, eq(cmdbItems.id, devices.cmdbItemId));
   }
 
   private async view(db: DbOrTx, id: string): Promise<DeviceView> {

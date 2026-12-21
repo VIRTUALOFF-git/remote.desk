@@ -1,4 +1,4 @@
-import type { ConsentOverride, devices, organizations } from "../db/schema";
+import type { cmdbItems, ConsentOverride, devices, organizations } from "../db/schema";
 
 /** Устройство «в сети», если отмечалось не раньше чем 2 минуты назад. */
 export const ONLINE_WINDOW_MS = 2 * 60 * 1000;
@@ -41,6 +41,41 @@ export interface GroupView {
   readonly devices: number;
 }
 
+/** Карточка оборудования в деске, к которой привязан ПК (коротко — для списков и окна сеанса). */
+export interface DeviceCmdbView {
+  readonly id: string;
+  readonly name: string;
+  readonly cardNo: number | null;
+  readonly serialNumber: string | null;
+}
+
+type CmdbItemRow = typeof cmdbItems.$inferSelect;
+
+/** Карточка клиента для окна выбора: к какому ПК уже привязана (null — свободна). */
+export interface CmdbItemView {
+  readonly id: string;
+  readonly name: string;
+  readonly cardNo: number | null;
+  readonly serialNumber: string | null;
+  readonly model: string | null;
+  readonly typeName: string | null;
+  readonly contactName: string | null;
+  readonly linkedDevice: { readonly id: string; readonly name: string } | null;
+}
+
+export function toCmdbItemView(item: CmdbItemRow, linked: { id: string | null; name: string | null }): CmdbItemView {
+  return {
+    id: item.id,
+    name: item.name,
+    cardNo: item.cardNo,
+    serialNumber: item.serialNumber,
+    model: item.model,
+    typeName: item.typeName,
+    contactName: item.contactName,
+    linkedDevice: linked.id !== null && linked.name !== null ? { id: linked.id, name: linked.name } : null,
+  };
+}
+
 export interface DeviceView {
   readonly id: string;
   readonly engineId: string;
@@ -59,6 +94,8 @@ export interface DeviceView {
   readonly consentOverride: ConsentOverride;
   /** Вычисленный итог: спрашивать ли разрешение при прямом подключении. */
   readonly askConsent: boolean;
+  /** Карточка оборудования в деске; null — не привязан. */
+  readonly cmdb: DeviceCmdbView | null;
 }
 
 export interface Counts {
@@ -87,6 +124,9 @@ export interface DeviceWithNames {
   readonly organizationName: string | null;
   readonly groupName: string | null;
   readonly organizationAskConsent: boolean | null;
+  readonly cmdbName: string | null;
+  readonly cmdbCardNo: number | null;
+  readonly cmdbSerial: string | null;
 }
 
 export function toDeviceView(row: DeviceWithNames, now: Date): DeviceView {
@@ -108,5 +148,9 @@ export function toDeviceView(row: DeviceWithNames, now: Date): DeviceView {
     lastSeenAt: d.lastSeenAt?.toISOString() ?? null,
     consentOverride: d.consentOverride,
     askConsent: resolveAskConsent(d.consentOverride, row.organizationAskConsent),
+    cmdb:
+      d.cmdbItemId !== null && row.cmdbName !== null
+        ? { id: d.cmdbItemId, name: row.cmdbName, cardNo: row.cmdbCardNo, serialNumber: row.cmdbSerial }
+        : null,
   };
 }
