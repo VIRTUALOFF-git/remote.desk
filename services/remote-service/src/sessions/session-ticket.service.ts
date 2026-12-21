@@ -29,14 +29,15 @@ export function assertCanBind(engineer: CurrentEngineer, facts: SessionFacts): v
     throw new ForbiddenException("Привязать сеанс к заявке может только тот, кто его вёл, или администратор");
   }
   if (facts.endedAt === null) throw new ConflictException("Сеанс ещё идёт — привязать его можно после завершения");
+  // Учётка — раньше состояния: у своей учётки состояние own_account, и «уже привязан» сбивало бы с толку.
+  if (facts.engineerSource !== "service-desk") {
+    throw new ConflictException("Учётка инженера не из Service Desk — время в заявку не списать");
+  }
   // Сеансы до связки (legacy) и закрытые без минут (до 0008 минуты не всегда записывались) — только вручную в деске.
   if (facts.deskState === "legacy" || facts.billMinutes === null) throw new ConflictException(LEGACY_SESSION);
   // Отказ клиента закрывает сеанс с 0 минут: подключения не было, списывать нечего.
   if (facts.billMinutes === 0) throw new ConflictException("Сеанс не начался — привязывать к заявке нечего");
   if (!BINDABLE.includes(facts.deskState)) throw new ConflictException("Сеанс уже привязан к заявке");
-  if (facts.engineerSource !== "service-desk") {
-    throw new ConflictException("Учётка инженера не из Service Desk — время в заявку не списать");
-  }
 }
 
 /** Привязка закрытого сеанса к заявке деска (сразу после сеанса или позже из журнала). */

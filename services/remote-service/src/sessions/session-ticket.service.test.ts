@@ -147,6 +147,11 @@ describe("отказы", () => {
     await expect(service.bind(emp, row.id, { create: true }, null)).rejects.toThrow("Сеанс до связки с Service Desk — время списывайте в деске вручную");
   });
 
+  test("своя учётка Remote с итогом own_account — тот же понятный текст «не из Service Desk»", async () => {
+    const id = await session({ engineerId: own.id, deskState: "own_account" });
+    await expect(service.bind(own, id, { ticket: 1 }, null)).rejects.toThrow(/Учётка инженера не из Service Desk/);
+  });
+
   test("учётка инженера сеанса не из деска — 409 с понятным текстом", async () => {
     const id = await session({ engineerId: own.id });
     await expect(service.bind(own, id, { ticket: 1 }, null)).rejects.toThrow(/не из Service Desk/);
