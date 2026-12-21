@@ -16,6 +16,7 @@ import { Select, withAll } from "../ui/Select";
 import { StateView } from "../ui/StateView";
 import { useNow } from "../ui/useNow";
 import { ConnectCard } from "./ConnectCard";
+import { cmdbShortLabel } from "../domain/cmdb";
 import { DeviceConsentBlock } from "./DeviceConsentBlock";
 import { DeviceCmdbBlock } from "./devices/DeviceCmdbBlock";
 import { DeleteDeviceModal, EditDeviceById, EditDeviceModal } from "./devices/DeviceEditModals";
@@ -202,6 +203,7 @@ function DeviceRow({ device, selected, now, onSelect }: { device: Device; select
           <span>
             <b>{device.name}</b>
             <span className="block text-xs tabular-nums text-ink-muted">ID {device.id}</span>
+            {device.cmdb && <span className="block text-xs text-ink-muted">{cmdbShortLabel(device.cmdb)}</span>}
           </span>
         </button>
       </td>

@@ -109,6 +109,12 @@ function SessionTitle({ data, adHoc, connected, onTicket }: { data: SessionWindo
         </h1>
         <div className="flex flex-wrap items-center gap-x-1 text-xs text-gray-400">
           <span>{data.org}</span>
+          {data.cmdb && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span title="Оборудование в Service Desk">{data.cmdb}</span>
+            </>
+          )}
           {!adHoc && data.ticket && (
             <>
               <span aria-hidden="true">·</span>

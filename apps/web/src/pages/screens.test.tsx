@@ -44,6 +44,12 @@ function menuItem(menu: string, item: RegExp) {
 const LIVE_CHANNEL = { route: "relay", rttMs: 38, fps: 30, resolution: "1920×1080", mbps: 4.3 };
 
 describe("session toolbar as in the mockup", () => {
+  it("показывает номер и имя карточки оборудования рядом с клиентом", async () => {
+    renderSession("/session/730%20118%20442");
+    await screen.findByRole("heading", { name: /SRV-1C — / });
+    expect(screen.getByTitle("Оборудование в Service Desk")).toHaveTextContent("№398 · Сервер 1С");
+  });
+
   it("keeps the right panel folded until the engineer opens it", async () => {
     const user = userEvent.setup();
     renderSession("/session/730%20118%20442");

@@ -77,3 +77,12 @@ describe("оборудование в деске в карточке ПК", () =
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("Не удалось сохранить: сервис недоступен");
   });
 });
+
+describe("карточка оборудования в списке ПК", () => {
+  it("у привязанного ПК под именем — номер и имя карточки, у непривязанного — нет", async () => {
+    renderWithApi(<App />, { route: "/devices" });
+    const list = await screen.findByRole("region", { name: "Список устройств" });
+    expect(await within(list).findByRole("button", { name: /^ACC-PC01 ID 184 220 517 №512 · БУХ-03$/ })).toBeInTheDocument();
+    expect(within(list).getByRole("button", { name: /^ACC-PC02 ID 184 220 902$/ })).toBeInTheDocument();
+  });
+});
