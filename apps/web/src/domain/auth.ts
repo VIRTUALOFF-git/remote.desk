@@ -55,9 +55,11 @@ export function isAdmin(profile: Pick<Profile, "role"> | undefined): boolean {
   return profile?.role === "admin";
 }
 
-/** Куда можно перейти после входа через Service Desk: только «Подключение по заявке» (как проверяет сервис). */
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+
+/** Куда можно перейти после входа через Service Desk (как проверяет сервис): «Подключение по заявке» или окно сеанса ПК. */
 const DESK_NEXT = new RegExp(
-  `^/from-ticket\\?ticket=${TICKET_NUMBER}(?:&company=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$`,
+  `^(?:/from-ticket\\?ticket=${TICKET_NUMBER}(?:&company=${UUID})?|/connect/${UUID}(?:\\?ticket=${TICKET_NUMBER})?)$`,
   "i",
 );
 
