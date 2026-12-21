@@ -4,6 +4,7 @@ import type { Device } from "../domain/devices";
 import type { SessionRecord } from "../domain/sessions";
 import type { VersionCount } from "../domain/settings";
 import type { WallTile } from "../domain/wall";
+import type { CmdbItem } from "../domain/cmdb";
 
 /** Откуда пришла запись: из Service Desk, заведена у нас или разовый ПК по коду. */
 export type Source = "service-desk" | "own" | "one-time";
@@ -242,8 +243,8 @@ export interface DeviceDetails extends Device {
   readonly ip?: string;
   readonly route: Route;
   readonly latencyMs?: number;
-  /** Карточка оборудования в Service Desk. */
-  readonly cmdb?: string;
+  /** Можно ли привязать к карточке оборудования: только ПК клиента из Service Desk. */
+  readonly cmdbLinkable?: boolean;
   readonly agent: string;
   readonly ticket?: { readonly id: string; readonly title: string };
   readonly recent: readonly { readonly when: string; readonly engineer: string; readonly durationMin: number; readonly recorded: boolean }[];
@@ -273,6 +274,8 @@ export interface SessionWindow {
   readonly name: string;
   readonly user: string;
   readonly org: string;
+  /** Карточка оборудования в деске коротко («№512 · БУХ-03»), если ПК привязан. */
+  readonly cmdb?: string;
   readonly engineer: string;
   readonly startedAt: number;
   readonly monitors: number;
@@ -415,6 +418,12 @@ export interface RemoteApi {
   updateDevice(deviceId: string, edit: DeviceEdit): Promise<void>;
   /** Убирает ПК из списков; история сеансов остаётся. Вернуть — «Добавить ПК по ID». */
   deleteDevice(deviceId: string): Promise<void>;
+  /** Карточки оборудования клиента этого ПК (deviceId — ID компьютера в движке). */
+  listCmdbItems(deviceId: string): Promise<CmdbItem[]>;
+  /** Привязать ПК к карточке оборудования (null — отвязать). */
+  setDeviceCmdb(deviceId: string, cmdbItemId: string | null): Promise<void>;
+  /** ID компьютера в движке по id ПК в сервисе (ссылка из деска); нет такого — null. */
+  findDeviceById(serviceId: string): Promise<string | null>;
 
   createQuickCode(ticket?: string): Promise<IssuedCode>;
   getQuickCode(id: string): Promise<QuickCodeStatus>;

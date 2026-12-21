@@ -1,3 +1,4 @@
+import { cmdbShortLabel } from "../../domain/cmdb";
 import type { SessionRecord } from "../../domain/sessions";
 import type { DeviceDetails, Overview, Recording, SessionWindow } from "../types";
 import { ENGINEERS, MINUTE, ORGS } from "./devices";
@@ -76,6 +77,7 @@ export function sessionWindowFor(device: DeviceDetails, now: number): SessionWin
     name: device.name,
     user: device.user,
     org: device.org,
+    ...(device.cmdb ? { cmdb: cmdbShortLabel(device.cmdb) } : {}),
     engineer: ENGINEERS.me,
     startedAt: now - (14 * 60 + 22) * 1000,
     monitors: device.os.startsWith("Windows") ? 2 : 1,

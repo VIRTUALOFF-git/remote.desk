@@ -51,6 +51,20 @@ export interface ServerGroup {
   readonly devices: number;
 }
 
+export interface ServerCmdbCard {
+  readonly id: string;
+  readonly name: string;
+  readonly cardNo: number | null;
+  readonly serialNumber: string | null;
+}
+
+export interface ServerCmdbItem extends ServerCmdbCard {
+  readonly model: string | null;
+  readonly typeName: string | null;
+  readonly contactName: string | null;
+  readonly linkedDevice: { readonly id: string; readonly name: string } | null;
+}
+
 export interface ServerDevice {
   readonly id: string;
   readonly engineId: string;
@@ -69,6 +83,8 @@ export interface ServerDevice {
   readonly consentOverride: ConsentOverride;
   /** Итог, посчитанный сервисом: спрашивать ли разрешение. */
   readonly askConsent: boolean;
+  /** Карточка оборудования в деске; у старого сервиса поля нет. */
+  readonly cmdb?: ServerCmdbCard | null;
 }
 
 export interface ServerSession {

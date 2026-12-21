@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useLoad } from "../api/ApiContext";
 import type { DeviceDetails, Overview, Route } from "../api/types";
+import { cmdbLabel } from "../domain/cmdb";
 import { ACCESS_LABELS, ACTION_LABELS, countByStatus, deviceAction, filterDevices, lastSeenLabel, onlinePercent, type AccessMode, type Device, type DeviceStatus } from "../domain/devices";
 import { FilterPills } from "../ui/FilterPills";
 import { plural } from "../domain/plural";
@@ -63,7 +64,7 @@ function DeviceDetailsTab({ device }: { device: DeviceDetails }) {
         <dl>
           <PanelRow label="ОС">{device.os}</PanelRow>
           <PanelRow label="Агент">{device.agent}</PanelRow>
-          <PanelRow label="В CMDB">{device.cmdb ?? "не связан"}</PanelRow>
+          <PanelRow label="Оборудование в деске">{device.cmdb ? cmdbLabel(device.cmdb) : "не привязано"}</PanelRow>
         </dl>
       </PanelSection>
       {device.consent && <DeviceConsentBlock deviceId={device.id} initial={device.consent} />}

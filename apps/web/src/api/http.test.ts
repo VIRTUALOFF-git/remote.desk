@@ -15,6 +15,12 @@ function setup(response: Response | Error, onUnauthorized = vi.fn()) {
 }
 
 describe("http client", () => {
+  it("отправляет PUT с телом", async () => {
+    const { http, fetchMock } = setup(reply(200, { success: true, data: { ok: 1 }, error: null }));
+    await expect(http.put("/devices/d1/cmdb", { cmdbItemId: null })).resolves.toEqual({ ok: 1 });
+    expect(fetchMock).toHaveBeenCalledWith("/api/devices/d1/cmdb", expect.objectContaining({ method: "PUT", body: JSON.stringify({ cmdbItemId: null }) }));
+  });
+
   it("sends cookies and JSON and returns data", async () => {
     const { http, fetchMock } = setup(reply(200, { success: true, data: { id: "1" }, error: null }));
     await expect(http.post("/auth/login", { login: "a", password: "b" })).resolves.toEqual({ id: "1" });

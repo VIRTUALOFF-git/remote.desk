@@ -156,3 +156,12 @@ describe("session window", () => {
     expect(sessionWindowOf({ device: LOOSE, organization: undefined, session: LIVE, engineer: "Иван Д." })).toMatchObject({ org: UNASSIGNED_ORG, ticket: undefined });
   });
 });
+
+describe("карточка оборудования в данных ПК", () => {
+  it("toDevice переносит карточку, без неё — поля нет", () => {
+    const card = { id: "c-512", name: "БУХ-03", cardNo: 512, serialNumber: null };
+    expect(toDevice({ ...PC, cmdb: card }, ORG, false).cmdb).toEqual(card);
+    expect(toDevice({ ...PC, cmdb: null }, ORG, false)).not.toHaveProperty("cmdb");
+    expect(toDevice(PC, ORG, false)).not.toHaveProperty("cmdb");
+  });
+});

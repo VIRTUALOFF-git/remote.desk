@@ -601,3 +601,67 @@ describe("httpApi: клиент заявки", () => {
     await expect(api.getTicketClient("99999999-2222-4333-8444-555555555555")).resolves.toEqual({ organization: null, devices: [] });
   });
 });
+
+describe("httpApi: оборудование в деске", () => {
+  const CARD = { id: "c-512", name: "БУХ-03", cardNo: 512, serialNumber: "PF2XK9L1" };
+  const DESK_PC = { ...PC, organizationId: "o2", organizationName: ORG_ALWAYS.name, cmdb: CARD };
+  const DESK = { "GET /devices": [DESK_PC, SERVER], "GET /organizations": [ORG, ORG_ALWAYS], "GET /auth/me": ME, "GET /sessions": [] };
+
+  it("карточка ПК: привязанная карточка и можно ли привязывать — только у клиента из деска", async () => {
+    const { api } = fakeServer(DESK);
+    await expect(api.getDevice("184 220 517")).resolves.toMatchObject({ cmdb: CARD, cmdbLinkable: true });
+    await expect(api.getDevice("730 118 442")).resolves.toMatchObject({ cmdbLinkable: false });
+    expect((await api.getDevice("730 118 442")).cmdb).toBeUndefined();
+  });
+
+  it("в списке ПК — карточка у привязанных", async () => {
+    const { api } = fakeServer(DESK);
+    const list = await api.listDevices();
+    expect(list.find((d) => d.name === "ACC-PC01")?.cmdb).toEqual(CARD);
+  });
+
+  it("карточки клиента ПК — по организации ПК", async () => {
+    const { api, calls } = fakeServer({
+      ...DESK,
+      "GET /organizations/o2/cmdb-items": [
+        { id: "c-512", name: "БУХ-03", cardNo: 512, serialNumber: "PF2XK9L1", model: null, typeName: "Рабочая станция", contactName: null, linkedDevice: { id: "d1", name: "ACC-PC01" } },
+      ],
+    });
+    await expect(api.listCmdbItems("184 220 517")).resolves.toEqual([
+      { id: "c-512", name: "БУХ-03", cardNo: 512, serialNumber: "PF2XK9L1", model: null, typeName: "Рабочая станция", contactName: null, linkedTo: "ACC-PC01" },
+    ]);
+    expect(calls.at(-1)?.url).toBe("/api/organizations/o2/cmdb-items");
+  });
+
+  it("ПК без клиента — карточек нет, сервис не спрашиваем", async () => {
+    const { api, calls } = fakeServer({ ...DESK, "GET /devices": [LOOSE] });
+    await expect(api.listCmdbItems("999 000 111")).resolves.toEqual([]);
+    expect(calls.some((c) => c.url.includes("cmdb-items"))).toBe(false);
+  });
+
+  it("привязка и отвязка — PUT /devices/:id/cmdb по id ПК в сервисе", async () => {
+    const { api, calls } = fakeServer({ ...DESK, "PUT /devices/d1/cmdb": DESK_PC });
+    await api.setDeviceCmdb("184 220 517", "c-513");
+    await api.setDeviceCmdb("184 220 517", null);
+    expect(calls.filter((c) => c.method === "PUT").map((c) => [c.url, c.body])).toEqual([
+      ["/api/devices/d1/cmdb", { cmdbItemId: "c-513" }],
+      ["/api/devices/d1/cmdb", { cmdbItemId: null }],
+    ]);
+  });
+
+  it("ПК по id в сервисе → ID для окна сеанса; нет такого — null", async () => {
+    const { api } = fakeServer({ "GET /devices/d1": PC, "GET /devices/d404": () => ({ status: 404, error: "Устройство не найдено" }) });
+    await expect(api.findDeviceById("d1")).resolves.toBe("184 220 517");
+    await expect(api.findDeviceById("d404")).resolves.toBeNull();
+  });
+
+  it("окно сеанса привязанного ПК — с подписью карточки", async () => {
+    const { api } = fakeServer({
+      ...DESK,
+      "GET /sessions": [],
+      "POST /devices/d1/connect": () => ({ status: 404, error: "нет" }),
+      "POST /sessions": () => ({ status: 201, data: LIVE }),
+    });
+    await expect(api.getSessionWindow("184 220 517")).resolves.toMatchObject({ cmdb: "№512 · БУХ-03" });
+  });
+});

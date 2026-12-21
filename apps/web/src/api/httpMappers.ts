@@ -3,11 +3,12 @@ import type { DeviceConsent, OrgConsent } from "../domain/consent";
  * Перевод ответов remote-service в типы, которые показывают экраны консоли.
  * Здесь только чистые функции: без запросов, время передаётся снаружи.
  */
+import { cmdbShortLabel, type CmdbItem } from "../domain/cmdb";
 import type { AccessMode, Device } from "../domain/devices";
 import { formatEngineId } from "../domain/engineId";
 import { plural } from "../domain/plural";
 import { whenLabel, type SessionRecord } from "../domain/sessions";
-import type { ServerActiveCode, ServerDevice, ServerEngineer, ServerEngineerView, ServerJournalEntry, ServerOrganization, ServerSession } from "./serverTypes";
+import type { ServerActiveCode, ServerCmdbItem, ServerDevice, ServerEngineer, ServerEngineerView, ServerJournalEntry, ServerOrganization, ServerSession } from "./serverTypes";
 import type { Attention, DeviceDetails, Engineer, JournalRecord, LiveSession, Overview, Profile, SessionWindow, UnassignedDevice, WaitingCode } from "./types";
 
 const MINUTE = 60_000;
@@ -47,6 +48,7 @@ export function toDevice(device: ServerDevice, organization: ServerOrganization 
     access: accessOf(device, organization),
     team: device.groupName ?? NO_GROUP,
     lastSeen: time(device.lastSeenAt),
+    ...(device.cmdb ? { cmdb: device.cmdb } : {}),
   };
 }
 
@@ -71,6 +73,7 @@ export function toDetails(device: ServerDevice, organization: ServerOrganization
     agent: device.agentVersion ?? "нет данных",
     ...(device.organizationId ? { consent: consentOf(device), organizationId: device.organizationId } : {}),
     kind: device.kind,
+    cmdbLinkable: organization?.source === "service-desk",
     recent: recent.map((session) => ({
       when: whenLabel(time(session.startedAt), now),
       engineer: session.engineerName,
@@ -211,6 +214,7 @@ export function sessionWindowOf({ device, organization, session, engineer }: Win
     name: device.name,
     user: device.userName ?? "",
     org: device.organizationName ?? UNASSIGNED_ORG,
+    ...(device.cmdb ? { cmdb: cmdbShortLabel(device.cmdb) } : {}),
     engineer,
     startedAt: time(session.startedAt),
     monitors: 1,
@@ -224,5 +228,18 @@ export function sessionWindowOf({ device, organization, session, engineer }: Win
     ],
     chat: [],
     scripts: [],
+  };
+}
+
+export function toCmdbItem(item: ServerCmdbItem): CmdbItem {
+  return {
+    id: item.id,
+    name: item.name,
+    cardNo: item.cardNo,
+    serialNumber: item.serialNumber,
+    model: item.model,
+    typeName: item.typeName,
+    contactName: item.contactName,
+    linkedTo: item.linkedDevice?.name ?? null,
   };
 }

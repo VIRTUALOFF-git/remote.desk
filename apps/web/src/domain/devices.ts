@@ -1,3 +1,4 @@
+import type { CmdbCard } from "./cmdb";
 import { agoLabel } from "./time";
 
 /** Как можно подключаться: без присмотра, с согласия клиента или только смотреть. */
@@ -22,6 +23,8 @@ export interface Device {
   /** Команда инженеров, которая обслуживает компьютер. */
   readonly team: string;
   readonly lastSeen: number;
+  /** Карточка оборудования в Service Desk; нет — ПК не привязан. */
+  readonly cmdb?: CmdbCard;
 }
 
 /** Строка фильтров над списком (как в Service Desk): все, в сети, не в сети. */

@@ -5,13 +5,14 @@
  */
 import { deskLoginLink } from "../domain/auth";
 import { describeDirectFailure, isLinkedDevice } from "../domain/directConnect";
-import { normalizeEngineId, sameEngineId } from "../domain/engineId";
+import { formatEngineId, normalizeEngineId, sameEngineId } from "../domain/engineId";
 import { ApiError, createHttp, type HttpOptions } from "./http";
 import {
   buildOverview,
   consentOf,
   monthStart,
   sessionWindowOf,
+  toCmdbItem,
   toDetails,
   toDevice,
   toEngineer,
@@ -25,6 +26,7 @@ import { createMockApi } from "./mockApi";
 import type {
   ServerActiveCode,
   ServerAuthOptions,
+  ServerCmdbItem,
   ServerDeskLogin,
   ServerDevice,
   ServerDirectPass,
@@ -325,6 +327,24 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
     deleteDevice: async (deviceId) => {
       const { device } = await locate(deviceId);
       await http.delete(`/devices/${seg(device.id)}`);
+    },
+    listCmdbItems: async (deviceId) => {
+      const { device } = await locate(deviceId);
+      if (!device.organizationId) return [];
+      return (await http.get<ServerCmdbItem[]>(`/organizations/${seg(device.organizationId)}/cmdb-items`)).map(toCmdbItem);
+    },
+    setDeviceCmdb: async (deviceId, cmdbItemId) => {
+      const { device } = await locate(deviceId);
+      await http.put(`/devices/${seg(device.id)}/cmdb`, { cmdbItemId });
+    },
+    findDeviceById: async (serviceId) => {
+      try {
+        return formatEngineId((await http.get<ServerDevice>(`/devices/${seg(serviceId)}`)).engineId);
+      } catch (error) {
+        // Нет такого ПК (или id не того вида) — «Компьютер не найден в Remote».
+        if (error instanceof ApiError && (error.status === 404 || error.status === 400)) return null;
+        throw error;
+      }
     },
 
     createQuickCode: async (ticket) => {

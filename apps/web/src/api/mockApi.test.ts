@@ -1,4 +1,5 @@
 import { createMockApi } from "./mockApi";
+import { MOCK_CMDB, MOCK_SERVICE_DEVICE } from "./mock/cmdb";
 
 const NOW = new Date(2026, 11, 14, 12, 0).getTime();
 const api = (signedIn = true) => createMockApi(() => NOW, { signedIn });
@@ -148,5 +149,30 @@ describe("mockApi: прямое подключение", () => {
     const offline = await mock.findLinkedDevice("184 220 902");
     await expect(mock.connectDirect(offline ?? "")).rejects.toMatchObject({ status: 409 });
     await expect(mock.connectDirect("нет-такого")).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("тестовая реализация: оборудование в деске", () => {
+  it("привязка, «последнее побеждает» и отвязка", async () => {
+    const api = createMockApi(() => NOW);
+    const before = await api.listCmdbItems("184 220 902");
+    expect(before.find((i) => i.name === "БУХ-03")?.linkedTo).toBe("ACC-PC01");
+    await api.setDeviceCmdb("184 220 902", MOCK_CMDB[0].id);
+    expect((await api.getDevice("184 220 902")).cmdb).toMatchObject({ name: "БУХ-03", cardNo: 512 });
+    expect((await api.getDevice("184 220 517")).cmdb).toBeUndefined();
+    await api.setDeviceCmdb("184 220 902", null);
+    expect((await api.getDevice("184 220 902")).cmdb).toBeUndefined();
+  });
+
+  it("карточка чужого клиента — 409, карточки нет — 404", async () => {
+    const api = createMockApi(() => NOW);
+    await expect(api.setDeviceCmdb("184 220 902", MOCK_CMDB[3].id)).rejects.toMatchObject({ status: 409 });
+    await expect(api.setDeviceCmdb("184 220 902", "нет")).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("ПК по id в сервисе", async () => {
+    const api = createMockApi(() => NOW);
+    await expect(api.findDeviceById(MOCK_SERVICE_DEVICE)).resolves.toBe("730 118 442");
+    await expect(api.findDeviceById("00000000-0000-4000-8000-000000000999")).resolves.toBeNull();
   });
 });

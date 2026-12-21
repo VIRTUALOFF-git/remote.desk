@@ -9,6 +9,7 @@ import { GUEST, MINUTE, ORGS, devicesAt, toDevice } from "./mock/devices";
 import { createMockConsent } from "./mock/consentApi";
 import { createMockDirectory } from "./mock/directoryApi";
 import { SEED_ORGS } from "./mock/directory";
+import { MOCK_CMDB, MOCK_CMDB_LINKS, MOCK_SERVICE_DEVICES } from "./mock/cmdb";
 
 const PASS_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 const PASS_LENGTH = 8;
@@ -41,14 +42,25 @@ export function createMockApi(clock: () => number = Date.now, { signedIn = true 
   /** Правки и удаления ПК в тестовой реализации — в памяти. */
   let removed: ReadonlySet<string> = new Set();
   let edits: ReadonlyMap<string, DeviceEdit> = new Map();
+  /** Привязки ПК к карточкам оборудования: ID ПК → id карточки. */
+  let cmdbLinks: ReadonlyMap<string, string> = new Map(MOCK_CMDB_LINKS);
 
+  const withCmdb = (device: DeviceDetails): DeviceDetails => {
+    // Карточка чужого клиента (ПК перенесли) не показывается — как сервис снимает такую привязку.
+    const card = MOCK_CMDB.find((item) => item.id === cmdbLinks.get(device.id) && item.org === device.org);
+    return {
+      ...device,
+      cmdbLinkable: device.organizationId !== undefined,
+      ...(card ? { cmdb: { id: card.id, name: card.name, cardNo: card.cardNo, serialNumber: card.serialNumber } } : {}),
+    };
+  };
   const withEdit = (device: DeviceDetails): DeviceDetails => {
     const seedOrg = SEED_ORGS.find((o) => o.name === device.org);
     const base = { ...device, organizationId: seedOrg?.id, kind: device.access === "unattended" ? ("server" as const) : ("workstation" as const) };
     const edit = edits.get(device.id);
-    if (!edit) return base;
+    if (!edit) return withCmdb(base);
     const org = SEED_ORGS.find((o) => o.id === edit.organizationId);
-    return { ...base, name: edit.name, kind: edit.kind, organizationId: org?.id, org: org?.name ?? "Неразобранные" };
+    return withCmdb({ ...base, name: edit.name, kind: edit.kind, organizationId: org?.id, org: org?.name ?? "Неразобранные" });
   };
   const devicesNow = (): DeviceDetails[] => devicesAt(clock()).filter((d) => !removed.has(d.id)).map(withEdit);
 
@@ -85,6 +97,28 @@ export function createMockApi(clock: () => number = Date.now, { signedIn = true 
       if (!devicesNow().some((d) => d.id === deviceId)) return directory.deleteDevice(deviceId);
       removed = new Set([...removed, deviceId]);
     },
+    listCmdbItems: async (deviceId) => {
+      const device = devicesNow().find((d) => d.id === deviceId);
+      if (!device) throw new ApiError(404, "Компьютер не найден");
+      const holder = (itemId: string) => devicesNow().find((d) => cmdbLinks.get(d.id) === itemId)?.name ?? null;
+      return MOCK_CMDB.filter((item) => item.org === device.org).map(({ org: _org, ...item }) => ({ ...item, linkedTo: holder(item.id) }));
+    },
+    setDeviceCmdb: async (deviceId, cmdbItemId) => {
+      const device = devicesNow().find((d) => d.id === deviceId);
+      if (!device) throw new ApiError(404, "Компьютер не найден");
+      const rest = [...cmdbLinks].filter(([pc, item]) => pc !== deviceId && item !== cmdbItemId);
+      if (cmdbItemId === null) {
+        cmdbLinks = new Map(rest);
+        return;
+      }
+      const item = MOCK_CMDB.find((i) => i.id === cmdbItemId);
+      if (!item) throw new ApiError(404, "Карточка оборудования не найдена");
+      if (!device.cmdbLinkable) throw new ApiError(409, "Сначала отнесите ПК к клиенту из Service Desk");
+      if (item.org !== device.org) throw new ApiError(409, "Карточка оборудования относится к другому клиенту");
+      // «Последнее побеждает»: у прежнего ПК карточка снимается.
+      cmdbLinks = new Map([...rest, [deviceId, cmdbItemId]]);
+    },
+    findDeviceById: async (serviceId) => MOCK_SERVICE_DEVICES.get(serviceId.toLowerCase()) ?? null,
     ...consentApi,
     getDevice: async (id) => withConsent(findDevice(id)),
     listSessions: async () => sessionsNow(),
