@@ -87,7 +87,7 @@
 
 | Метод и путь | Тело | Ответ `data` |
 |---|---|---|
-| `POST /integration/desk/sessions/:id/result` | `{ attemptId, ok: true, ticketNumber }` или `{ attemptId, ok: false, error }` (`error` обрезается до 300 знаков) | `{ deskState }`. Итог устаревшей попытки — 200 без изменений. Для текущей попытки: `queued` → `sent` (номер заявки записывается в `ticket`) или `failed` (`deskError`); повтор того же итога — 200; противоположный или сеанс не ждёт итога — 409; для попытки `session.finished` номер в `ok: true` должен совпасть с привязанным, иначе 409 и запись `session.desk_result` с `rejected: "ticket_mismatch"`; для `session.create_ticket` записывается номер новой заявки; нет сеанса — 404. Журнал `session.desk_result` |
+| `POST /integration/desk/sessions/:id/result` | `{ attemptId, ok: true, ticketNumber }` или `{ attemptId, ok: false, error }` (`error` обрезается до 300 знаков) | `{ deskState }`. Итог устаревшей попытки — 200 без изменений. Для текущей попытки: `queued` → `sent` (номер заявки записывается в `ticket`) или `failed` (`deskError`); повтор того же итога — 200; противоположный или сеанс не ждёт итога — 409; для попытки `session.finished` номер в `ok: true` должен совпасть с привязанным, иначе 409, ждущий сеанс переводится в `failed` с `deskError` «Service Desk ответил номером другой заявки — привяжите заново» (привязать можно заново) и запись `session.desk_result` с `rejected: "ticket_mismatch"`; для `session.create_ticket` записывается номер новой заявки; нет сеанса — 404. Журнал `session.desk_result` |
 
 ## Консоль
 

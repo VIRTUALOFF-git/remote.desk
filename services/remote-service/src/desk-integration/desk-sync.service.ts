@@ -37,6 +37,8 @@ type Organization = typeof organizations.$inferSelect;
 
 const FROM_DESK = { engineerId: null, ip: null } as const;
 const NOT_ENABLED = "Связка с Service Desk не включена в Remote";
+/** Причина отказа, когда деск ответил номером другой заявки, чем привязан к сеансу. */
+export const TICKET_MISMATCH_ERROR = "Service Desk ответил номером другой заявки — привяжите заново";
 
 /** Сверка может удалить без вопросов не больше стольких клиентов деска… */
 export const SNAPSHOT_MIN_REMOVALS = 5;
@@ -157,7 +159,10 @@ export class DeskSyncService {
       if (row.attemptId !== result.attemptId) return { deskState: row.deskState };
       // Попытка с номером заявки: деск обязан ответить тем же номером, иначе итог не принимаем.
       const expected = row.attemptKind === "session.finished" ? ticketNumberOf(row.ticket) : null;
-      if (result.ok && expected !== null && expected !== result.ticketNumber) return { mismatch: expected };
+      if (result.ok && expected !== null && expected !== result.ticketNumber) {
+        await this.rejectMismatch(tx, id, row.deskState, result, expected);
+        return { mismatch: expected };
+      }
       if (row.deskState === target) return { deskState: target };
       if (row.deskState !== "queued") throw new ConflictException("Сеанс не ждёт такого итога из Service Desk");
       await tx
@@ -176,8 +181,27 @@ export class DeskSyncService {
       return { deskState: target };
     });
     if (!("mismatch" in outcome)) return outcome;
-    // Запись об отказе — вне откатываемой транзакции, чтобы она осталась в журнале.
-    await appendJournal(this.db, {
+    throw new ConflictException("Service Desk ответил номером другой заявки — итог не принят");
+  }
+
+  /**
+   * Деск ответил номером другой заявки: итог не принимаем. Ждущий сеанс переводим в failed,
+   * чтобы он не застрял в очереди и инженер привязал его заново; отказ — в журнал.
+   */
+  private async rejectMismatch(
+    tx: DbOrTx,
+    id: string,
+    deskState: DeskState,
+    result: Extract<DeskResult, { ok: true }>,
+    expectedTicket: number,
+  ): Promise<void> {
+    if (deskState === "queued") {
+      await tx
+        .update(remoteSessions)
+        .set({ deskState: "failed", deskError: TICKET_MISMATCH_ERROR })
+        .where(eq(remoteSessions.id, id));
+    }
+    await appendJournal(tx, {
       engineerId: null,
       action: "session.desk_result",
       targetType: "session",
@@ -185,14 +209,12 @@ export class DeskSyncService {
       details: {
         attemptId: result.attemptId,
         ok: true,
-        ticketNumber: result.ok ? result.ticketNumber : null,
+        ticketNumber: result.ticketNumber,
         rejected: "ticket_mismatch",
-        expectedTicket: outcome.mismatch,
+        expectedTicket,
       },
     });
-    throw new ConflictException("Service Desk ответил номером другой заявки — итог не принят");
   }
-
 
   private async apply(tx: DbOrTx, changes: readonly CompanyChange[]): Promise<Omit<SyncResult, "removed">> {
     const known = await this.lockKnown(tx, changes);

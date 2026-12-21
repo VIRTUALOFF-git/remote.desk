@@ -91,10 +91,14 @@ test("неизвестный сеанс — 404", async () => {
   ).rejects.toBeInstanceOf(NotFoundException);
 });
 
-test("попытка с номером заявки: деск ответил другим номером — 409, состояние не меняется, запись в журнале", async () => {
+test("попытка с номером заявки: деск ответил другим номером — 409, сеанс в failed с причиной, запись в журнале", async () => {
   const id = await session("queued", "1024");
   await expect(sync.sessionResult(id, { attemptId: ATTEMPT, ok: true, ticketNumber: 2048 })).rejects.toBeInstanceOf(ConflictException);
-  expect(await row(id)).toMatchObject({ deskState: "queued", ticket: "1024" });
+  expect(await row(id)).toMatchObject({
+    deskState: "failed",
+    ticket: "1024",
+    deskError: "Service Desk ответил номером другой заявки — привяжите заново",
+  });
   expect(await lastJournal()).toMatchObject({
     action: "session.desk_result",
     targetId: id,
