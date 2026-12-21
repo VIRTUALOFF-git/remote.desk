@@ -5,7 +5,7 @@ import request from "supertest";
 import type { AppConfig } from "../src/config";
 import { createApp } from "../src/create-app";
 import { integrationState, organizations } from "../src/db/schema";
-import type { Db } from "../src/db/types";
+import type { Clock, Db } from "../src/db/types";
 import { testConfig } from "./config";
 import { createTestDb, type TestDb } from "./db";
 
@@ -20,13 +20,13 @@ export interface Harness {
   close(): Promise<void>;
 }
 
-/** Отдельное приложение со своей базой: тесты не зависят от порядка и чужих данных. */
-export async function startApp(overrides: Partial<AppConfig> = { DESK_INTEGRATION_KEY_HASH: HASH }): Promise<Harness> {
+/** Отдельное приложение со своей базой: тесты не зависят от порядка и чужих данных. Часы можно подменить. */
+export async function startApp(
+  overrides: Partial<AppConfig> = { DESK_INTEGRATION_KEY_HASH: HASH },
+  clock: Clock = { now: () => NOW },
+): Promise<Harness> {
   const db = await createTestDb();
-  const nest = await createApp(db.db, testConfig({ COOKIE_SECURE: false, ...overrides }), {
-    logger: false,
-    clock: { now: () => NOW },
-  });
+  const nest = await createApp(db.db, testConfig({ COOKIE_SECURE: false, ...overrides }), { logger: false, clock });
   return {
     t: db,
     app: nest,
