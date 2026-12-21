@@ -18,6 +18,17 @@ const TICKET_MAX_LENGTH = 4096;
 const NAME_MAX = 120;
 const BASE64URL = /^[A-Za-z0-9_-]+$/;
 
+/**
+ * Куда перейти после входа: только страница «Подключение по заявке» — номер заявки (до 9 цифр, не с нуля)
+ * и, если у заявки есть клиент, uuid клиента в деске — ровно в этом порядке. Всё остальное игнорируется, вход ведёт на главную.
+ */
+export const DESK_NEXT = /^\/from-ticket\?ticket=[1-9]\d{0,8}(?:&company=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/i;
+
+/** Допустимый `next` или null. Неверный `next` пропуск не портит — он просто не используется. */
+export function deskNext(value: unknown): string | null {
+  return typeof value === "string" && DESK_NEXT.test(value) ? value : null;
+}
+
 export interface DeskTicketClaims {
   readonly jti: string;
   /** id сотрудника в деске. */
@@ -25,6 +36,8 @@ export interface DeskTicketClaims {
   readonly email: string;
   readonly name: string;
   readonly role: Role;
+  /** Куда перейти после входа (см. DESK_NEXT); null — на главную. */
+  readonly next: string | null;
 }
 
 /** Почему отказ — только для журнала; наружу всегда один общий текст. */
@@ -44,6 +57,8 @@ const claimsSchema = z.object({
   email: nonEmpty(254),
   name: z.string().max(1000).optional(),
   role: z.enum(["engineer", "senior", "admin"]),
+  // Тип не проверяем схемой: кривой next не должен отклонять весь пропуск.
+  next: z.unknown().optional(),
   iat: z.number().int(),
   exp: z.number().int(),
 });
@@ -91,6 +106,13 @@ export function verifyDeskTicket(ticket: string, publicKey: KeyObject, nowMs: nu
 
   return {
     ok: true,
-    claims: { jti: claims.jti, sub: claims.sub, email: claims.email, name: deskName(claims.name, claims.email), role: claims.role },
+    claims: {
+      jti: claims.jti,
+      sub: claims.sub,
+      email: claims.email,
+      name: deskName(claims.name, claims.email),
+      role: claims.role,
+      next: deskNext(claims.next),
+    },
   };
 }

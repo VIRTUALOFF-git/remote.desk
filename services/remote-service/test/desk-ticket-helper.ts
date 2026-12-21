@@ -20,6 +20,8 @@ export interface TicketClaims {
   role: string;
   iat: number;
   exp: number;
+  /** Куда перейти после входа; нет — поле не кладётся в пропуск. */
+  next?: unknown;
 }
 
 /** Содержимое пропуска «как выдал бы деск» в момент nowMs; поля можно подменить. */

@@ -12,7 +12,7 @@ describe("verifyDeskTicket", () => {
     const result = verifyDeskTicket(signTicket(claims), PUBLIC_KEY, NOW_MS);
     expect(result).toEqual({
       ok: true,
-      claims: { jti: claims.jti, sub: "desk-user-1", email: "Ivanov@Example.test", name: "Иванов Иван", role: "admin" },
+      claims: { jti: claims.jti, sub: "desk-user-1", email: "Ivanov@Example.test", name: "Иванов Иван", role: "admin", next: null },
     });
   });
 
@@ -87,5 +87,51 @@ describe("verifyDeskTicket", () => {
     expect(empty.ok && empty.claims.name).toBe("Ivanov@Example.test");
     const long = check(claimsAt(NOW_MS, { name: "Я".repeat(300) }));
     expect(long.ok && long.claims.name.length).toBe(120);
+  });
+});
+
+describe("поле next (куда перейти после входа)", () => {
+  const COMPANY = "11111111-2222-4333-8444-555555555555";
+  const GOOD = `/from-ticket?ticket=1024&company=${COMPANY}`;
+  const nextOf = (next: unknown) => {
+    const result = check(claimsAt(NOW_MS, { next }));
+    if (!result.ok) throw new Error(`пропуск отклонён: ${result.cause}`);
+    return result.claims.next;
+  };
+
+  test("без next — null", () => {
+    expect(nextOf(undefined)).toBeNull();
+  });
+
+  test("страница заявки с номером и uuid клиента — переносится как есть", () => {
+    expect(nextOf(GOOD)).toBe(GOOD);
+    expect(nextOf(`/from-ticket?ticket=1024&company=${COMPANY.toUpperCase()}`)).not.toBeNull();
+  });
+
+  test("заявка без клиента — только номер, тоже допустимо", () => {
+    expect(nextOf("/from-ticket?ticket=1024")).toBe("/from-ticket?ticket=1024");
+  });
+
+  test.each([
+    ["другая страница", "/devices"],
+    ["чужой сайт", `https://evil.example.test/from-ticket?ticket=1024&company=${COMPANY}`],
+    ["двойная косая", `//evil.example.test/from-ticket?ticket=1024&company=${COMPANY}`],
+    ["лишний параметр", `${GOOD}&x=1`],
+    ["номер с нуля", `/from-ticket?ticket=0&company=${COMPANY}`],
+    ["номер не число", `/from-ticket?ticket=abc&company=${COMPANY}`],
+    ["номер длиннее 9 цифр", `/from-ticket?ticket=1234567890&company=${COMPANY}`],
+    ["клиент не uuid", "/from-ticket?ticket=1024&company=не-uuid"],
+    ["пустой клиент", "/from-ticket?ticket=1024&company="],
+    ["параметры в другом порядке", `/from-ticket?company=${COMPANY}&ticket=1024`],
+    ["число вместо строки", 42],
+    ["объект", { path: GOOD }],
+  ])("неверный next (%s) игнорируется, вход разрешён", (_title, next) => {
+    expect(nextOf(next)).toBeNull();
+  });
+
+  test("next входит в подписанную часть: подмена при старой подписи — отказ", () => {
+    const [, signature] = signTicket(claimsAt(NOW_MS)).split(".");
+    const forged = Buffer.from(JSON.stringify(claimsAt(NOW_MS, { next: GOOD }))).toString("base64url");
+    expect(verifyDeskTicket(`${forged}.${signature}`, PUBLIC_KEY, NOW_MS)).toEqual({ ok: false, cause: "signature" });
   });
 });
