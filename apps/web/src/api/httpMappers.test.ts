@@ -68,7 +68,13 @@ describe("sessions", () => {
     expect(toSessionRecord(SESSION, NOW)).toEqual({
       id: "s1", startedAt: NOW - 30 * MIN, durationMin: 20, engineer: "Иван Д.", device: "ACC-PC01", org: ORG.name,
       ticket: "10482", unattended: false, recorded: false, note: "Готово",
+      deskState: "sent", billMinutes: 20, billCapped: false,
     });
+  });
+
+  it("идущий сеанс помечен live; причина отказа деска переносится", () => {
+    expect(toSessionRecord(LIVE, NOW)).toMatchObject({ live: true, deskState: "none" });
+    expect(toSessionRecord({ ...SESSION, deskState: "failed", deskError: "Заявка закрыта" }, NOW)).toMatchObject({ deskState: "failed", deskError: "Заявка закрыта" });
   });
 
   it("counts a running session up to now and names a one-time PC", () => {

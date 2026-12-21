@@ -9,12 +9,12 @@ export function sessionsAt(now: number): SessionRecord[] {
   const at = (daysAgo: number, hour: number, minute = 0) =>
     new Date(day.getFullYear(), day.getMonth(), day.getDate() - daysAgo, hour, minute).getTime();
   return [
-    { id: "s-101", startedAt: at(0, 10, 28), durationMin: 15, engineer: ENGINEERS.me, device: "ACC-PC01", org: ORGS.example, ticket: "10482", unattended: false, recorded: true, note: "Файл 1 · скрипт 1", rating: 5, firstTimeFix: true },
-    { id: "s-102", startedAt: at(0, 9, 50), durationMin: 22, engineer: ENGINEERS.maria, device: "REG-01", org: ORGS.clinic, ticket: "10490", unattended: false, recorded: true, note: "Без замечаний", rating: 5, firstTimeFix: true },
+    { id: "s-101", startedAt: at(0, 10, 28), durationMin: 15, engineer: ENGINEERS.me, device: "ACC-PC01", org: ORGS.example, ticket: "10482", unattended: false, recorded: true, note: "Файл 1 · скрипт 1", rating: 5, firstTimeFix: true, deskState: "sent", billMinutes: 15 },
+    { id: "s-102", startedAt: at(0, 9, 50), durationMin: 22, engineer: ENGINEERS.maria, device: "REG-01", org: ORGS.clinic, ticket: "10490", unattended: false, recorded: true, note: "Без замечаний", rating: 5, firstTimeFix: true, deskState: "queued", billMinutes: 25 },
     { id: "s-103", startedAt: at(0, 6, 12), durationMin: 41, engineer: ENGINEERS.oleg, device: "SRV-1C", org: ORGS.example, unattended: true, recorded: true, firstTimeFix: false },
-    { id: "s-104", startedAt: at(0, 8, 40), durationMin: 6, engineer: ENGINEERS.maria, device: "NAS-01", org: ORGS.port, ticket: "10466", unattended: false, recorded: false, note: "Только просмотр", firstTimeFix: true },
-    { id: "s-105", startedAt: at(1, 18, 5), durationMin: 38, engineer: ENGINEERS.oleg, device: "ACC-PC01", org: ORGS.example, ticket: "10461", unattended: false, recorded: true, note: "Передано 12 файлов", rating: 4, firstTimeFix: false },
-    { id: "s-106", startedAt: at(1, 16, 30), durationMin: 10, engineer: ENGINEERS.me, device: "SRV-LAB", org: ORGS.clinic, ticket: "10455", unattended: true, recorded: true, note: "Перезагрузка с возвратом", rating: 5, firstTimeFix: true },
+    { id: "s-104", startedAt: at(0, 8, 40), durationMin: 6, engineer: ENGINEERS.maria, device: "NAS-01", org: ORGS.port, ticket: "10466", unattended: false, recorded: false, note: "Только просмотр", firstTimeFix: true, deskState: "failed", deskError: "Заявка №10466 уже закрыта", billMinutes: 10 },
+    { id: "s-105", startedAt: at(1, 18, 5), durationMin: 38, engineer: ENGINEERS.oleg, device: "ACC-PC01", org: ORGS.example, ticket: "10461", unattended: false, recorded: true, note: "Передано 12 файлов", rating: 4, firstTimeFix: false, deskState: "sent", billMinutes: 240, billCapped: true },
+    { id: "s-106", startedAt: at(1, 16, 30), durationMin: 10, engineer: ENGINEERS.me, device: "SRV-LAB", org: ORGS.clinic, ticket: "10455", unattended: true, recorded: true, note: "Перезагрузка с возвратом", rating: 5, firstTimeFix: true, deskState: "own_account", billMinutes: 10 },
     { id: "s-107", startedAt: at(1, 14, 2), durationMin: 1, engineer: ENGINEERS.maria, device: "KASSA-02", org: ORGS.market, ticket: "10471", unattended: true, recorded: true, note: "Клиент прервал сеанс", rating: 3 },
     { id: "s-108", startedAt: at(4, 21, 30), durationMin: 8, engineer: ENGINEERS.oleg, device: "DIR-MAC", org: ORGS.studio, ticket: "10440", unattended: false, recorded: true, rating: 5, firstTimeFix: true },
   ];

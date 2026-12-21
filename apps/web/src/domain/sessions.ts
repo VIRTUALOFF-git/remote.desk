@@ -1,5 +1,47 @@
 import { pad2 } from "./time";
 
+/** Итог сеанса для Service Desk (как в сервисе). */
+export type DeskState = "none" | "queued" | "sent" | "failed" | "own_account";
+
+/** Привязка к заявке: номер существующей или «создать новую». */
+export type TicketTarget = { readonly ticket: number } | { readonly create: true };
+
+/** Номер заявки деска из ввода: 1…999 999 999, можно с «№» или «#». null — не номер. */
+export function parseTicketInput(value: string): number | null {
+  const match = /^[#№]?\s*([1-9]\d{0,8})$/.exec(value.trim());
+  return match ? Number(match[1]) : null;
+}
+
+/** Сеанс надо привязать к заявке: закончен, подключение было, итог не ушёл и номера нет (или деск отказал). */
+export function needsTicket(session: SessionRecord): boolean {
+  if (session.live || session.billMinutes === 0) return false;
+  const state = session.deskState ?? "none";
+  if (state === "failed") return true;
+  return state === "none" && parseTicketInput(session.ticket ?? "") === null;
+}
+
+/** Подпись в колонке «Заявка» журнала. */
+export function ticketLabel(session: SessionRecord): string {
+  const number = session.ticket ? `№${session.ticket}` : "";
+  switch (session.deskState ?? "none") {
+    case "sent":
+      return `${number} · ${session.billMinutes ?? 0} мин`;
+    case "queued":
+      return `${number || "новая заявка"} · ждёт отправки`;
+    case "failed":
+      return `не удалось: ${session.deskError ?? "причина неизвестна"}`;
+    case "own_account":
+      return "время не списано: учётка не из Service Desk";
+    default:
+      return number || "—";
+  }
+}
+
+/** Строка журнала сразу после привязки — пока не пришёл ответ деска. Исходная запись не меняется. */
+export function boundLocally(session: SessionRecord, target: TicketTarget): SessionRecord {
+  return { ...session, deskState: "queued", deskError: undefined, ticket: "ticket" in target ? String(target.ticket) : session.ticket };
+}
+
 export interface SessionRecord {
   readonly id: string;
   readonly startedAt: number;
@@ -16,10 +58,20 @@ export interface SessionRecord {
   readonly rating?: number;
   /** Задачу решили за один сеанс. */
   readonly firstTimeFix?: boolean;
+  /** Сеанс ещё идёт. */
+  readonly live?: boolean;
+  /** Что с итогом для Service Desk; нет — не отправлялся. */
+  readonly deskState?: DeskState;
+  /** Почему деск отказал (для failed). */
+  readonly deskError?: string;
+  /** Сколько минут списано (считает сервис). */
+  readonly billMinutes?: number;
+  /** Списано 240 минут из большего — «проверьте время». */
+  readonly billCapped?: boolean;
 }
 
 /** Отметки, которые журнал подсвечивает красным. */
-export type SessionFlag = "no-ticket" | "outside-hours" | "night-unattended";
+export type SessionFlag = "no-ticket" | "outside-hours" | "night-unattended" | "check-time";
 
 const WORK_START_HOUR = 8;
 const WORK_END_HOUR = 20;
@@ -28,9 +80,10 @@ export function sessionFlags(session: SessionRecord): SessionFlag[] {
   const hour = new Date(session.startedAt).getHours();
   const outsideHours = hour < WORK_START_HOUR || hour >= WORK_END_HOUR;
   const flags: SessionFlag[] = [];
-  if (!session.ticket) flags.push("no-ticket");
+  if (needsTicket(session)) flags.push("no-ticket");
   if (outsideHours) flags.push("outside-hours");
   if (outsideHours && session.unattended) flags.push("night-unattended");
+  if (session.billCapped) flags.push("check-time");
   return flags;
 }
 
@@ -38,6 +91,7 @@ export const FLAG_LABELS: Record<SessionFlag, string> = {
   "no-ticket": "без заявки",
   "outside-hours": "вне рабочих часов",
   "night-unattended": "ночью без присмотра",
+  "check-time": "проверьте время",
 };
 
 export function formatDuration(minutes: number): string {
@@ -131,6 +185,6 @@ const sameDay = (a: number, b: number): boolean => new Date(a).toDateString() ==
 export function matchesView(session: SessionRecord, view: SessionView, now: number): boolean {
   if (view === "today") return sameDay(session.startedAt, now);
   if (view === "attention") return sessionFlags(session).length > 0;
-  if (view === "no-ticket") return !session.ticket;
+  if (view === "no-ticket") return needsTicket(session);
   return true;
 }

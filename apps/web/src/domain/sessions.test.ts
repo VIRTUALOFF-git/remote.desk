@@ -1,4 +1,4 @@
-import { filterSessions, matchesView, formatDuration, sessionFlags, sessionStats, sessionsToCsv, whenLabel, type SessionRecord } from "./sessions";
+import { FLAG_LABELS, boundLocally, filterSessions, matchesView, needsTicket, parseTicketInput, formatDuration, sessionFlags, sessionStats, sessionsToCsv, ticketLabel, whenLabel, type SessionRecord } from "./sessions";
 
 const base: SessionRecord = {
   id: "s1",
@@ -118,5 +118,48 @@ describe("quick views of the journal", () => {
 
   it("no-ticket keeps sessions without a ticket", () => {
     expect([base, yesterday, noTicket, night].filter((s) => matchesView(s, "no-ticket", now)).map((s) => s.id)).toEqual(["s3"]);
+  });
+});
+
+describe("заявка и итог для Service Desk", () => {
+  it("номер заявки из ввода инженера", () => {
+    expect(parseTicketInput("1024")).toBe(1024);
+    expect(parseTicketInput(" №1024 ")).toBe(1024);
+    expect(parseTicketInput("#7")).toBe(7);
+    for (const bad of ["", "SD-7", "0", "012", "1234567890", "12a"]) expect(parseTicketInput(bad)).toBeNull();
+  });
+
+  it("подпись в колонке «Заявка»", () => {
+    expect(ticketLabel({ ...base, deskState: "sent", billMinutes: 30 })).toBe("№10482 · 30 мин");
+    expect(ticketLabel({ ...base, deskState: "queued" })).toBe("№10482 · ждёт отправки");
+    expect(ticketLabel({ ...base, ticket: undefined, deskState: "queued" })).toBe("новая заявка · ждёт отправки");
+    expect(ticketLabel({ ...base, deskState: "failed", deskError: "Заявка закрыта" })).toBe("не удалось: Заявка закрыта");
+    expect(ticketLabel({ ...base, deskState: "own_account" })).toBe("время не списано: учётка не из Service Desk");
+    expect(ticketLabel({ ...base, deskState: "none" })).toBe("№10482");
+    expect(ticketLabel({ ...base, ticket: undefined })).toBe("—");
+  });
+
+  it("красный сеанс: закончен без номера заявки или деск отказал", () => {
+    expect(needsTicket({ ...base, ticket: undefined })).toBe(true);
+    expect(needsTicket({ ...base, ticket: "SD-7" })).toBe(true);
+    expect(needsTicket({ ...base, deskState: "failed" })).toBe(true);
+    expect(needsTicket(base)).toBe(false);
+    expect(needsTicket({ ...base, ticket: undefined, live: true })).toBe(false);
+    expect(needsTicket({ ...base, ticket: undefined, deskState: "own_account" })).toBe(false);
+    expect(needsTicket({ ...base, ticket: undefined, deskState: "queued" })).toBe(false);
+    // Подключения не было (клиент отказал) — привязывать нечего.
+    expect(needsTicket({ ...base, ticket: undefined, billMinutes: 0 })).toBe(false);
+  });
+
+  it("отметка «проверьте время» у урезанных до 240 минут", () => {
+    expect(sessionFlags({ ...base, billCapped: true })).toContain("check-time");
+    expect(FLAG_LABELS["check-time"]).toBe("проверьте время");
+  });
+
+  it("после привязки строка сразу «ждёт отправки», исходная не меняется", () => {
+    const red = { ...base, ticket: undefined, deskState: "failed" as const, deskError: "x" };
+    expect(boundLocally(red, { ticket: 77 })).toMatchObject({ ticket: "77", deskState: "queued", deskError: undefined });
+    expect(boundLocally(red, { create: true })).toMatchObject({ ticket: undefined, deskState: "queued" });
+    expect(red.deskState).toBe("failed");
   });
 });

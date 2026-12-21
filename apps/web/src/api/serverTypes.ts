@@ -3,6 +3,7 @@
  * (docs/specs/2026-12-14-remote-service-api.md). Время — строки ISO 8601.
  */
 import type { ConsentOverride } from "../domain/consent";
+import type { DeskState } from "../domain/sessions";
 import type { DeviceKind, Role } from "./types";
 
 export interface ServerEngineer {
@@ -31,6 +32,8 @@ export interface ServerOrganization {
   readonly id: string;
   readonly name: string;
   readonly source: "own" | "service-desk";
+  /** uuid клиента в Service Desk (только у клиентов из деска), иначе null. */
+  readonly externalId: string | null;
   readonly consentMode: "always" | "unattended-servers";
   /** Спрашивать разрешение у пользователя ПК при прямом подключении. */
   readonly askConsent: boolean;
@@ -79,6 +82,9 @@ export interface ServerSession {
   readonly endedAt: string | null;
   readonly billMinutes: number | null;
   readonly note: string | null;
+  readonly deskState: DeskState;
+  readonly deskError: string | null;
+  readonly billCapped: boolean;
 }
 
 /** Ответ POST /devices/:id/connect: служебный пропуск и открытый вместе с ним сеанс. */

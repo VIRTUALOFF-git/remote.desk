@@ -105,6 +105,11 @@ export function toSessionRecord(session: ServerSession, now: number): SessionRec
     unattended: false,
     recorded: false,
     note: session.note ?? undefined,
+    ...(session.endedAt ? {} : { live: true }),
+    deskState: session.deskState,
+    ...(session.deskError ? { deskError: session.deskError } : {}),
+    ...(session.billMinutes !== null ? { billMinutes: session.billMinutes } : {}),
+    billCapped: session.billCapped,
   };
 }
 
