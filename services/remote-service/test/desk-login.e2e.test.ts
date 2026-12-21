@@ -72,6 +72,12 @@ describe("вход через деск", () => {
     expect(res.body.data).toMatchObject({ login: "next-1@example.test", next });
   });
 
+  test("пропуск с next на окно сеанса ПК — адрес приходит вместе с учёткой", async () => {
+    const next = "/connect/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee?ticket=1024";
+    const res = await deskLogin(ticket({ sub: "sd-next-c", email: "next-c@example.test", next })).expect(200);
+    expect(res.body.data).toMatchObject({ login: "next-c@example.test", next });
+  });
+
   test("чужой адрес в next игнорируется — вход на главную", async () => {
     const res = await deskLogin(ticket({ sub: "sd-next-2", email: "next-2@example.test", next: "https://evil.example.test/" })).expect(200);
     expect(res.body.data.next).toBeNull();

@@ -135,3 +135,38 @@ describe("поле next (куда перейти после входа)", () => 
     expect(verifyDeskTicket(`${forged}.${signature}`, PUBLIC_KEY, NOW_MS)).toEqual({ ok: false, cause: "signature" });
   });
 });
+
+describe("поле next: подключение к ПК из деска", () => {
+  const DEVICE = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+  const nextOf = (next: unknown) => {
+    const result = check(claimsAt(NOW_MS, { next }));
+    if (!result.ok) throw new Error(`пропуск отклонён: ${result.cause}`);
+    return result.claims.next;
+  };
+
+  test("окно сеанса ПК по uuid — переносится как есть", () => {
+    expect(nextOf(`/connect/${DEVICE}`)).toBe(`/connect/${DEVICE}`);
+    expect(nextOf(`/connect/${DEVICE.toUpperCase()}`)).not.toBeNull();
+  });
+
+  test("с номером заявки — тоже", () => {
+    expect(nextOf(`/connect/${DEVICE}?ticket=1024`)).toBe(`/connect/${DEVICE}?ticket=1024`);
+  });
+
+  test.each([
+    ["не uuid", "/connect/184220517"],
+    ["косая в конце", `/connect/${DEVICE}/`],
+    ["номер с нуля", `/connect/${DEVICE}?ticket=0`],
+    ["номер не число", `/connect/${DEVICE}?ticket=abc`],
+    ["лишний параметр", `/connect/${DEVICE}?ticket=1024&x=1`],
+    ["другой параметр", `/connect/${DEVICE}?company=${DEVICE}`],
+    ["чужой сайт", `https://evil.example.test/connect/${DEVICE}`],
+    ["двойная косая", `//evil.example.test/connect/${DEVICE}`],
+  ])("неверный next (%s) игнорируется", (_title, next) => {
+    expect(nextOf(next)).toBeNull();
+  });
+
+  test("страница заявки по-прежнему допустима", () => {
+    expect(nextOf("/from-ticket?ticket=1024")).toBe("/from-ticket?ticket=1024");
+  });
+});
