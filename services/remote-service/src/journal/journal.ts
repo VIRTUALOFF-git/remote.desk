@@ -23,6 +23,9 @@ export type JournalAction =
   | "device.consent_changed"
   | "device.deleted"
   | "device.restored"
+  // Привязка ПК к карточке оборудования в Service Desk (из консоли или из деска).
+  | "device.cmdb_linked"
+  | "device.cmdb_unlinked"
   // Прямое подключение к привязанным ПК (код пропуска в журнал не пишется).
   | "device.direct_pass_issued"
   | "device.direct_pass_denied"
