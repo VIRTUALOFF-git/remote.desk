@@ -84,6 +84,11 @@ const cmdbSnapshot = z.object({
     )
     .max(MAX_CMDB),
 });
+const deskLink = z.object({
+  cmdbItemId: lowerUuid("неверный идентификатор карточки").nullable(),
+  requestId: z.string().uuid("неверный идентификатор запроса"),
+  by: z.string().uuid("неверный идентификатор сотрудника"),
+});
 
 /** Раздел для переходника деска: без входа инженера, только по ключу интеграции. */
 @Public()
@@ -122,6 +127,19 @@ export class DeskIntegrationController {
   @Put("cmdb/snapshot")
   async cmdbSnapshot(@Body(new ZodPipe(cmdbSnapshot)) body: z.infer<typeof cmdbSnapshot>) {
     return ok(await this.cmdb.applySnapshot(body.items));
+  }
+
+  /** ПК клиентов из деска с «в сети» и привязкой — полный список для копии в деске. */
+  @Get("devices")
+  async devices() {
+    return ok(await this.cmdb.devices());
+  }
+
+  /** Привязка ПК к карточке, сделанная в деске (null — отвязать). */
+  @Post("devices/:id/cmdb")
+  @HttpCode(200)
+  async deviceCmdb(@Param("id", new ZodPipe(uuidParam)) id: string, @Body(new ZodPipe(deskLink)) body: z.infer<typeof deskLink>) {
+    return ok(await this.cmdb.link(id, body));
   }
 
   @Get("outbox")

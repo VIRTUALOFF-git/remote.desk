@@ -1,7 +1,32 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { ConflictException, Inject, Injectable } from "@nestjs/common";
+import { and, asc, eq, isNull } from "drizzle-orm";
+import { deskCmdbRequests, devices, organizations } from "../db/schema";
 import { CLOCK, type Clock, DB, type Db } from "../db/types";
+import { setDeviceCmdb } from "../devices/cmdb-links";
+import { isUniqueViolation } from "../devices/db-errors";
+import { isOnline } from "../devices/views";
 import { applyCmdbSnapshot, type CmdbCard, type CmdbSnapshotResult } from "./cmdb-snapshot";
 import { lockEnabled, markExchange } from "./exchange";
+
+/** ПК клиента из деска — для копии в деске. */
+export interface DeskDeviceView {
+  readonly id: string;
+  readonly name: string;
+  readonly companyId: string;
+  readonly online: boolean;
+  readonly lastSeenAt: string | null;
+  readonly os: string | null;
+  readonly cmdbItemId: string | null;
+}
+
+export interface DeskLink {
+  readonly cmdbItemId: string | null;
+  readonly requestId: string;
+  /** uuid сотрудника деска, сделавшего привязку. */
+  readonly by: string;
+}
+
+const CMDB_RACE = "Карточку только что привязали к другому ПК — повторите";
 
 /** Оборудование из деска: копия карточек, список ПК для деска и привязки, сделанные в деске. */
 @Injectable()
@@ -18,5 +43,56 @@ export class DeskCmdbService {
       await lockEnabled(tx);
       return applyCmdbSnapshot(tx, cards, now);
     });
+  }
+
+  /** ПК в живых организациях из деска (без удалённых) — полный список для копии в деске. */
+  async devices(): Promise<DeskDeviceView[]> {
+    const now = this.clock.now();
+    await markExchange(this.db, now);
+    const rows = await this.db
+      .select({ device: devices, companyId: organizations.externalId })
+      .from(devices)
+      .innerJoin(organizations, eq(organizations.id, devices.organizationId))
+      .where(and(isNull(devices.deletedAt), eq(organizations.source, "service-desk"), isNull(organizations.deletedAt)))
+      .orderBy(asc(devices.name), asc(devices.id));
+    return rows.flatMap(({ device, companyId }) =>
+      companyId === null
+        ? []
+        : [
+            {
+              id: device.id,
+              name: device.name,
+              companyId: companyId.toLowerCase(),
+              online: isOnline(device.lastSeenAt, now),
+              lastSeenAt: device.lastSeenAt?.toISOString() ?? null,
+              os: device.os,
+              cmdbItemId: device.cmdbItemId,
+            },
+          ],
+    );
+  }
+
+  /**
+   * Привязка, сделанная в деске: те же проверки и «последнее побеждает», что у инженера.
+   * Повтор с тем же requestId — без изменений. Отказ (404/409) откатывает и запись о запросе.
+   */
+  async link(deviceId: string, link: DeskLink): Promise<{ ok: true }> {
+    await markExchange(this.db, this.clock.now());
+    try {
+      await this.db.transaction(async (tx) => {
+        await lockEnabled(tx);
+        const [fresh] = await tx
+          .insert(deskCmdbRequests)
+          .values({ requestId: link.requestId, deviceId, cmdbItemId: link.cmdbItemId })
+          .onConflictDoNothing()
+          .returning({ requestId: deskCmdbRequests.requestId });
+        if (fresh === undefined) return;
+        await setDeviceCmdb(tx, deviceId, link.cmdbItemId, { kind: "desk", deskEngineerId: link.by, requestId: link.requestId });
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) throw new ConflictException(CMDB_RACE);
+      throw error;
+    }
+    return { ok: true };
   }
 }
