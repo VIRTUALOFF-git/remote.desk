@@ -22,6 +22,13 @@ export const DESK_SNAPSHOT_BODY_LIMIT = "1mb";
 export const DESK_ROSTER_PATH = "/api/integration/desk/engineers/snapshot";
 export const DESK_ROSTER_BODY_LIMIT = "1mb";
 
+/**
+ * Полный список карточек оборудования из деска — до 20 000 (MAX_CMDB) одним запросом, до 8 МБ
+ * (в nginx — так же). Карточка обычной длины — около 330 байт, 20 000 — около 6,6 МБ.
+ */
+export const DESK_CMDB_PATH = "/api/integration/desk/cmdb/snapshot";
+export const DESK_CMDB_BODY_LIMIT = "8mb";
+
 const METHODS_WITH_BODY = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 function hasBody(request: Request): boolean {

@@ -8,6 +8,8 @@ import type { AppConfig } from "./config";
 import {
   BODY_LIMIT,
   bodyErrorHandler,
+  DESK_CMDB_BODY_LIMIT,
+  DESK_CMDB_PATH,
   DESK_ROSTER_BODY_LIMIT,
   DESK_ROSTER_PATH,
   DESK_SNAPSHOT_BODY_LIMIT,
@@ -29,10 +31,11 @@ export async function createApp(db: Db, config: AppConfig, options: CreateAppOpt
   });
   app.disable("x-powered-by");
   app.use(requireJsonBody);
-  // Полные списки из деска (клиенты, сотрудники) — свой, больший лимит. Разобранное тело общий
+  // Полные списки из деска (клиенты, сотрудники, карточки оборудования) — свой, больший лимит. Разобранное тело общий
   // разборщик дальше не трогает; остальным маршрутам (и остальному разделу деска) — BODY_LIMIT.
   app.use(DESK_SNAPSHOT_PATH, json({ limit: DESK_SNAPSHOT_BODY_LIMIT }));
   app.use(DESK_ROSTER_PATH, json({ limit: DESK_ROSTER_BODY_LIMIT }));
+  app.use(DESK_CMDB_PATH, json({ limit: DESK_CMDB_BODY_LIMIT }));
   app.useBodyParser("json", { limit: BODY_LIMIT });
   app.use(bodyErrorHandler);
   app.setGlobalPrefix("api");

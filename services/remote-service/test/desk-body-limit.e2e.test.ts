@@ -103,3 +103,42 @@ describe("список сотрудников из деска — тоже до 
     expect(res.body).toEqual(TOO_LARGE);
   });
 });
+
+describe("снимок карточек оборудования — до 8 МБ", () => {
+  const CMDB = "/api/integration/desk/cmdb/snapshot";
+  const COMPANY = "11111111-2222-4333-8444-555555555555";
+  const typical = (i: number) => ({
+    id: randomUUID(),
+    companyId: COMPANY,
+    name: `Рабочее место бухгалтерии ${i}`,
+    cardNo: i + 1,
+    serialNumber: `PF${String(i).padStart(8, "0")}`,
+    model: "ThinkCentre M70q Gen 3",
+    typeName: "Рабочая станция",
+    contactName: "Иванова Анна Сергеевна",
+  });
+
+  test("2000 карточек (больше 64 КБ) проходят", async () => {
+    const items = Array.from({ length: 2000 }, (_, i) => typical(i));
+    expect(Buffer.byteLength(JSON.stringify({ items }))).toBeGreaterThan(64 * 1024);
+    const res = await request(h.app.getHttpServer()).put(CMDB).set("Authorization", `Bearer ${KEY}`).send({ items }).expect(200);
+    expect(res.body.data).toMatchObject({ created: 2000 });
+  }, 30_000);
+
+  test("20 000 карточек обычной длины укладываются в 8 МБ (без ключа — 401, не 413)", async () => {
+    const items = Array.from({ length: 20_000 }, (_, i) => typical(i));
+    const size = Buffer.byteLength(JSON.stringify({ items }));
+    expect(size).toBeGreaterThan(1024 * 1024);
+    expect(size).toBeLessThan(8 * 1024 * 1024);
+    await request(h.app.getHttpServer()).put(CMDB).send({ items }).expect(401);
+  }, 30_000);
+
+  test("больше 8 МБ — 413 в формате API", async () => {
+    const res = await request(h.app.getHttpServer())
+      .put(CMDB)
+      .set("Authorization", `Bearer ${KEY}`)
+      .send({ items: [{ ...typical(0), name: "x".repeat(8 * 1024 * 1024 + 1) }] })
+      .expect(413);
+    expect(res.body).toEqual(TOO_LARGE);
+  });
+});
