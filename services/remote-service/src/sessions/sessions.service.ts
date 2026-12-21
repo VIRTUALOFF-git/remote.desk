@@ -2,10 +2,12 @@ import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundExce
 import { and, eq, isNull, lt } from "drizzle-orm";
 import type { CurrentEngineer } from "../auth/auth.service";
 import { can } from "../auth/roles";
-import { devices, organizations, remoteSessions } from "../db/schema";
+import { type DeskState, devices, organizations, remoteSessions } from "../db/schema";
 import { CLOCK, type Clock, DB, type Db, type DbOrTx } from "../db/types";
 import { liveDevice } from "../devices/devices.service";
 import { appendJournal } from "../journal/journal";
+import { AUTO_CLOSED_ERROR, billFor, deskStateOnEnd, ticketNumberOf } from "./desk-billing";
+import { finishedPayload, loadSessionFacts, queueForDesk, SESSION_FINISHED } from "./desk-handoff";
 import { type SessionFilter, type SessionView, selectSession, selectSessions } from "./session-view";
 
 /** Незакрытый сеанс старше этого закрывается сам. */
@@ -17,9 +19,16 @@ export interface StartSessionInput {
   readonly unattended?: boolean;
 }
 
+/** Минуты считает сервер (вверх до 5, не больше 240); от консоли — только заметка. */
 export interface EndSessionInput {
-  readonly billMinutes?: number;
   readonly note?: string;
+}
+
+/** Что записано при завершении — уходит в журнал. */
+export interface FinishDetails {
+  readonly billMinutes: number;
+  readonly billCapped: boolean;
+  readonly deskState: DeskState;
 }
 
 export type UnattendedDenyReason = "no-permission" | "not-server" | "organization-policy";
@@ -115,18 +124,14 @@ export class SessionsService {
     }
 
     return this.db.transaction(async (tx) => {
-      const ended = await tx
-        .update(remoteSessions)
-        .set({ endedAt: this.clock.now(), billMinutes: input.billMinutes ?? null, note: input.note ?? null })
-        .where(and(eq(remoteSessions.id, id), isNull(remoteSessions.endedAt)))
-        .returning({ id: remoteSessions.id });
-      if (ended.length === 0) throw new ConflictException("Сеанс уже закончен");
+      const finished = await this.finishInTx(tx, id, this.clock.now(), input.note ?? null, false);
+      if (finished === null) throw new ConflictException("Сеанс уже закончен");
       await appendJournal(tx, {
         engineerId: engineer.id,
         action: "session.ended",
         targetType: "session",
         targetId: id,
-        details: { billMinutes: input.billMinutes ?? null },
+        details: { ...finished },
         ip,
       });
       return selectSession(tx, id);
@@ -137,26 +142,67 @@ export class SessionsService {
     return selectSessions(this.db, filter);
   }
 
-  /** Закрывает незакрытые сеансы старше 12 часов. Возвращает, сколько закрыто. */
+  /**
+   * Закрывает незакрытые сеансы старше 12 часов: 240 минут и «проверьте время»; в деск само не уходит
+   * (failed с причиной AUTO_CLOSED_ERROR — инженер привяжет вручную). Возвращает, сколько закрыто.
+   */
   async autoCloseStale(): Promise<number> {
     const now = this.clock.now();
     const border = new Date(now.getTime() - SESSION_AUTO_CLOSE_MS);
     return this.db.transaction(async (tx) => {
-      const closed = await tx
-        .update(remoteSessions)
-        .set({ endedAt: now })
-        .where(and(isNull(remoteSessions.endedAt), lt(remoteSessions.startedAt, border)))
-        .returning({ id: remoteSessions.id, engineerId: remoteSessions.engineerId });
-      for (const session of closed) {
+      const stale = await tx
+        .select({ id: remoteSessions.id, engineerId: remoteSessions.engineerId })
+        .from(remoteSessions)
+        .where(and(isNull(remoteSessions.endedAt), lt(remoteSessions.startedAt, border)));
+      let closed = 0;
+      for (const session of stale) {
+        const finished = await this.finishInTx(tx, session.id, now, null, true);
+        if (finished === null) continue;
+        closed += 1;
         await appendJournal(tx, {
           engineerId: null,
           action: "session.auto_closed",
           targetType: "session",
           targetId: session.id,
-          details: { engineerId: session.engineerId },
+          details: { engineerId: session.engineerId, ...finished },
         });
       }
-      return closed.length;
+      return closed;
     });
+  }
+
+  /**
+   * Закрывает открытый сеанс в транзакции: минуты по длительности, итог для деска — в очередь
+   * (учётка из деска и номер заявки), own_account или, при автозакрытии, failed. null — сеанс уже закрыт.
+   * Строка блокируется (FOR UPDATE): параллельное завершение получит null, а не двойной итог.
+   */
+  private async finishInTx(tx: DbOrTx, id: string, endedAt: Date, note: string | null, autoClosed: boolean): Promise<FinishDetails | null> {
+    const [open] = await tx
+      .select({ startedAt: remoteSessions.startedAt })
+      .from(remoteSessions)
+      .where(and(eq(remoteSessions.id, id), isNull(remoteSessions.endedAt)))
+      .for("update");
+    if (open === undefined) return null;
+
+    const bill = billFor(open.startedAt, endedAt);
+    await tx
+      .update(remoteSessions)
+      .set({ endedAt, billMinutes: bill.minutes, billCapped: bill.capped, note })
+      .where(eq(remoteSessions.id, id));
+
+    const facts = await loadSessionFacts(tx, id);
+    if (facts === undefined) throw new Error(`Сеанс ${id} пропал во время завершения`);
+    const ticketNumber = ticketNumberOf(facts.ticket);
+    const deskState = deskStateOnEnd(facts.engineerSource, ticketNumber, autoClosed);
+    if (deskState === "queued" && ticketNumber !== null) {
+      await queueForDesk(tx, id, SESSION_FINISHED, finishedPayload(facts, ticketNumber));
+    }
+    // Автозакрытие: время неизвестно — помечаем «проверьте время» даже если вышло ровно 240.
+    const billCapped = bill.capped || autoClosed;
+    const deskError = deskState === "failed" ? AUTO_CLOSED_ERROR : null;
+    if (deskState !== "none" || billCapped !== bill.capped) {
+      await tx.update(remoteSessions).set({ deskState, deskError, billCapped }).where(eq(remoteSessions.id, id));
+    }
+    return { billMinutes: bill.minutes, billCapped, deskState };
   }
 }

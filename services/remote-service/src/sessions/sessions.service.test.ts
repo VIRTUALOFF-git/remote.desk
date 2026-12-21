@@ -1,9 +1,9 @@
 import { ConflictException, ForbiddenException, NotFoundException } from "@nestjs/common";
-import { desc, eq } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import { createTestDb, type TestDb } from "../../test/db";
-import { addDevice, addEngineer, addOrganization, testClock } from "../../test/fixtures";
+import { addDeskEngineer, addDevice, addEngineer, addOrganization, testClock } from "../../test/fixtures";
 import type { CurrentEngineer } from "../auth/auth.service";
-import { journal, remoteSessions } from "../db/schema";
+import { deskOutbox, journal, remoteSessions } from "../db/schema";
 import { SESSION_AUTO_CLOSE_MS, SessionsService } from "./sessions.service";
 
 const START = new Date("2026-12-14T09:00:00Z");
@@ -16,6 +16,7 @@ let worker: CurrentEngineer;
 let colleague: CurrentEngineer;
 let senior: CurrentEngineer;
 let admin: CurrentEngineer;
+let deskWorker: CurrentEngineer;
 let workstation: string;
 let server: string;
 let serverStrict: string;
@@ -28,6 +29,7 @@ beforeAll(async () => {
   colleague = await addEngineer(t.db, "colleague", "Коллега");
   senior = await addEngineer(t.db, "senior", "Старший", "senior");
   admin = await addEngineer(t.db, "admin", "Админ", "admin");
+  deskWorker = await addDeskEngineer(t.db, "emp@example.test", "Сотрудник деска", "desk-emp-1");
   const open = await addOrganization(t.db, "ООО Ромашка", "unattended-servers");
   const strict = await addOrganization(t.db, "ООО Строгая", "always");
   workstation = await addDevice(t.db, "111", "БУХ-01", open);
@@ -40,6 +42,12 @@ afterAll(() => t.close());
 async function lastJournal() {
   const [row] = await t.db.select().from(journal).orderBy(desc(journal.id)).limit(1);
   return row;
+}
+
+/** Элементы очереди для деска по сеансу. */
+async function outboxFor(sessionId: string) {
+  const rows = await t.db.select().from(deskOutbox).orderBy(asc(deskOutbox.id));
+  return rows.filter((row) => row.payload.sessionId === sessionId).map(({ kind, payload }) => ({ kind, payload }));
 }
 
 describe("начало сеанса", () => {
@@ -125,22 +133,25 @@ describe("начало сеанса", () => {
 });
 
 describe("конец сеанса", () => {
-  test("начавший заканчивает с минутами и заметкой; второй раз — 409", async () => {
+  test("минуты считает сервер; своя учётка — итог не отправляется; второй раз — 409", async () => {
     clock.set(START);
-    const session = await service.start(worker, { deviceId: workstation }, null);
+    const session = await service.start(worker, { deviceId: workstation, ticket: "1024" }, null);
     clock.advance(HOUR);
-    const ended = await service.end(worker, session.id, { billMinutes: 30, note: "Принтер" }, "192.0.2.3");
+    const ended = await service.end(worker, session.id, { note: "Принтер" }, "192.0.2.3");
     expect(ended).toMatchObject({
       endedAt: new Date(START.getTime() + HOUR).toISOString(),
-      billMinutes: 30,
+      billMinutes: 60,
+      billCapped: false,
       note: "Принтер",
+      deskState: "own_account",
     });
     expect(await lastJournal()).toMatchObject({
       action: "session.ended",
       engineerId: worker.id,
       targetId: session.id,
-      details: { billMinutes: 30 },
+      details: { billMinutes: 60, billCapped: false, deskState: "own_account" },
     });
+    expect(await outboxFor(session.id)).toEqual([]);
     await expect(service.end(worker, session.id, {}, null)).rejects.toBeInstanceOf(ConflictException);
   });
 
@@ -153,13 +164,62 @@ describe("конец сеанса", () => {
     const session = await service.start(worker, { deviceId: workstation }, null);
     const ended = await service.end(admin, session.id, {}, null);
     expect(ended.endedAt).not.toBeNull();
-    expect(ended.billMinutes).toBeNull();
+    expect(ended.billMinutes).toBe(5);
   });
 
   test("неизвестный сеанс — 404", async () => {
     await expect(
       service.end(worker, "00000000-0000-4000-8000-000000000000", {}, null),
     ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  test("учётка из деска и номер заявки — session.finished с attemptId в очереди, queued", async () => {
+    clock.set(START);
+    const session = await service.start(deskWorker, { deviceId: workstation, ticket: "№1024" }, null);
+    clock.advance(31 * 60 * 1000);
+    const ended = await service.end(deskWorker, session.id, { note: "Готово" }, null);
+    expect(ended).toMatchObject({ billMinutes: 35, deskState: "queued", billCapped: false });
+    expect(await outboxFor(session.id)).toEqual([
+      {
+        kind: "session.finished",
+        payload: {
+          sessionId: session.id,
+          attemptId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+          ticketNumber: 1024,
+          deskEngineerId: "desk-emp-1",
+          minutes: 35,
+          startedAt: START.toISOString(),
+          endedAt: new Date(START.getTime() + 31 * 60 * 1000).toISOString(),
+          device: "БУХ-01",
+          note: "Готово",
+        },
+      },
+    ]);
+  });
+
+  test("учётка из деска без заявки или с «SD-7» — ждёт привязки, очереди нет", async () => {
+    for (const ticket of [undefined, "SD-7"]) {
+      const session = await service.start(deskWorker, { deviceId: workstation, ticket }, null);
+      const ended = await service.end(deskWorker, session.id, {}, null);
+      expect(ended.deskState).toBe("none");
+      expect(await outboxFor(session.id)).toEqual([]);
+    }
+  });
+
+  test("дольше 4 часов — 240 минут и «проверьте время»", async () => {
+    clock.set(START);
+    const session = await service.start(deskWorker, { deviceId: workstation, ticket: "77" }, null);
+    clock.advance(5 * HOUR);
+    const ended = await service.end(deskWorker, session.id, {}, null);
+    expect(ended).toMatchObject({ billMinutes: 240, billCapped: true, deskState: "queued" });
+    expect((await outboxFor(session.id))[0].payload).toMatchObject({ minutes: 240, ticketNumber: 77 });
+  });
+
+  test("админ заканчивает чужой сеанс — итог от имени того, кто вёл сеанс", async () => {
+    const session = await service.start(deskWorker, { deviceId: workstation, ticket: "88" }, null);
+    const ended = await service.end(admin, session.id, {}, null);
+    expect(ended.deskState).toBe("queued");
+    expect((await outboxFor(session.id))[0].payload).toMatchObject({ deskEngineerId: "desk-emp-1" });
   });
 });
 
@@ -234,5 +294,21 @@ describe("автозакрытие", () => {
       details: { engineerId: worker.id },
     });
     expect(await service.autoCloseStale()).toBe(0);
+  });
+
+  test("автозакрытие: 240 минут, «проверьте время», в деск само не уходит — failed с причиной", async () => {
+    clock.set(START);
+    const session = await service.start(deskWorker, { deviceId: workstation, ticket: "555" }, null);
+    clock.advance(SESSION_AUTO_CLOSE_MS + HOUR);
+    expect(await service.autoCloseStale()).toBeGreaterThanOrEqual(1);
+    const [row] = await t.db.select().from(remoteSessions).where(eq(remoteSessions.id, session.id));
+    expect(row).toMatchObject({
+      billMinutes: 240,
+      billCapped: true,
+      deskState: "failed",
+      deskError: "Сеанс закрыт автоматически — проверьте время",
+      deskAttemptId: null,
+    });
+    expect(await outboxFor(session.id)).toEqual([]);
   });
 });
