@@ -102,6 +102,14 @@ export interface DeviceEdit {
 }
 
 /** Клиент на экране «Организации»: сколько у него компьютеров и сколько в сети. */
+/** Клиент заявки Service Desk в Remote. */
+export interface TicketClient {
+  /** null — клиент ещё не пришёл из деска (или удалён). */
+  readonly organization: OrgRef | null;
+  /** Компьютеры клиента; пусто, если клиента нет. */
+  readonly devices: readonly Device[];
+}
+
 export interface OrgSummary extends OrgRef {
   readonly devices: number;
   readonly online: number;
@@ -388,6 +396,8 @@ export interface RemoteApi {
   listGroups(organizationId: string): Promise<GroupRef[]>;
   /** Клиенты со счётчиками компьютеров (экран «Организации»). */
   listOrgSummaries(): Promise<OrgSummary[]>;
+  /** Клиент заявки по uuid клиента в деске и его компьютеры (страница «Подключение по заявке»). */
+  getTicketClient(companyId: string): Promise<TicketClient>;
   renameOrganization(id: string, name: string): Promise<OrgRef>;
   /** Удаляет клиента; его компьютеры уходят в «Неразобранные». Возвращает, сколько их ушло. */
   deleteOrganization(id: string): Promise<number>;

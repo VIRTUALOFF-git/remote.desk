@@ -201,6 +201,18 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
       return deviceList.map((d) => toDevice(d, orgs.find((o) => o.id === d.organizationId), busy.has(d.id)));
     },
 
+    getTicketClient: async (companyId) => {
+      const [deviceList, orgs, sessions] = await Promise.all([devices(), organizations(), http.get<ServerSession[]>("/sessions", { limit: PAGE })]);
+      const wanted = companyId.toLowerCase();
+      const org = orgs.find((o) => o.source === "service-desk" && !o.archived && o.externalId?.toLowerCase() === wanted);
+      if (!org) return { organization: null, devices: [] };
+      const busy = new Set(sessions.filter(isOpen).map((s) => s.deviceId));
+      return {
+        organization: { id: org.id, name: org.name },
+        devices: deviceList.filter((d) => d.organizationId === org.id).map((d) => toDevice(d, org, busy.has(d.id))),
+      };
+    },
+
     getDevice: async (id) => {
       const { device, organization } = await locate(id);
       const recent = await http.get<ServerSession[]>("/sessions", { deviceId: device.id, limit: RECENT_PER_DEVICE });

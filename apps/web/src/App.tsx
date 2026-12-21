@@ -15,6 +15,7 @@ import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { QuickConnectPage } from "./pages/QuickConnectPage";
 import { SessionsPage } from "./pages/SessionsPage";
 import { SessionWindowPage } from "./pages/session/SessionWindowPage";
+import { FromTicketPage } from "./pages/FromTicketPage";
 import { SettingsPage } from "./pages/settings/SettingsPage";
 import { UnassignedPage } from "./pages/unassigned/UnassignedPage";
 import { WallPage } from "./pages/WallPage";
@@ -36,6 +37,8 @@ export function App() {
             <Route element={<AppLayout />}>
               <Route index element={<HomePage />} />
               <Route path="quick" element={<QuickConnectPage />} />
+              {/* Из кнопки «Подключиться» в заявке Service Desk: /from-ticket?ticket=…[&company=…] */}
+              <Route path="from-ticket" element={<FromTicketPage />} />
               <Route path="devices" element={<DevicesPage />} />
               <Route path="unassigned" element={<UnassignedPage />} />
               <Route path="sessions" element={<SessionsPage />} />

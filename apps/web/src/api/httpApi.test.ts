@@ -1,6 +1,6 @@
 import { createHttpApi } from "./httpApi";
 import type { ServerEngineer } from "./serverTypes";
-import { LIVE, LOOSE, MIN, NOW, ORG, PC, SERVER, SESSION, iso } from "../test/serverFixtures";
+import { LIVE, LOOSE, MIN, NOW, ORG, ORG_ALWAYS, PC, SERVER, SESSION, iso } from "../test/serverFixtures";
 
 const ME: ServerEngineer = { id: "e1", login: "ivan", name: "Иван Демо", role: "senior", source: "own" };
 
@@ -584,5 +584,20 @@ describe("httpApi: привязка сеанса к заявке", () => {
   it("отказ сервиса — с его текстом", async () => {
     const { api } = fakeServer({ "POST /sessions/s1/ticket": () => ({ status: 409, error: "Сеанс уже привязан к заявке" }) });
     await expect(api.bindSessionTicket("s1", { ticket: 1 })).rejects.toMatchObject({ status: 409, message: "Сеанс уже привязан к заявке" });
+  });
+});
+
+describe("httpApi: клиент заявки", () => {
+  it("находит клиента деска по uuid и отдаёт его компьютеры", async () => {
+    const deskPc = { ...PC, id: "d9", engineId: "555000111", name: "БУХ-03", organizationId: ORG_ALWAYS.id, organizationName: ORG_ALWAYS.name };
+    const { api } = fakeServer({ "GET /devices": [PC, deskPc], "GET /organizations": [ORG, ORG_ALWAYS], "GET /sessions": [] });
+    const client = await api.getTicketClient("11111111-2222-4333-8444-555555555555");
+    expect(client.organization).toEqual({ id: ORG_ALWAYS.id, name: ORG_ALWAYS.name });
+    expect(client.devices.map((d) => d.name)).toEqual(["БУХ-03"]);
+  });
+
+  it("клиента ещё нет в Remote — organization: null", async () => {
+    const { api } = fakeServer({ "GET /devices": [PC], "GET /organizations": [ORG], "GET /sessions": [] });
+    await expect(api.getTicketClient("99999999-2222-4333-8444-555555555555")).resolves.toEqual({ organization: null, devices: [] });
   });
 });

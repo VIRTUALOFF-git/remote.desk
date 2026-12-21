@@ -27,6 +27,9 @@ export interface MockOptions {
  * Тестовая реализация RemoteApi: всё в памяти, все названия придуманные.
  * Работает в тестах и при разработке (VITE_API=mock).
  */
+/** Тестовый uuid клиента в деске: это первая тестовая организация. */
+export const MOCK_DESK_COMPANY = "00000000-0000-4000-8000-000000000001";
+
 export function createMockApi(clock: () => number = Date.now, { signedIn = true }: MockOptions = {}): RemoteApi {
   /** Привязки к заявкам в тестовой реализации — в памяти. */
   let bound: ReadonlyMap<string, TicketTarget> = new Map();
@@ -68,6 +71,11 @@ export function createMockApi(clock: () => number = Date.now, { signedIn = true 
     enableIntegration: async () => ({ removedOrganizations: 0, movedDevices: 0 }),
     getOverview: async () => overviewAt(clock(), devicesAt(clock())),
     listDevices: async () => devicesNow().map(toDevice),
+    getTicketClient: async (companyId) => {
+      const org = SEED_ORGS[0];
+      if (companyId.toLowerCase() !== MOCK_DESK_COMPANY) return { organization: null, devices: [] };
+      return { organization: { id: org.id, name: org.name }, devices: devicesNow().filter((d) => d.org === org.name).map(toDevice) };
+    },
     updateDevice: async (deviceId, edit) => {
       if (!devicesNow().some((d) => d.id === deviceId)) throw new ApiError(404, "Компьютер не найден");
       if (!edit.name.trim()) throw new ApiError(400, "Введите имя компьютера");
