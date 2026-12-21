@@ -1,4 +1,5 @@
 import { sameEngineId } from "../domain/engineId";
+import { boundLocally, type TicketTarget } from "../domain/sessions";
 import { secureRandom } from "../domain/random";
 import { ApiError } from "./http";
 import type { DeviceDetails, DeviceEdit, RemoteApi, SecurityOption } from "./types";
@@ -27,6 +28,12 @@ export interface MockOptions {
  * Работает в тестах и при разработке (VITE_API=mock).
  */
 export function createMockApi(clock: () => number = Date.now, { signedIn = true }: MockOptions = {}): RemoteApi {
+  /** Привязки к заявкам в тестовой реализации — в памяти. */
+  let bound: ReadonlyMap<string, TicketTarget> = new Map();
+  const sessionsNow = () => sessionsAt(clock()).map((s) => {
+    const target = bound.get(s.id);
+    return target ? boundLocally(s, target) : s;
+  });
   let security: readonly SecurityOption[] = INITIAL_SECURITY;
   /** Правки и удаления ПК в тестовой реализации — в памяти. */
   let removed: ReadonlySet<string> = new Set();
@@ -72,11 +79,15 @@ export function createMockApi(clock: () => number = Date.now, { signedIn = true 
     },
     ...consentApi,
     getDevice: async (id) => withConsent(findDevice(id)),
-    listSessions: async () => sessionsAt(clock()),
+    listSessions: async () => sessionsNow(),
     getRecording: async (sessionId) => {
       const session = sessionsAt(clock()).find((s) => s.id === sessionId);
       if (!session) throw new Error("Запись не найдена");
       return recordingFor(session);
+    },
+    bindSessionTicket: async (sessionId, target) => {
+      if (!sessionId.startsWith("mock-") && !sessionsAt(clock()).some((s) => s.id === sessionId)) throw new ApiError(404, "Сеанс не найден");
+      bound = new Map([...bound, [sessionId, target]]);
     },
     getSessionWindow: async (deviceId, options) => {
       const window = sessionWindowFor(findDevice(deviceId), clock());

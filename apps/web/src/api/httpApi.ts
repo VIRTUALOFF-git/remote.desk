@@ -239,6 +239,10 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
       return { sessionId: ended.id, deskState: ended.deskState };
     },
 
+    bindSessionTicket: async (sessionId, target) => {
+      await http.post(`/sessions/${seg(sessionId)}/ticket`, target);
+    },
+
     getWall: (org) => fallback.getWall(org),
     getSettings: () => fallback.getSettings(),
     setSecurityOption: (id, enabled) => fallback.setSecurityOption(id, enabled),

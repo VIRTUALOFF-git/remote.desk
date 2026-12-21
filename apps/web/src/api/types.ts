@@ -1,5 +1,5 @@
 import type { ConsentOverride, DeviceConsent, OrgConsent } from "../domain/consent";
-import type { DeskState } from "../domain/sessions";
+import type { DeskState, TicketTarget } from "../domain/sessions";
 import type { Device } from "../domain/devices";
 import type { SessionRecord } from "../domain/sessions";
 import type { VersionCount } from "../domain/settings";
@@ -366,6 +366,8 @@ export interface RemoteApi {
   /** requestPass: false — пропуск уже передан просмотрщику (карточка «Подключиться»), второй не просить; ticket — номер заявки деска. */
   getSessionWindow(deviceId: string, options?: { readonly requestPass?: boolean; readonly ticket?: number }): Promise<SessionWindow>;
   endSession(deviceId: string, options: EndSessionOptions): Promise<EndedSession>;
+  /** Привязать закрытый сеанс к заявке Service Desk: номер существующей или «создать заявку». */
+  bindSessionTicket(sessionId: string, target: TicketTarget): Promise<void>;
   getWall(org?: string): Promise<WallData>;
   getSettings(): Promise<Settings>;
   setSecurityOption(id: string, enabled: boolean): Promise<SecurityOption>;

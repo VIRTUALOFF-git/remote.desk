@@ -569,3 +569,20 @@ describe("httpApi: правка и удаление устройств и кли
     ]);
   });
 });
+
+describe("httpApi: привязка сеанса к заявке", () => {
+  it("номер или «создать заявку» — POST /sessions/:id/ticket", async () => {
+    const { api, calls } = fakeServer({ "POST /sessions/s1/ticket": SESSION });
+    await api.bindSessionTicket("s1", { ticket: 1024 });
+    await api.bindSessionTicket("s1", { create: true });
+    expect(calls.map((c) => [c.method, c.url, c.body])).toEqual([
+      ["POST", "/api/sessions/s1/ticket", { ticket: 1024 }],
+      ["POST", "/api/sessions/s1/ticket", { create: true }],
+    ]);
+  });
+
+  it("отказ сервиса — с его текстом", async () => {
+    const { api } = fakeServer({ "POST /sessions/s1/ticket": () => ({ status: 409, error: "Сеанс уже привязан к заявке" }) });
+    await expect(api.bindSessionTicket("s1", { ticket: 1 })).rejects.toMatchObject({ status: 409, message: "Сеанс уже привязан к заявке" });
+  });
+});
