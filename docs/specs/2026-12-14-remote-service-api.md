@@ -24,12 +24,13 @@
 | `POST /auth/login` | `{ login, password }` | `Engineer` | открыт |
 | `POST /auth/logout` | — | `null` | вошёл |
 | `GET /auth/me` | — | `Engineer` | вошёл |
+| `POST /auth/desk` | `{ ticket }` — пропуск из Service Desk | `Engineer & { next: string \| null }`; `next` — куда перейти после входа: только `/from-ticket?ticket=N`, клиент `&company=<uuid>` необязателен (часть подписанного пропуска; неверный — `null`, вход на главную) | открыт |
 | `GET /engineers` | — | `EngineerView[]` | manage-engineers |
 | `POST /engineers` | `{ login, name, role, password }` | `EngineerView` (201) | manage-engineers |
 | `PATCH /engineers/:id` | `{ name?, role?, active? }` | `EngineerView` | manage-engineers |
 | `POST /engineers/:id/password` | `{ password }` | `null` | manage-engineers |
 
-`Engineer = { id, login, name, role: "engineer"|"senior"|"admin" }`; `EngineerView = Engineer & { active, createdAt }`.
+`Engineer = { id, login, name, role: "engineer"|"senior"|"admin", source: "own"|"service-desk" }` (`source` — откуда учётка; время в заявку списывается только у учёток из деска); `EngineerView = Engineer & { active, createdAt }`.
 
 ## Организации, группы, устройства
 
@@ -48,7 +49,7 @@
 | `PATCH /devices/:id` | `{ name?, organizationId?, groupId?, kind?, consentOverride? }` | `Device` | manage-devices; `consentOverride` — manage-policies |
 | `DELETE /devices/:id` | — | `{ id }` | manage-devices |
 
-- `Organization = { id, name, source: "own"|"service-desk", consentMode: "always"|"unattended-servers", askConsent: boolean, archived, devices, online }` — `askConsent` (по умолчанию `false`): спрашивать разрешение у пользователя ПК при прямом подключении.
+- `Organization = { id, name, source: "own"|"service-desk", externalId: string|null, consentMode: "always"|"unattended-servers", askConsent: boolean, archived, devices, online }` — `askConsent` (по умолчанию `false`): спрашивать разрешение у пользователя ПК при прямом подключении; `externalId` — uuid клиента в Service Desk (только у `source = service-desk`, иначе `null`).
 - `Group = { id, organizationId, name, devices }`
 - `Device = { id, engineId, name, userName, os, agentVersion, kind: "workstation"|"server", organizationId, organizationName, groupId, groupName, source: "agent"|"manual", online, lastSeenAt, consentOverride: "inherit"|"ask"|"skip", askConsent: boolean }` — `organizationId: null` значит «Неразобранные»; `askConsent` — вычисленный итог согласия (`ask` → да, `skip` → нет, `inherit` → как `askConsent` организации; без организации — нет); `online` = `lastSeenAt` не старше 2 минут. Смена организации сбрасывает группу.
 - Настройки согласия (`2026-12-16-connect-consent.md`): журнал `organization.consent_changed` / `device.consent_changed` с `{ from, to }` — только если значение действительно поменялось; правка одного согласия не пишет `organization.updated` / `device.updated`.
@@ -61,18 +62,32 @@
 |---|---|---|---|
 | `POST /sessions` | `{ deviceId, ticket?, unattended?: boolean }` | `Session` (201) | connect; при `unattended` — connect-unattended, устройство `server`, у организации `unattended-servers`, иначе 403 |
 | `POST /devices/:id/connect` | `{ ticket?, unattended?: boolean }` (тело можно не слать) | `{ engineId, pass: "invite:<код>", expiresAt, session: Session, consentRequired: boolean }` (201); код пропуска — только в ответе. `consentRequired: true` — у ПК итог «спрашивать»: сервис попросил пропуск с `consent: { required: true, engineer: <имя инженера> }`, на ПК появится окно «Разрешить / Отклонить». Если сервер соединения в ответ не подтвердил `consent_required` (старая версия) — 409 `engine-consent-unsupported`, пропуск инженеру не отдаётся. Прямое подключение (`2026-12-15-direct-connect.md`): пропуск у сервера соединения + сеанс в одной транзакции (свой незакрытый сеанс с этим ПК переиспользуется — `session` существующий, в журнале `reused: true`), журнал `device.direct_pass_issued` / `device.direct_pass_denied`. 403 — не привязан к организации, организация в архиве, правила «без присмотра» (сервер — всегда без присмотра); 409 — ПК не от программы (`source ≠ agent`), не в сети, сервер соединения не знает ПК; 429 — больше 10 выдач в минуту на инженера; 503 — выключено на сервере (нет `ENGINE_SERVICE_TOKEN`) или сервер соединения не выдал пропуск. Без пропуска сеанс не открывается | connect |
-| `POST /sessions/:id/end` | `{ billMinutes?, note? }` | `Session`; 409 если уже закончен; закончить может тот, кто начал, или админ | connect |
+| `POST /sessions/:id/end` | `{ note? }` (`billMinutes` из тела игнорируется) | `Session`; 409 если уже закончен; закончить может тот, кто начал, или админ. Минуты считает сервер: вверх до 5, не меньше 5, не больше 240 (тогда `billCapped: true`). Учётка инженера сеанса из деска и номер заявки в `ticket` — итог `session.finished` в очередь деска (`deskState: queued`); учётка `own` — `own_account`; без номера заявки — `none` (консоль предлагает привязать). Журнал `session.ended` с `{ billMinutes, billCapped, deskState }` | connect |
+| `POST /sessions/:id/ticket` | `{ ticket: число 1…999 999 999 }` или `{ create: true }` | `Session` (200). Только закрытый сеанс со `deskState` `none` или `failed`, не с 0 минут (сеанс не начался — 409), своим инженером или `admin` (иначе 403); учётка инженера сеанса — из деска (иначе 409); 404 — нет сеанса. Каждая привязка — новая попытка (`attemptId`), в очередь `session.finished` или `session.create_ticket`; журнал `session.ticket_bound` | connect |
 | `GET /sessions` | `?from=&to=&deviceId=&engineerId=&limit=` | `Session[]` (новые сверху, limit ≤ 200, по умолчанию 50) | view |
 | `POST /quick-codes` | `{ ticket? }` | `{ id, code, ticket, expiresAt }` — код показывается один раз | connect |
 | `GET /quick-codes/active` | — | `{ id, ticket, expiresAt }[]` — свои живые коды | connect |
 | `POST /quick-codes/redeem` | `{ code }` | `{ sessionId, engineerName }`; 404 неверный/истёкший/использованный | открыт; не больше 10 попыток за 15 минут с адреса (429) |
 | `GET /journal` | `?from=&to=&engineerId=&action=&limit=&before=` | `JournalEntry[]` (новые сверху, limit ≤ 200, `before` — id для листания) | view |
 
-- `Session = { id, deviceId, deviceName, organizationName, engineerId, engineerName, kind: "agent"|"one-time", ticket, startedAt, endedAt, billMinutes, note }`
+- `Session = { id, deviceId, deviceName, organizationName, engineerId, engineerName, kind: "agent"|"one-time", ticket, startedAt, endedAt, billMinutes, note, deskState: "none"|"queued"|"sent"|"failed"|"own_account", deskError: string|null, billCapped: boolean }` — `deskState` — итог для Service Desk, `deskError` — причина отказа деска, `billCapped` — списано 240 минут из большего («проверьте время»).
 - `JournalEntry = { id, at, engineerId, engineerName, action, targetType, targetId, details, ip }`
 - Выданные пропуска прямого подключения — в таблице `direct_passes` (номер пропуска, сеанс, ПК, инженер, нужен ли запрос согласия, итог; кода нет). Раз в 15 секунд сервис спрашивает `GET {ENGINE_ADMIN_URL}/api/service/passes/{pass_id}` по пропускам с согласием за последние 10 минут без итога и пишет журнал `session.consent_allowed` / `session.consent_denied` / `session.consent_timeout` / `session.consent_unsupported` / `session.consent_cancelled` (`engineerId: null`, в `details` — `passId`, `deviceId`, `engineerId`, `decidedAt`, `sessionClosed`). Разбор состояния: `consent_pending` и `issued` — ждать; `consent_allowed` и `used` — «разрешено» (`session.consent_allowed`); `consent_denied` / `consent_timeout` / `consent_unsupported` / `consent_cancelled` (инженер ушёл, не дождавшись ответа) — `session.consent_denied` / `session.consent_timeout` / `session.consent_unsupported` / `session.consent_cancelled`; `expired` (пропуск не предъявили) — итог `unused`, без журнала, сеанс не трогаем; 404 — итог `unknown`, больше не спрашивать, предупреждение в лог, без журнала. При отказе (`denied` / `timeout` / `unsupported` / `cancelled`) сеанс закрывается сам с 0 минут — только если у этого сеанса нет более нового пропуска (выдан позже) и по сеансу ни разу не было итога `allowed`; иначе работа идёт или шла — только журнал с `sessionClosed: false`. Заметки при закрытии: `denied` — «Пользователь ПК отклонил подключение»; `timeout` — «Пользователь ПК не ответил»; `unsupported` — «Программа на ПК не умеет спрашивать разрешение»; `cancelled` — «Подключение отменено до ответа пользователя ПК». Сбой сети — в лог, проход прерывается до следующего. Нет `ENGINE_SERVICE_TOKEN` — проверка выключена.
-- Незакрытый сеанс старше 12 часов сервис закрывает сам (проверка раз в 10 минут) с записью `session.auto_closed`.
+- Незакрытый сеанс старше 12 часов сервис закрывает сам (проверка раз в 10 минут) с записью `session.auto_closed`: 240 минут, `billCapped: true`; в деск сам не уходит — `deskState: failed`, `deskError` «Сеанс закрыт автоматически — проверьте время» (инженер привязывает вручную).
 - Код — 6 цифр, живёт 15 минут, хранится хеш; двух живых одинаковых не бывает (при совпадении — новый).
+
+## Связка с Service Desk: итоги сеансов
+
+Переходник деска работает по ключу интеграции (`/integration/desk/*`). Элементы очереди (`GET /integration/desk/outbox`):
+
+- `session.finished` — `{ sessionId, attemptId, ticketNumber, deskEngineerId, minutes, startedAt, endedAt, device, note }`;
+- `session.create_ticket` — те же поля без `ticketNumber`, плюс `companyId` (uuid клиента в деске или `null`).
+
+`attemptId` — новый uuid на каждую постановку в очередь (завершение или привязка); повторы одного элемента идут с тем же `attemptId`, ключ повтора в деске — `remote:<attemptId>`.
+
+| Метод и путь | Тело | Ответ `data` |
+|---|---|---|
+| `POST /integration/desk/sessions/:id/result` | `{ attemptId, ok: true, ticketNumber }` или `{ attemptId, ok: false, error }` (`error` обрезается до 300 знаков) | `{ deskState }`. Итог устаревшей попытки — 200 без изменений. Для текущей попытки: `queued` → `sent` (номер заявки записывается в `ticket`) или `failed` (`deskError`); повтор того же итога — 200; противоположный или сеанс не ждёт итога — 409; нет сеанса — 404. Журнал `session.desk_result` |
 
 ## Консоль
 
