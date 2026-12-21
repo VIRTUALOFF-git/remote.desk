@@ -25,6 +25,8 @@ export interface OrganizationView {
   readonly id: string;
   readonly name: string;
   readonly source: OrganizationRow["source"];
+  /** uuid клиента в Service Desk (только у клиентов из деска), иначе null. */
+  readonly externalId: string | null;
   readonly consentMode: OrganizationRow["consentMode"];
   readonly askConsent: boolean;
   readonly archived: boolean;
@@ -71,6 +73,7 @@ export function toOrganizationView(row: OrganizationRow, counts: Counts): Organi
     id: row.id,
     name: row.name,
     source: row.source,
+    externalId: row.source === "service-desk" ? row.externalId : null,
     consentMode: row.consentMode,
     askConsent: row.askConsent,
     archived: row.archived,

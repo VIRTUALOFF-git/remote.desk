@@ -68,6 +68,7 @@ describe("организации", () => {
       source: "own",
       consentMode: "always",
       askConsent: false,
+      externalId: null,
       archived: false,
       devices: 0,
       online: 0,
