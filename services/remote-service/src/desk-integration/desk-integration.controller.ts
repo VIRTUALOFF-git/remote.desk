@@ -1,8 +1,9 @@
-import { Body, Controller, Get, HttpCode, Inject, Post, Put, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Query, UseGuards } from "@nestjs/common";
 import { z } from "zod";
 import { Public } from "../auth/decorators";
 import { deskName } from "../auth/desk-ticket";
 import { ok, ZodPipe } from "../common/api";
+import { uuidParam } from "../common/query";
 import { DeskKeyGuard } from "./desk-key.guard";
 import { DeskSyncService } from "./desk-sync.service";
 
@@ -39,6 +40,17 @@ const engineersSnapshot = z.object({
 const heartbeat = z.object({ lastError: z.string().max(500).nullable() });
 const outboxQuery = z.object({ limit: z.coerce.number().int().min(1).max(200).default(50) });
 const ack = z.object({ ids: z.array(z.string().regex(/^\d{1,15}$/)).max(200) });
+/** Причина отказа деска: до 300 знаков (длиннее — обрезаем, чтобы не застрял элемент очереди). */
+const DESK_ERROR_MAX = 300;
+const attemptId = z.string().uuid();
+const sessionResult = z.discriminatedUnion("ok", [
+  z.object({ attemptId, ok: z.literal(true), ticketNumber: z.number().int().min(1).max(999_999_999) }),
+  z.object({
+    attemptId,
+    ok: z.literal(false),
+    error: z.string().trim().min(1, "не может быть пустой").max(2000).transform((text) => text.slice(0, DESK_ERROR_MAX)),
+  }),
+]);
 
 /** Раздел для переходника деска: без входа инженера, только по ключу интеграции. */
 @Public()
@@ -79,5 +91,15 @@ export class DeskIntegrationController {
   @HttpCode(200)
   async ack(@Body(new ZodPipe(ack)) body: z.infer<typeof ack>) {
     return ok(await this.sync.ack(body.ids));
+  }
+
+  /** Итог по сеансу: время списано и комментарий в заявке — или почему не получилось. */
+  @Post("sessions/:id/result")
+  @HttpCode(200)
+  async sessionResult(
+    @Param("id", new ZodPipe(uuidParam)) id: string,
+    @Body(new ZodPipe(sessionResult)) body: z.infer<typeof sessionResult>,
+  ) {
+    return ok(await this.sync.sessionResult(id, body));
   }
 }

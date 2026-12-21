@@ -1,6 +1,6 @@
-import { ConflictException, Inject, Injectable } from "@nestjs/common";
+import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
-import { deskOutbox, integrationState, organizations } from "../db/schema";
+import { type DeskState, deskOutbox, integrationState, organizations, remoteSessions } from "../db/schema";
 import { CLOCK, type Clock, DB, type Db, type DbOrTx } from "../db/types";
 import { removeOrganization } from "../devices/organization-removal";
 import { appendJournal } from "../journal/journal";
@@ -25,6 +25,12 @@ export interface OutboxItem {
   readonly payload: Record<string, unknown>;
   readonly createdAt: string;
 }
+
+/** Итог переходника по элементу очереди сеанса; attemptId — из элемента очереди. */
+export type DeskResult = { readonly attemptId: string } & (
+  | { readonly ok: true; readonly ticketNumber: number }
+  | { readonly ok: false; readonly error: string }
+);
 
 type Organization = typeof organizations.$inferSelect;
 
@@ -125,6 +131,41 @@ export class DeskSyncService {
       .where(and(inArray(deskOutbox.id, ids.map(Number)), isNull(deskOutbox.ackedAt)))
       .returning({ id: deskOutbox.id });
     return { acked: rows.length };
+  }
+
+  /**
+   * Итог по сеансу от переходника: sent и номер заявки (в том числе новой) или failed с причиной.
+   * Итог устаревшей попытки (сеанс уже перепривязан) — 200 без изменений. Для текущей попытки:
+   * queued → итог; тот же итог повторно — без изменений; противоположный или сеанс не ждёт итога — 409.
+   */
+  async sessionResult(id: string, result: DeskResult): Promise<{ deskState: DeskState }> {
+    await this.touch();
+    const target = result.ok ? "sent" : "failed";
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .select({ deskState: remoteSessions.deskState, attemptId: remoteSessions.deskAttemptId })
+        .from(remoteSessions)
+        .where(eq(remoteSessions.id, id))
+        .for("update");
+      if (row === undefined) throw new NotFoundException("Сеанс не найден");
+      if (row.attemptId !== result.attemptId) return { deskState: row.deskState };
+      if (row.deskState === target) return { deskState: target };
+      if (row.deskState !== "queued") throw new ConflictException("Сеанс не ждёт такого итога из Service Desk");
+      await tx
+        .update(remoteSessions)
+        .set(result.ok ? { deskState: "sent", ticket: String(result.ticketNumber), deskError: null } : { deskState: "failed", deskError: result.error })
+        .where(eq(remoteSessions.id, id));
+      await appendJournal(tx, {
+        engineerId: null,
+        action: "session.desk_result",
+        targetType: "session",
+        targetId: id,
+        details: result.ok
+          ? { attemptId: result.attemptId, ok: true, ticketNumber: result.ticketNumber }
+          : { attemptId: result.attemptId, ok: false, error: result.error },
+      });
+      return { deskState: target };
+    });
   }
 
   private async apply(tx: DbOrTx, changes: readonly CompanyChange[]): Promise<Omit<SyncResult, "removed">> {
