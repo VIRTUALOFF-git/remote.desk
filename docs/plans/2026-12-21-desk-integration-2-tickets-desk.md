@@ -4,7 +4,7 @@
 
 **Цель:** из заявки деска одним нажатием открывается Remote со страницей «Подключение по заявке», а итог сеанса из очереди Remote превращается в деске в списание времени и видимый клиенту комментарий (или в новую заявку) — от имени инженера и без повторов.
 
-**Устройство:** ticket-service и worklog-service принимают ключ повтора `remote:<uuid сеанса>` (повтор возвращает уже созданное). engineer-service кладёт в пропуск поле `next`, проверив заявку запросом в ticket-service с cookie сотрудника. Веб получает кнопку «Подключиться» в шапке заявки. Переходник `remote-bridge` разбирает очередь Remote: от имени сотрудника (`sd_session` с его `sub`) ищет или создаёт заявку, списывает время, пишет комментарий, сообщает итог в Remote и только потом подтверждает элемент.
+**Устройство:** ticket-service и worklog-service принимают ключ повтора `remote:<attemptId>` — uuid попытки из элемента очереди Remote; повтор возвращает уже созданное, новая попытка (перепривязка) идёт с новым ключом. engineer-service кладёт в пропуск поле `next`, проверив заявку запросом в ticket-service с cookie сотрудника. Веб получает кнопку «Подключиться» в шапке заявки. Переходник `remote-bridge` разбирает очередь Remote: от имени сотрудника (`sd_session` с его `sub`) ищет или создаёт заявку, списывает время, пишет комментарий, сообщает итог в Remote и только потом подтверждает элемент.
 
 **Стек:** pnpm-монорепо, NestJS 10, Drizzle (миграции SQL пишутся вручную + запись в `drizzle/meta/_journal.json`), Jest (`ts-jest`) в сервисах, Vitest + Testing Library в `apps/web`.
 
@@ -153,7 +153,7 @@ describe('createTicketSchema.idempotencyKey', () => {
  * Ключи повтора. Отправитель передаёт один и тот же ключ при каждом повторе —
  * деск отдаёт уже созданное, а не плодит дубли.
  * - `telegram:<чат>:<сообщение>` — бот, только для заявок канала telegram;
- * - `remote:<uuid сеанса>` — переходник VIRTUALOFF Remote, канал api.
+ * - `remote:<uuid попытки>` — переходник VIRTUALOFF Remote, канал api.
  */
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 export const REMOTE_IDEMPOTENCY_KEY = new RegExp(`^remote:${UUID}$`, 'i');
@@ -170,7 +170,7 @@ export function idempotencyKeyFitsChannel(key: string, channel: string): boolean
 В `src/tickets/dto/create-ticket.dto.ts` заменить строку с `idempotencyKey`:
 
 ```ts
-  /** Ключ повтора: telegram:<чат>:<сообщение> (бот) или remote:<uuid сеанса> (Remote). */
+  /** Ключ повтора: telegram:<чат>:<сообщение> (бот) или remote:<uuid попытки> (Remote). */
   idempotencyKey: z.string().max(128).regex(TICKET_IDEMPOTENCY_KEY).optional(),
 ```
 
@@ -278,7 +278,7 @@ export function idempotencyKeyFitsChannel(key: string, channel: string): boolean
 ```ts
 import { boolean, index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 // …в колонках, после deletedAt:
-    /** Ключ повтора (remote:<uuid сеанса>): повтор возвращает этот же комментарий. */
+    /** Ключ повтора (remote:<uuid попытки>): повтор возвращает этот же комментарий. */
     idempotencyKey: text('idempotency_key'),
 // …в индексах:
   (t) => [
@@ -290,7 +290,7 @@ import { boolean, index, pgTable, text, timestamp, uniqueIndex, uuid } from 'dri
 `drizzle/0032_comment_idempotency_key.sql`:
 
 ```sql
--- Ключ повтора комментария (remote:<uuid сеанса>): повтор возвращает уже созданный комментарий.
+-- Ключ повтора комментария (remote:<uuid попытки>): повтор возвращает уже созданный комментарий.
 -- NULL у обычных комментариев уникальность не нарушает.
 ALTER TABLE "ticket_comments" ADD COLUMN "idempotency_key" text;
 CREATE UNIQUE INDEX "ticket_comments_tenant_idempotency_key_uq" ON "ticket_comments" ("tenant_id", "idempotency_key");
@@ -566,7 +566,7 @@ export function isUniqueViolation(error: unknown, constraint: string): boolean {
 `src/time-entries/dto/log-time.dto.ts` — поле:
 
 ```ts
-  /** Ключ повтора от переходника Remote (remote:<uuid сеанса>): повтор возвращает уже созданную запись. */
+  /** Ключ повтора от переходника Remote (remote:<uuid попытки>): повтор возвращает уже созданную запись. */
   idempotencyKey: z
     .string()
     .regex(/^remote:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)
@@ -576,7 +576,7 @@ export function isUniqueViolation(error: unknown, constraint: string): boolean {
 `src/db/schema/time-entries.ts` — колонка после `isBillable` и индекс:
 
 ```ts
-    /** Ключ повтора (remote:<uuid сеанса>); NULL у обычных записей. */
+    /** Ключ повтора (remote:<uuid попытки>); NULL у обычных записей. */
     idempotencyKey: text('idempotency_key'),
 // …в индексах:
     uniqueIndex('time_entries_tenant_idempotency_key_uq').on(t.tenantId, t.idempotencyKey),
@@ -585,7 +585,7 @@ export function isUniqueViolation(error: unknown, constraint: string): boolean {
 `drizzle/0007_time_entry_idempotency_key.sql`:
 
 ```sql
--- Ключ повтора списания (remote:<uuid сеанса>): повтор возвращает уже созданную запись.
+-- Ключ повтора списания (remote:<uuid попытки>): повтор возвращает уже созданную запись.
 ALTER TABLE "time_entries" ADD COLUMN "idempotency_key" text;
 CREATE UNIQUE INDEX "time_entries_tenant_idempotency_key_uq" ON "time_entries" ("tenant_id", "idempotency_key");
 ```
@@ -702,11 +702,12 @@ describe('поле next', () => {
     expect(decode(ticket.split('.')[0] as string)).not.toHaveProperty('next');
   });
 
-  it('fromTicketPath принимает только номер и uuid', () => {
+  it('fromTicketPath: номер обязателен, клиент — только uuid и только если есть', () => {
     expect(() => fromTicketPath(0, COMPANY)).toThrow();
     expect(() => fromTicketPath(1.5, COMPANY)).toThrow();
     expect(() => fromTicketPath(1, 'x&y=1')).toThrow();
     expect(fromTicketPath(7, COMPANY.toUpperCase())).toBe(`/from-ticket?ticket=7&company=${COMPANY}`);
+    expect(fromTicketPath(7, null)).toBe('/from-ticket?ticket=7');
   });
 });
 ```
@@ -733,9 +734,13 @@ export interface RemoteTicketSubject {
 ```ts
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Страница «Подключение по заявке» в Remote. Бросает на неверном номере или id клиента. */
-export function fromTicketPath(ticketNumber: number, companyId: string): string {
+/**
+ * Страница «Подключение по заявке» в Remote: `/from-ticket?ticket=<n>`, плюс `&company=<uuid>`,
+ * если у заявки есть клиент. Бросает на неверном номере или id клиента.
+ */
+export function fromTicketPath(ticketNumber: number, companyId: string | null): string {
   if (!Number.isSafeInteger(ticketNumber) || ticketNumber <= 0) throw new Error('Неверный номер заявки');
+  if (companyId === null) return `/from-ticket?ticket=${ticketNumber}`;
   if (!UUID.test(companyId)) throw new Error('Неверный id клиента');
   return `/from-ticket?ticket=${ticketNumber}&company=${companyId.toLowerCase()}`;
 }
@@ -912,11 +917,11 @@ describe('RemoteLoginService.issueTicket — из заявки', () => {
     expect(tickets.byNumber).not.toHaveBeenCalled();
   });
 
-  it('заявка без клиента — пропуск без next (вход на главную Remote)', async () => {
+  it('заявка без клиента — next только с номером', async () => {
     const { service, tickets } = setup();
     tickets.byNumber.mockResolvedValueOnce({ number: 5, clientCompanyId: null });
     const { url } = await service.issueTicket({ tenantId: TENANT, actorId: ME }, { ticketNumber: 5 }, 'tok');
-    expect(claimsOf(url)).not.toHaveProperty('next');
+    expect(claimsOf(url).next).toBe('/from-ticket?ticket=5');
   });
 });
 ```
@@ -994,12 +999,12 @@ export type RemoteTicketRequest = z.infer<typeof remoteTicketRequestSchema>;
     return { url: `${this.signing.publicUrl}/login/desk#ticket=${ticket}` };
   }
 
-  /** Страница заявки в Remote. Заявки нет — 404; у заявки нет клиента — без перехода. */
+  /** Страница заявки в Remote (с клиентом, если он есть). Заявки нет — 404. */
   private async nextFor(ticketNumber: number | undefined, sessionToken: string | null): Promise<string | undefined> {
     if (ticketNumber === undefined) return undefined;
     if (!sessionToken) throw new UnauthorizedException('Требуется вход');
     const ticket = await this.tickets.byNumber(ticketNumber, sessionToken);
-    return ticket.clientCompanyId ? fromTicketPath(ticket.number, ticket.clientCompanyId) : undefined;
+    return fromTicketPath(ticket.number, ticket.clientCompanyId);
   }
 ```
 
@@ -1213,7 +1218,7 @@ export function RemoteConnectButton({ ticketNumber, can }: Props): ReactElement 
 ```
 pullOutbox → для каждого элемента по порядку:
   неизвестный вид                → подтвердить (как раньше), в журнал
-  испорченный элемент            → итог ok:false (если есть sessionId), подтвердить
+  испорченный элемент            → итог ok:false (если читаются sessionId и attemptId), подтвердить
   список сотрудников не загружен → стоп, повтор на следующем обмене
   сотрудника нет в списке Remote → итог ok:false «нет права на удалённый доступ»
   действия в деске от имени сотрудника:
@@ -1222,7 +1227,8 @@ pullOutbox → для каждого элемента по порядку:
      сеть, тайм-аут, 5xx, 408/429→ стоп, элемент не подтверждается
   итог в Remote:
      принят                      → подтвердить
-     4xx (не 408/429)            → подтвердить, в журнал (повтор не поможет)
+     200 (в т. ч. повтор и устаревшая попытка) → подтвердить
+     4xx (не 408/429; 409 — противоположный итог той же попытки) → подтвердить, в журнал
      сеть/5xx                    → стоп, повтор (действия в деске повторятся без дублей — ключи)
 ack(подтверждённые)
 ```
@@ -1478,10 +1484,11 @@ import { DeskError } from './desk-api.js';
 import { commentText, failureReason, parseSessionItem, sessionSummary } from './session-items.js';
 
 const SESSION = '0f8fad5b-d9cb-469f-a165-70867728950e';
+const ATTEMPT = '9b2e1c4d-5a6f-4b7c-8d9e-0f1a2b3c4d5e';
 const ENG = '66666666-6666-4666-8666-666666666666';
 const COMPANY = '88888888-8888-4888-8888-888888888888';
 const FINISHED = {
-  sessionId: SESSION, ticketNumber: 1024, deskEngineerId: ENG, minutes: 30,
+  sessionId: SESSION, attemptId: ATTEMPT, ticketNumber: 1024, deskEngineerId: ENG, minutes: 30,
   startedAt: '2026-12-21T07:05:00.000Z', endedAt: '2026-12-21T07:33:00.000Z', device: 'БУХ-03', note: 'Почистил очередь печати',
 };
 
@@ -1503,9 +1510,11 @@ describe('parseSessionItem', () => {
   it('другой вид — null', () => {
     expect(parseSessionItem('company.changed', {})).toBeNull();
   });
-  it('испорченный элемент — ошибка с sessionId, если он читается', () => {
-    expect(parseSessionItem('session.finished', { ...FINISHED, minutes: -1 })).toMatchObject({ ok: false, sessionId: SESSION });
-    expect(parseSessionItem('session.finished', { minutes: 1 })).toMatchObject({ ok: false, sessionId: null });
+  it('испорченный элемент — ошибка с сеансом и попыткой, если они читаются', () => {
+    expect(parseSessionItem('session.finished', { ...FINISHED, minutes: -1 })).toMatchObject({
+      ok: false, ref: { sessionId: SESSION, attemptId: ATTEMPT },
+    });
+    expect(parseSessionItem('session.finished', { sessionId: SESSION, minutes: 1 })).toMatchObject({ ok: false, ref: null });
   });
 });
 
@@ -1550,8 +1559,8 @@ const MAX_ERROR = 300;
 /** Ответы деска, после которых повтор того же запроса не поможет. */
 const PERMANENT = new Set([400, 401, 403, 404, 409, 422]);
 
-const base = z.object({
-  sessionId: z.string().uuid(),
+const ref = z.object({ sessionId: z.string().uuid(), attemptId: z.string().uuid() });
+const base = ref.extend({
   deskEngineerId: z.string().uuid(),
   minutes: z.number().int().min(0).max(240),
   startedAt: z.string().datetime({ offset: true }),
@@ -1565,7 +1574,9 @@ const createSchema = base.extend({ companyId: z.string().uuid().nullable() });
 export type FinishedItem = z.infer<typeof finishedSchema> & { kind: 'finished' };
 export type CreateTicketItem = z.infer<typeof createSchema> & { kind: 'create_ticket' };
 export type SessionItem = FinishedItem | CreateTicketItem;
-export type ParsedItem = { ok: true; item: SessionItem } | { ok: false; sessionId: string | null; error: string };
+/** Сеанс и попытка: по ним Remote принимает итог. */
+export type AttemptRef = z.infer<typeof ref>;
+export type ParsedItem = { ok: true; item: SessionItem } | { ok: false; ref: AttemptRef | null; error: string };
 
 /** Элемент очереди Remote; null — вид не наш (подтверждаем, как раньше). */
 export function parseSessionItem(kind: string, payload: unknown): ParsedItem | null {
@@ -1580,11 +1591,11 @@ function wrap<T extends object>(
   payload: unknown,
 ): ParsedItem {
   if (result.success) return { ok: true, item: { kind, ...result.data } as SessionItem };
-  const id = z.object({ sessionId: z.string().uuid() }).safeParse(payload);
+  const id = ref.safeParse(payload);
   const issue = result.error.issues[0];
   return {
     ok: false,
-    sessionId: id.success ? id.data.sessionId : null,
+    ref: id.success ? { sessionId: id.data.sessionId, attemptId: id.data.attemptId } : null,
     error: `Переходник не смог разобрать итог сеанса: ${issue?.path.join('.') ?? ''} ${issue?.message ?? ''}`.trim().slice(0, MAX_ERROR),
   };
 }
@@ -1623,19 +1634,20 @@ export function failureReason(err: unknown, ticketNumber?: number): string | nul
 - [ ] **Шаг 1. Тест.** Дописать в `src/remote-client.spec.ts`:
 
 ```ts
-it('итог сеанса — POST /sessions/:id/result с телом ok/ticketNumber или ok/error', async () => {
+it('итог сеанса — POST /sessions/:id/result с attemptId и ok/ticketNumber или ok/error', async () => {
   const calls: [string, RequestInit][] = [];
   const fetchFn = async (url: string, init: RequestInit): Promise<Response> => {
     calls.push([url, init]);
     return ok({});
   };
   const client = new RemoteClient('https://r.test', 'KEY', fetchFn as unknown as typeof fetch);
-  await client.sessionResult('0f8fad5b-d9cb-469f-a165-70867728950e', { ok: true, ticketNumber: 1024 });
-  await client.sessionResult('0f8fad5b-d9cb-469f-a165-70867728950e', { ok: false, error: 'Заявка №1 не найдена' });
+  const attemptId = '9b2e1c4d-5a6f-4b7c-8d9e-0f1a2b3c4d5e';
+  await client.sessionResult('0f8fad5b-d9cb-469f-a165-70867728950e', { attemptId, ok: true, ticketNumber: 1024 });
+  await client.sessionResult('0f8fad5b-d9cb-469f-a165-70867728950e', { attemptId, ok: false, error: 'Заявка №1 не найдена' });
   expect(calls[0]?.[0]).toBe('https://r.test/api/integration/desk/sessions/0f8fad5b-d9cb-469f-a165-70867728950e/result');
   expect(calls[0]?.[1].method).toBe('POST');
-  expect(JSON.parse(String(calls[0]?.[1].body))).toEqual({ ok: true, ticketNumber: 1024 });
-  expect(JSON.parse(String(calls[1]?.[1].body))).toEqual({ ok: false, error: 'Заявка №1 не найдена' });
+  expect(JSON.parse(String(calls[0]?.[1].body))).toEqual({ attemptId, ok: true, ticketNumber: 1024 });
+  expect(JSON.parse(String(calls[1]?.[1].body))).toEqual({ attemptId, ok: false, error: 'Заявка №1 не найдена' });
 });
 ```
 
@@ -1643,8 +1655,10 @@ it('итог сеанса — POST /sessions/:id/result с телом ok/ticketN
 - [ ] **Шаг 3. Код.** В `remote-client.ts`:
 
 ```ts
-/** Итог сеанса для Remote: заявка, куда записано, или понятная причина отказа (до 300 знаков). */
-export type SessionResult = { ok: true; ticketNumber: number } | { ok: false; error: string };
+/** Итог сеанса: заявка, куда записано, или понятная причина отказа (до 300 знаков). */
+export type SessionVerdict = { ok: true; ticketNumber: number } | { ok: false; error: string };
+/** Итог для Remote — всегда с попыткой: устаревшую Remote игнорирует (200). */
+export type SessionResult = { attemptId: string } & SessionVerdict;
 
 // в классе RemoteClient:
   sessionResult(sessionId: string, result: SessionResult): Promise<unknown> {
@@ -1669,12 +1683,14 @@ import { RemoteError } from './remote-client.js';
 import { SessionOutbox } from './session-outbox.js';
 
 const SESSION = '0f8fad5b-d9cb-469f-a165-70867728950e';
+const ATTEMPT = '9b2e1c4d-5a6f-4b7c-8d9e-0f1a2b3c4d5e';
 const ENG = '66666666-6666-4666-8666-666666666666';
 const COMPANY = '88888888-8888-4888-8888-888888888888';
 const TICKET = { id: '77777777-7777-4777-8777-777777777777', number: 1024 };
-const KEY = `remote:${SESSION}`;
+// Ключ повтора — по попытке, а не по сеансу: перепривязка после неудачи идёт с новым ключом.
+const KEY = `remote:${ATTEMPT}`;
 const PAYLOAD = {
-  sessionId: SESSION, deskEngineerId: ENG, minutes: 30,
+  sessionId: SESSION, attemptId: ATTEMPT, deskEngineerId: ENG, minutes: 30,
   startedAt: '2026-12-21T07:05:00.000Z', endedAt: '2026-12-21T07:33:00.000Z', device: 'БУХ-03', note: null,
 };
 const finished = { id: '1', kind: 'session.finished', payload: { ...PAYLOAD, ticketNumber: 1024 } };
@@ -1698,13 +1714,13 @@ describe('SessionOutbox', () => {
     await expect(outbox.handle(finished, ROSTER)).resolves.toBe('ack');
     expect(desk.ticketByNumber).toHaveBeenCalledWith(ENG, 1024);
     expect(desk.logTime).toHaveBeenCalledWith(ENG, {
-      ticketId: TICKET.id, durationMinutes: 30, workedAt: '2026-12-21T07:33:00.000Z', idempotencyKey: KEY,
+      ticketId: TICKET.id, durationMinutes: 30, workedAt: '2026-12-21T07:05:00.000Z', idempotencyKey: KEY,
       description: 'Удалённое подключение к ПК БУХ-03, 10:05–10:33 (МСК), 30 мин',
     });
     expect(desk.addComment).toHaveBeenCalledWith(ENG, TICKET.id, {
       body: 'Удалённое подключение к ПК БУХ-03, 10:05–10:33 (МСК), 30 мин', isInternal: false, idempotencyKey: KEY,
     });
-    expect(remote.sessionResult).toHaveBeenCalledWith(SESSION, { ok: true, ticketNumber: 1024 });
+    expect(remote.sessionResult).toHaveBeenCalledWith(SESSION, { attemptId: ATTEMPT, ok: true, ticketNumber: 1024 });
   });
 
   it('session.create_ticket: заявка на сотрудника и клиента, затем как finished с её номером', async () => {
@@ -1716,7 +1732,7 @@ describe('SessionOutbox', () => {
     });
     expect(desk.ticketByNumber).not.toHaveBeenCalled();
     expect(desk.logTime).toHaveBeenCalled();
-    expect(remote.sessionResult).toHaveBeenCalledWith(SESSION, { ok: true, ticketNumber: 2048 });
+    expect(remote.sessionResult).toHaveBeenCalledWith(SESSION, { attemptId: ATTEMPT, ok: true, ticketNumber: 2048 });
   });
 
   it('create_ticket без клиента — заявка без clientCompanyId', async () => {
@@ -1736,7 +1752,9 @@ describe('SessionOutbox', () => {
     const { desk, remote, outbox } = setup();
     desk.ticketByNumber.mockRejectedValueOnce(new DeskError(404, 'not found'));
     await expect(outbox.handle(finished, ROSTER)).resolves.toBe('ack');
-    expect(remote.sessionResult).toHaveBeenCalledWith(SESSION, { ok: false, error: 'Заявка №1024 не найдена в Service Desk' });
+    expect(remote.sessionResult).toHaveBeenCalledWith(SESSION, {
+      attemptId: ATTEMPT, ok: false, error: 'Заявка №1024 не найдена в Service Desk',
+    });
     expect(desk.logTime).not.toHaveBeenCalled();
   });
 
@@ -1754,7 +1772,7 @@ describe('SessionOutbox', () => {
     await expect(outbox.handle(finished, new Set())).resolves.toBe('ack');
     expect(desk.ticketByNumber).not.toHaveBeenCalled();
     expect(remote.sessionResult).toHaveBeenCalledWith(SESSION, {
-      ok: false, error: 'У сотрудника нет права на удалённый доступ в Service Desk',
+      attemptId: ATTEMPT, ok: false, error: 'У сотрудника нет права на удалённый доступ в Service Desk',
     });
   });
 
@@ -1771,19 +1789,19 @@ describe('SessionOutbox', () => {
     expect(remote.sessionResult).not.toHaveBeenCalled();
   });
 
-  it('испорченный элемент — ok:false, если есть sessionId; иначе просто подтверждение', async () => {
+  it('испорченный элемент — ok:false, если читаются сеанс и попытка; иначе просто подтверждение', async () => {
     const { remote, outbox } = setup();
-    await expect(outbox.handle({ ...finished, payload: { sessionId: SESSION } }, ROSTER)).resolves.toBe('ack');
-    expect(remote.sessionResult).toHaveBeenCalledWith(SESSION, expect.objectContaining({ ok: false }));
+    await expect(outbox.handle({ ...finished, payload: { sessionId: SESSION, attemptId: ATTEMPT } }, ROSTER)).resolves.toBe('ack');
+    expect(remote.sessionResult).toHaveBeenCalledWith(SESSION, expect.objectContaining({ attemptId: ATTEMPT, ok: false }));
     remote.sessionResult.mockClear();
     await expect(outbox.handle({ ...finished, payload: {} }, ROSTER)).resolves.toBe('ack');
     expect(remote.sessionResult).not.toHaveBeenCalled();
   });
 
-  it('Remote не принял итог: 4xx — подтвердить, 5xx и сеть — повтор', async () => {
+  it('Remote не принял итог: 4xx (в т. ч. 409 — противоположный итог той же попытки) — подтвердить и в лог, 5xx и сеть — повтор', async () => {
     const cases: Array<[unknown, string]> = [
       [new RemoteError(404, 'нет сеанса'), 'ack'],
-      [new RemoteError(409, 'уже'), 'ack'],
+      [new RemoteError(409, 'по этой попытке уже принят противоположный итог'), 'ack'],
       [new RemoteError(429, 'много'), 'retry'],
       [new RemoteError(503, 'x'), 'retry'],
       [new TypeError('fetch failed'), 'retry'],
@@ -1803,8 +1821,15 @@ describe('SessionOutbox', () => {
 ```ts
 import { Logger } from '@nestjs/common';
 import type { DeskApi, DeskTicket } from './desk-api.js';
-import { type OutboxItem, RemoteError, type RemoteClient, type SessionResult } from './remote-client.js';
-import { commentText, failureReason, parseSessionItem, type SessionItem, sessionSummary } from './session-items.js';
+import { type OutboxItem, RemoteError, type RemoteClient, type SessionVerdict } from './remote-client.js';
+import {
+  type AttemptRef,
+  commentText,
+  failureReason,
+  parseSessionItem,
+  type SessionItem,
+  sessionSummary,
+} from './session-items.js';
 
 export type Outcome = 'ack' | 'retry';
 type Desk = Pick<DeskApi, 'ticketByNumber' | 'createTicket' | 'logTime' | 'addComment'>;
@@ -1815,7 +1840,8 @@ const NO_ACCESS = 'У сотрудника нет права на удалённ
 /**
  * Один элемент очереди Remote → действия в деске от имени сотрудника → итог в Remote.
  * 'ack' — элемент можно подтверждать; 'retry' — оставить в очереди до следующего обмена.
- * Повтор безопасен: заявка, списание и комментарий создаются с ключом remote:<sessionId>.
+ * Повтор безопасен: заявка, списание и комментарий создаются с ключом remote:<attemptId>;
+ * новая попытка (перепривязка в Remote) приходит с новым attemptId и не упирается в прошлую.
  */
 export class SessionOutbox {
   private readonly logger = new Logger(SessionOutbox.name);
@@ -1833,13 +1859,13 @@ export class SessionOutbox {
     }
     if (!parsed.ok) {
       this.logger.warn(`Элемент очереди ${item.id}: ${parsed.error}`);
-      return parsed.sessionId ? this.report(parsed.sessionId, { ok: false, error: parsed.error }) : 'ack';
+      return parsed.ref ? this.report(parsed.ref, { ok: false, error: parsed.error }) : 'ack';
     }
     const session = parsed.item;
     if (engineers === null) return 'retry';
-    if (!engineers.has(session.deskEngineerId)) return this.report(session.sessionId, { ok: false, error: NO_ACCESS });
+    if (!engineers.has(session.deskEngineerId)) return this.report(session, { ok: false, error: NO_ACCESS });
 
-    let result: SessionResult;
+    let result: SessionVerdict;
     try {
       result = { ok: true, ticketNumber: await this.apply(session) };
     } catch (err) {
@@ -1850,11 +1876,11 @@ export class SessionOutbox {
       }
       result = { ok: false, error: reason };
     }
-    return this.report(session.sessionId, result);
+    return this.report(session, result);
   }
 
   private async apply(session: SessionItem): Promise<number> {
-    const key = `remote:${session.sessionId}`;
+    const key = `remote:${session.attemptId}`;
     const engineer = session.deskEngineerId;
     const ticket: DeskTicket =
       session.kind === 'finished'
@@ -1872,7 +1898,7 @@ export class SessionOutbox {
         ticketId: ticket.id,
         durationMinutes: session.minutes,
         description: sessionSummary(session),
-        workedAt: session.endedAt,
+        workedAt: session.startedAt,
         idempotencyKey: key,
       });
     }
@@ -1880,10 +1906,14 @@ export class SessionOutbox {
     return ticket.number;
   }
 
-  /** Итог в Remote. Отказ 4xx (кроме 408/429) повтором не исправить — подтверждаем и пишем в журнал. */
-  private async report(sessionId: string, result: SessionResult): Promise<Outcome> {
+  /**
+   * Итог в Remote с попыткой. Повтор и устаревшую попытку Remote принимает (200). Отказ 4xx
+   * (кроме 408/429; 409 — противоположный итог той же попытки) повтором не исправить —
+   * подтверждаем и пишем в журнал.
+   */
+  private async report({ sessionId, attemptId }: AttemptRef, verdict: SessionVerdict): Promise<Outcome> {
     try {
-      await this.remote.sessionResult(sessionId, result);
+      await this.remote.sessionResult(sessionId, { attemptId, ...verdict });
       return 'ack';
     } catch (err) {
       const status = err instanceof RemoteError ? err.status : 0;
@@ -2042,10 +2072,10 @@ import { SESSION_OUTBOX } from './bridge.service.js';
 - `session.create_ticket` — новую заявку (канал `api`, заявитель и исполнитель — инженер,
   клиент — из Remote), затем то же, что для `session.finished`.
 
-Итог (`ok` и номер заявки или причина) уходит в Remote (`POST …/sessions/:id/result`), и
-только потом элемент подтверждается. Деск недоступен или ответил 5xx — элемент остаётся в
+Итог (`attemptId`, `ok` и номер заявки или причина) уходит в Remote (`POST …/sessions/:id/result`), и
+только потом элемент подтверждается. Списание ставится на время начала сеанса (`workedAt = startedAt`). Деск недоступен или ответил 5xx — элемент остаётся в
 очереди и повторяется на следующем обмене; дублей нет: заявка, запись времени и комментарий
-создаются с ключом `remote:<id сеанса>`. Отказ, который повтор не исправит (заявки нет,
+создаются с ключом `remote:<attemptId>` (новая попытка — перепривязка в Remote — идёт с новым ключом). Отказ, который повтор не исправит (заявки нет,
 учётка отключена, закрытый период), уходит в Remote как `ok: false` с понятным текстом.
 
 Пишем только от имени сотрудников из последнего списка с доступом к Remote: пока список не
@@ -2108,7 +2138,9 @@ pnpm --dir apps/web test && pnpm --dir apps/web typecheck
 | engineer: `{ ticketNumber? }`, `next` в подписанной части, `v = 1`, без номера — как раньше | 4, 6 |
 | engineer: заявка проверяется в ticket-service от имени сотрудника; нет — 404 | 5, 6 |
 | web: кнопка в шапке заявки при любом `remote.*`, пустая вкладка → пропуск → переход; ошибка — закрыть и уведомить | 7 |
-| bridge: `session.finished` — заявка по номеру, списание (`workedAt = endedAt`, ключ), комментарий `isInternal: false`, текст по образцу | 9, 10, 12 |
+| bridge: `session.finished` — заявка по номеру, списание (`workedAt = startedAt`, ключ `remote:<attemptId>`, описание = первая строка комментария), комментарий `isInternal: false`, текст по образцу | 9, 10, 12 |
+| bridge: итог с `attemptId`; 409 от Remote — подтвердить и в лог | 11, 12 |
+| пропуск: `next` = `/from-ticket?ticket=<n>`, `&company=<uuid>` — только если у заявки есть клиент | 4, 6 |
 | bridge: `session.create_ticket` — заявка с заявителем и исполнителем = инженер, клиент, `channel: api`, ключ | 12 |
 | bridge: итог в Remote, затем подтверждение | 11, 12, 13 |
 | bridge: 404 / 401 / 403 / закрытый период — `ok: false`; деск недоступен или 5xx — без подтверждения | 10, 12, 13 |
