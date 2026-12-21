@@ -77,6 +77,17 @@ describe("sign-in through Service Desk", () => {
 });
 
 describe("deskNextPath: куда перейти после входа через Service Desk", () => {
+  const DEVICE = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+  it("окно сеанса ПК из деска — как есть, с номером заявки и без", () => {
+    expect(deskNextPath(`/connect/${DEVICE}`)).toBe(`/connect/${DEVICE}`);
+    expect(deskNextPath(`/connect/${DEVICE}?ticket=1024`)).toBe(`/connect/${DEVICE}?ticket=1024`);
+  });
+  it.each([["/connect/184220517"], [`/connect/${DEVICE}?ticket=0`], [`/connect/${DEVICE}?ticket=1024&x=1`], [`//evil.example.test/connect/${DEVICE}`]])(
+    "кривой адрес подключения — на главную (%s)",
+    (value) => {
+      expect(deskNextPath(value)).toBe("/");
+    },
+  );
   const GOOD = "/from-ticket?ticket=1024&company=11111111-2222-4333-8444-555555555555";
   it("страница заявки — как есть", () => {
     expect(deskNextPath(GOOD)).toBe(GOOD);
