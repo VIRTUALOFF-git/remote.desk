@@ -48,6 +48,16 @@ export function sessionWindowUrl(id: string, mode?: "view"): string {
   return `/session/${encodeURIComponent(id)}${mode ? `?mode=${mode}` : ""}`;
 }
 
+/** Окно сеанса, привязанного к заявке Service Desk: номер уйдёт в сервис при открытии сеанса. */
+export function ticketSessionUrl(id: string, ticket: number): string {
+  return `${sessionWindowUrl(id)}?${new URLSearchParams({ ticket: String(ticket) }).toString()}`;
+}
+
+/** Номер заявки из адреса: целое 1…999 999 999, иначе null. */
+export function ticketFromSearch(value: string | null): number | null {
+  return value !== null && /^[1-9]\d{0,8}$/.test(value) ? Number(value) : null;
+}
+
 /** Пароль устройства в ядре — ровно 6 символов без пробелов. */
 const DEVICE_PASSWORD = /^\S{6}$/;
 

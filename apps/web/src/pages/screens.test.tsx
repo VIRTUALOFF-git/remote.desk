@@ -112,6 +112,22 @@ describe("session toolbar as in the mockup", () => {
 });
 
 describe("session window", () => {
+  it("передаёт номер заявки из адреса при открытии сеанса", async () => {
+    const api = createMockApi(() => FIXED_NOW);
+    const open = vi.spyOn(api, "getSessionWindow");
+    renderSession("/session/730%20118%20442?ticket=1024", api);
+    await screen.findByRole("heading", { name: /SRV-1C/ });
+    expect(open).toHaveBeenCalledWith("730 118 442", expect.objectContaining({ ticket: 1024 }));
+  });
+
+  it("кривой номер заявки в адресе не передаётся", async () => {
+    const api = createMockApi(() => FIXED_NOW);
+    const open = vi.spyOn(api, "getSessionWindow");
+    renderSession("/session/730%20118%20442?ticket=abc", api);
+    await screen.findByRole("heading", { name: /SRV-1C/ });
+    expect(open.mock.calls[0][1]).not.toHaveProperty("ticket");
+  });
+
   it("shows the toolbar, the embedded screen and the ticket panel", async () => {
     renderSession("/session/730%20118%20442");
     expect(await screen.findByRole("heading", { name: /SRV-1C/ })).toBeInTheDocument();

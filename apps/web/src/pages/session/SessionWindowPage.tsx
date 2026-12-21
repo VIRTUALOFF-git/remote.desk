@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { useApi } from "../../api/ApiContext";
 import { ApiError } from "../../api/http";
 import type { ChatMessage, SessionWindow } from "../../api/types";
-import { deviceIdFrom, hasHandoffFor, writeHandoff } from "../../domain/connect";
+import { deviceIdFrom, hasHandoffFor, ticketFromSearch, writeHandoff } from "../../domain/connect";
 import { takeDirectPass } from "../../domain/directConnect";
 import { describeTools } from "../../domain/viewerBridge";
 import { billableMinutes } from "../../domain/liveSession";
@@ -269,14 +269,14 @@ function viewerHasHandoff(deviceId: string): boolean {
  * Открывает сеанс в сервисе. Без журнала пускаем только к ПК, которого в системе нет (404):
  * при любой другой ошибке (нет входа, сервис недоступен) окно не открываем — иначе сеанс прошёл бы мимо журнала.
  */
-function useSessionWindow(deviceId: string, isValid: boolean): WindowLoad {
+function useSessionWindow(deviceId: string, isValid: boolean, ticket: number | null): WindowLoad {
   const api = useApi();
   const [state, setState] = useState<WindowLoad>({ status: "loading" });
   useEffect(() => {
     if (!isValid) return undefined;
     let active = true;
     setState({ status: "loading" });
-    api.getSessionWindow(deviceId, { requestPass: !viewerHasHandoff(deviceId) }).then(
+    api.getSessionWindow(deviceId, { requestPass: !viewerHasHandoff(deviceId), ...(ticket ? { ticket } : {}) }).then(
       (data) => active && setState({ status: "ready", data: takeDirectPass(data, handOverToViewer) }),
       (failure: unknown) =>
         active && setState({ status: failure instanceof ApiError && failure.status === 404 ? "unknown" : "error", message: errorText(failure) }),
@@ -284,7 +284,7 @@ function useSessionWindow(deviceId: string, isValid: boolean): WindowLoad {
     return () => {
       active = false;
     };
-  }, [api, deviceId, isValid]);
+  }, [api, deviceId, isValid, ticket]);
   return isValid ? state : { status: "error", message: "в адресе нет ID устройства — это 7–12 цифр" };
 }
 
@@ -308,7 +308,8 @@ export function SessionWindowPage({ clock = Date.now }: { clock?: () => number }
   const { deviceId: raw = "" } = useParams();
   const [params] = useSearchParams();
   const deviceId = deviceIdFrom(raw);
-  const state = useSessionWindow(raw, deviceId !== null);
+  const ticket = ticketFromSearch(params.get("ticket"));
+  const state = useSessionWindow(raw, deviceId !== null, ticket);
   const [openedAt] = useState(clock);
   const viewOnly = params.get("mode") === "view";
   if (state.status === "ready") return <SessionView key={raw} data={state.data} viewOnly={viewOnly} clock={clock} />;

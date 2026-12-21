@@ -272,6 +272,13 @@ describe("httpApi: overview, sessions, journal", () => {
 });
 
 describe("httpApi: session window", () => {
+  it("окно по заявке: номер уходит в сервис при открытии сеанса", async () => {
+    const { api, calls } = fakeServer({ ...BASE, "GET /sessions": [], "POST /sessions": () => ({ status: 201, data: { ...LIVE, deviceId: "d2", ticket: "1024" } }) });
+    const window = await api.getSessionWindow("730 118 442", { ticket: 1024 });
+    expect(calls.find((c) => c.url === "/api/sessions")?.body).toEqual({ deviceId: "d2", unattended: true, ticket: "1024" });
+    expect(window.ticket?.id).toBe("1024");
+  });
+
   it("starts a session when the window opens and ends it with minutes and a note", async () => {
     const started = { ...LIVE, id: "s9", deviceId: "d2" };
     const { api, calls } = fakeServer({

@@ -78,7 +78,13 @@ export function createMockApi(clock: () => number = Date.now, { signedIn = true 
       if (!session) throw new Error("Запись не найдена");
       return recordingFor(session);
     },
-    getSessionWindow: async (deviceId) => sessionWindowFor(findDevice(deviceId), clock()),
+    getSessionWindow: async (deviceId, options) => {
+      const window = sessionWindowFor(findDevice(deviceId), clock());
+      // Сеанс из заявки деска: номер берём из адреса, описание придёт из деска.
+      return options?.ticket && !window.ticket
+        ? { ...window, ticket: { id: String(options.ticket), title: "Заявка из Service Desk", checklist: [] } }
+        : window;
+    },
     endSession: async (deviceId) => {
       findDevice(deviceId);
     },

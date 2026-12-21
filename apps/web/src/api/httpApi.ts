@@ -118,6 +118,9 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
     return sessions.find((s) => isOpen(s) && s.engineerId === engineerId);
   };
 
+  /** Номер заявки для тела запроса: только если он есть. */
+  const ticketField = (ticket: number | undefined) => (ticket ? { ticket: String(ticket) } : {});
+
   /** Пропуск для прямого подключения; ошибки — понятным текстом с тем же кодом ответа. */
   const issuePass = async (deviceId: string, options: DirectConnectOptions = {}): Promise<ServerDirectPass> => {
     try {
@@ -137,30 +140,32 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
     device: ServerDevice,
     unattended: boolean,
     existing: ServerSession | undefined,
+    ticket: number | undefined,
   ): Promise<{ session: ServerSession; directPass?: string; notice?: string } | null> => {
     try {
       // Сервис при своём открытом сеансе выдаёт пропуск в него же, второй сеанс не открывает.
-      const issued = await issuePass(device.id, { unattended });
+      const issued = await issuePass(device.id, { unattended, ...ticketField(ticket) });
       return { session: issued.session, directPass: issued.pass };
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
       if (error.status === 404) return null;
       // Нет права, сервер соединения не готов или не знает ПК — обычный сеанс, инженер вводит пароль.
       if (!describeDirectFailure(error).askPassword) throw error;
-      return { session: existing ?? (await startSession(device.id, unattended)), notice: error.message };
+      return { session: existing ?? (await startSession(device.id, unattended, ticket)), notice: error.message };
     }
   };
 
-  const startSession = (deviceId: string, unattended: boolean) => http.post<ServerSession>("/sessions", { deviceId, unattended });
+  const startSession = (deviceId: string, unattended: boolean, ticket?: number) =>
+    http.post<ServerSession>("/sessions", { deviceId, unattended, ...ticketField(ticket) });
 
-  const openWindow = async (engineId: string, requestPass: boolean): Promise<SessionWindow> => {
+  const openWindow = async (engineId: string, requestPass: boolean, ticket: number | undefined): Promise<SessionWindow> => {
     const [engineer, { device, organization }] = await Promise.all([me(), locate(engineId)]);
     const existing = await findOwnOpenSession(device.id, engineer.id);
     const unattended = toDevice(device, organization, false).access === "unattended" && UNATTENDED_ROLES.includes(engineer.role);
     // Пропуск уже у просмотрщика и сеанс открыт (карточка «Подключиться») — второй не просим.
     const wantsPass = isLinkedDevice(device) && (requestPass || !existing);
-    const direct = wantsPass ? await startDirect(device, unattended, existing) : null;
-    const session = existing ?? direct?.session ?? (await startSession(device.id, unattended));
+    const direct = wantsPass ? await startDirect(device, unattended, existing, ticket) : null;
+    const session = existing ?? direct?.session ?? (await startSession(device.id, unattended, ticket));
     openSessions.set(engineId, session.id);
     const window = sessionWindowOf({ device, organization, session, engineer: engineer.name });
     return { ...window, ...(direct?.directPass ? { directPass: direct.directPass } : {}), ...(direct?.notice ? { notice: direct.notice } : {}) };
@@ -207,10 +212,10 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
       throw new ApiError(404, "Записи экрана пока не ведутся");
     },
 
-    getSessionWindow: (deviceId, { requestPass = true } = {}) => {
+    getSessionWindow: (deviceId, { requestPass = true, ticket } = {}) => {
       const pending = opening.get(deviceId);
       if (pending) return pending;
-      const next = openWindow(deviceId, requestPass).finally(() => opening.delete(deviceId));
+      const next = openWindow(deviceId, requestPass, ticket).finally(() => opening.delete(deviceId));
       opening.set(deviceId, next);
       return next;
     },

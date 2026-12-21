@@ -1,4 +1,4 @@
-import { HANDOFF_KEY, embeddedViewerUrl, isDevicePassword, launchViewer, parseConnectTarget, sessionWindowUrl, viewerUrl, writeHandoff, hasHandoffFor } from "./connect";
+import { HANDOFF_KEY, embeddedViewerUrl, isDevicePassword, launchViewer, parseConnectTarget, sessionWindowUrl, ticketFromSearch, ticketSessionUrl, viewerUrl, writeHandoff, hasHandoffFor } from "./connect";
 
 describe("what the engineer typed in the connect field", () => {
   it("recognises a device ID with or without spaces and dashes", () => {
@@ -119,5 +119,15 @@ describe("handoff already waiting for the viewer", () => {
     expect(hasHandoffFor(storageWith("{не json"), "184220517", 2_000)).toBe(false);
     expect(hasHandoffFor(storageWith(null), "184220517", 2_000)).toBe(false);
     expect(hasHandoffFor({ getItem: () => { throw new Error("blocked"); } }, "184220517", 2_000)).toBe(false);
+  });
+});
+
+describe("сеанс по заявке", () => {
+  it("адрес окна сеанса несёт номер заявки", () => {
+    expect(ticketSessionUrl("184 220 517", 1024)).toBe("/session/184%20220%20517?ticket=1024");
+  });
+  it("номер из адреса — только целое 1…999 999 999", () => {
+    expect(ticketFromSearch("1024")).toBe(1024);
+    for (const bad of [null, "", "0", "01", "abc", "1234567890", "-1", "1.5"]) expect(ticketFromSearch(bad)).toBeNull();
   });
 });
