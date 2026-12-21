@@ -127,6 +127,6 @@ describe("элементы очереди", () => {
       ["session.create_ticket", second, null],
     ]);
     const [row] = await t.db.select().from(remoteSessions).where(eq(remoteSessions.id, id));
-    expect(row.deskAttemptId).toBe(second);
+    expect(row).toMatchObject({ deskAttemptId: second, deskAttemptKind: "session.create_ticket" });
   });
 });

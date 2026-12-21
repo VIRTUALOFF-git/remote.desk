@@ -4,6 +4,7 @@ import { type DeskState, deskOutbox, integrationState, organizations, remoteSess
 import { CLOCK, type Clock, DB, type Db, type DbOrTx } from "../db/types";
 import { removeOrganization } from "../devices/organization-removal";
 import { appendJournal } from "../journal/journal";
+import { ticketNumberOf } from "../sessions/desk-billing";
 import { applyRoster, type RosterEntry, type RosterResult } from "./engineer-roster";
 import { readState } from "./integration.service";
 
@@ -141,14 +142,22 @@ export class DeskSyncService {
   async sessionResult(id: string, result: DeskResult): Promise<{ deskState: DeskState }> {
     await this.touch();
     const target = result.ok ? "sent" : "failed";
-    return this.db.transaction(async (tx) => {
+    const outcome = await this.db.transaction(async (tx): Promise<{ deskState: DeskState } | { mismatch: number }> => {
       const [row] = await tx
-        .select({ deskState: remoteSessions.deskState, attemptId: remoteSessions.deskAttemptId })
+        .select({
+          deskState: remoteSessions.deskState,
+          attemptId: remoteSessions.deskAttemptId,
+          attemptKind: remoteSessions.deskAttemptKind,
+          ticket: remoteSessions.ticket,
+        })
         .from(remoteSessions)
         .where(eq(remoteSessions.id, id))
         .for("update");
       if (row === undefined) throw new NotFoundException("Сеанс не найден");
       if (row.attemptId !== result.attemptId) return { deskState: row.deskState };
+      // Попытка с номером заявки: деск обязан ответить тем же номером, иначе итог не принимаем.
+      const expected = row.attemptKind === "session.finished" ? ticketNumberOf(row.ticket) : null;
+      if (result.ok && expected !== null && expected !== result.ticketNumber) return { mismatch: expected };
       if (row.deskState === target) return { deskState: target };
       if (row.deskState !== "queued") throw new ConflictException("Сеанс не ждёт такого итога из Service Desk");
       await tx
@@ -166,7 +175,24 @@ export class DeskSyncService {
       });
       return { deskState: target };
     });
+    if (!("mismatch" in outcome)) return outcome;
+    // Запись об отказе — вне откатываемой транзакции, чтобы она осталась в журнале.
+    await appendJournal(this.db, {
+      engineerId: null,
+      action: "session.desk_result",
+      targetType: "session",
+      targetId: id,
+      details: {
+        attemptId: result.attemptId,
+        ok: true,
+        ticketNumber: result.ok ? result.ticketNumber : null,
+        rejected: "ticket_mismatch",
+        expectedTicket: outcome.mismatch,
+      },
+    });
+    throw new ConflictException("Service Desk ответил номером другой заявки — итог не принят");
   }
+
 
   private async apply(tx: DbOrTx, changes: readonly CompanyChange[]): Promise<Omit<SyncResult, "removed">> {
     const known = await this.lockKnown(tx, changes);

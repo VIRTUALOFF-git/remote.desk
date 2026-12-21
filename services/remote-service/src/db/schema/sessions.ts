@@ -15,6 +15,10 @@ export const DESK_STATES = ["none", "queued", "sent", "failed", "own_account", "
 export type DeskState = (typeof DESK_STATES)[number];
 export const sessionDeskState = pgEnum("session_desk_state", DESK_STATES);
 
+/** Вид текущей попытки: с номером заявки (session.finished) или «создать заявку» (session.create_ticket). */
+export const DESK_ATTEMPT_KINDS = ["session.finished", "session.create_ticket"] as const;
+export type DeskAttemptKind = (typeof DESK_ATTEMPT_KINDS)[number];
+
 /**
  * Коды быстрого подключения: 6 цифр, 15 минут, один раз. Хранится только HMAC кода.
  * Двух неиспользованных кодов с одним хешем быть не может (уникальный частичный индекс);
@@ -70,12 +74,18 @@ export const remoteSessions = pgTable(
      * с другим attemptId — по устаревшей попытке, он игнорируется. Наружу не отдаётся.
      */
     deskAttemptId: uuid("desk_attempt_id"),
+    /** Вид текущей попытки: для session.finished номер в итоге переходника должен совпасть с привязанным. */
+    deskAttemptKind: text("desk_attempt_kind").$type<DeskAttemptKind>(),
   },
   (table) => [
     check("remote_sessions_bill_minutes_check", sql`${table.billMinutes} >= 0`),
     check("remote_sessions_desk_error_length", sql`char_length(${table.deskError}) <= 300`),
     // В очереди для деска сеанс всегда знает текущую попытку: по ней сверяется итог переходника.
     check("remote_sessions_queued_attempt", sql`${table.deskState} <> 'queued' OR ${table.deskAttemptId} IS NOT NULL`),
+    check(
+      "remote_sessions_desk_attempt_kind_check",
+      sql`${table.deskAttemptKind} IS NULL OR ${table.deskAttemptKind} IN ('session.finished', 'session.create_ticket')`,
+    ),
     check(
       "remote_sessions_desk_state_check",
       sql`${table.deskState} IN ('none', 'queued', 'sent', 'failed', 'own_account', 'legacy')`,

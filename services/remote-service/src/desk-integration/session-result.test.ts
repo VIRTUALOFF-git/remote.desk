@@ -20,10 +20,15 @@ afterAll(() => t.close());
 const ATTEMPT = "00000000-0000-4000-8000-0000000000a1";
 const OLD_ATTEMPT = "00000000-0000-4000-8000-0000000000a0";
 
-async function session(deskState: DeskState, ticket: string | null = null): Promise<string> {
+/** Сеанс с текущей попыткой ATTEMPT; вид попытки по умолчанию — по наличию номера заявки. */
+async function session(
+  deskState: DeskState,
+  ticket: string | null = null,
+  kind: "session.finished" | "session.create_ticket" = ticket === null ? "session.create_ticket" : "session.finished",
+): Promise<string> {
   const [row] = await t.db
     .insert(remoteSessions)
-    .values({ engineerId, startedAt: NOW, endedAt: NOW, billMinutes: 5, deskState, ticket, deskAttemptId: ATTEMPT })
+    .values({ engineerId, startedAt: NOW, endedAt: NOW, billMinutes: 5, deskState, ticket, deskAttemptId: ATTEMPT, deskAttemptKind: kind })
     .returning({ id: remoteSessions.id });
   return row.id;
 }
@@ -84,4 +89,26 @@ test("неизвестный сеанс — 404", async () => {
   await expect(
     sync.sessionResult("00000000-0000-4000-8000-000000000000", { attemptId: ATTEMPT, ok: true, ticketNumber: 1 }),
   ).rejects.toBeInstanceOf(NotFoundException);
+});
+
+test("попытка с номером заявки: деск ответил другим номером — 409, состояние не меняется, запись в журнале", async () => {
+  const id = await session("queued", "1024");
+  await expect(sync.sessionResult(id, { attemptId: ATTEMPT, ok: true, ticketNumber: 2048 })).rejects.toBeInstanceOf(ConflictException);
+  expect(await row(id)).toMatchObject({ deskState: "queued", ticket: "1024" });
+  expect(await lastJournal()).toMatchObject({
+    action: "session.desk_result",
+    targetId: id,
+    details: { attemptId: ATTEMPT, ok: true, ticketNumber: 2048, rejected: "ticket_mismatch", expectedTicket: 1024 },
+  });
+});
+
+test("попытка с номером «№1024» — тот же номер в ответе принимается", async () => {
+  const id = await session("queued", "№1024");
+  expect(await sync.sessionResult(id, { attemptId: ATTEMPT, ok: true, ticketNumber: 1024 })).toEqual({ deskState: "sent" });
+});
+
+test("попытка «создать заявку» — номер новой заявки записывается", async () => {
+  const id = await session("queued", null, "session.create_ticket");
+  expect(await sync.sessionResult(id, { attemptId: ATTEMPT, ok: true, ticketNumber: 4096 })).toEqual({ deskState: "sent" });
+  expect(await row(id)).toMatchObject({ deskState: "sent", ticket: "4096" });
 });

@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { type DeskState, deskOutbox, devices, engineers, organizations, quickCodes, remoteSessions } from "../db/schema";
+import { type DeskAttemptKind, type DeskState, deskOutbox, devices, engineers, organizations, quickCodes, remoteSessions } from "../db/schema";
 import type { DbOrTx } from "../db/types";
 
 /** Виды элементов очереди для деска (разбирает remote-bridge). */
-export const SESSION_FINISHED = "session.finished";
-export const SESSION_CREATE_TICKET = "session.create_ticket";
-export type DeskOutboxKind = typeof SESSION_FINISHED | typeof SESSION_CREATE_TICKET;
+export const SESSION_FINISHED: DeskAttemptKind = "session.finished";
+export const SESSION_CREATE_TICKET: DeskAttemptKind = "session.create_ticket";
+export type DeskOutboxKind = DeskAttemptKind;
 
 /** Имя ПК в комментарии к заявке, если его не знают ни сервис, ни разовая программа. */
 export const ONE_TIME_DEVICE = "разовый ПК";
@@ -126,6 +126,6 @@ export async function queueForDesk(
 ): Promise<string> {
   const attemptId = randomUUID();
   await db.insert(deskOutbox).values({ kind, payload: { ...payload, attemptId } });
-  await db.update(remoteSessions).set({ deskAttemptId: attemptId }).where(eq(remoteSessions.id, sessionId));
+  await db.update(remoteSessions).set({ deskAttemptId: attemptId, deskAttemptKind: kind }).where(eq(remoteSessions.id, sessionId));
   return attemptId;
 }

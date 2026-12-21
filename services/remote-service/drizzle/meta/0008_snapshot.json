@@ -1,5 +1,5 @@
 {
-  "id": "1c691a7c-6f6d-456c-a5da-9be3255cd143",
+  "id": "3930ab2b-7ae6-45f2-b45a-a9fe26d55aef",
   "prevId": "bc698ae5-d64c-458d-805b-5a4263dbd623",
   "version": "7",
   "dialect": "postgresql",
@@ -1034,6 +1034,12 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "desk_attempt_kind": {
+          "name": "desk_attempt_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -1147,6 +1153,10 @@
         "remote_sessions_queued_attempt": {
           "name": "remote_sessions_queued_attempt",
           "value": "\"remote_sessions\".\"desk_state\" <> 'queued' OR \"remote_sessions\".\"desk_attempt_id\" IS NOT NULL"
+        },
+        "remote_sessions_desk_attempt_kind_check": {
+          "name": "remote_sessions_desk_attempt_kind_check",
+          "value": "\"remote_sessions\".\"desk_attempt_kind\" IS NULL OR \"remote_sessions\".\"desk_attempt_kind\" IN ('session.finished', 'session.create_ticket')"
         },
         "remote_sessions_desk_state_check": {
           "name": "remote_sessions_desk_state_check",
