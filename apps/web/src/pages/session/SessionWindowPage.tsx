@@ -15,6 +15,7 @@ import { ConnectionLine, RemoteScreen, plainDeviceId, useViewer } from "./Remote
 import { unreadCount } from "../../domain/chat";
 import { SessionToolbar } from "./SessionToolbar";
 import { SidePanel, type SideTab } from "./SidePanel";
+import { BindTicketModal } from "../BindTicketModal";
 
 interface EndDialogProps {
   readonly data: SessionWindow;
@@ -145,6 +146,9 @@ function SessionView({ data, viewOnly, clock, adHoc }: SessionViewProps) {
   };
   const [ending, setEnding] = useState(false);
   const [note, setNote] = useState("");
+  const navigate = useNavigate();
+  /** id сеанса, закрытого без заявки: показываем окно привязки. */
+  const [unbound, setUnbound] = useState<string | null>(null);
   const elapsedMs = now - data.startedAt;
   const connected = viewer.state?.phase === "connected";
   const viewerViewOnly = viewer.state?.viewOnly;
@@ -229,9 +233,13 @@ function SessionView({ data, viewOnly, clock, adHoc }: SessionViewProps) {
           note={note}
           onClose={() => setEnding(false)}
           onLeave={() => send({ command: "disconnect" })}
-          onUnbound={() => undefined}
+          onUnbound={(sessionId) => {
+            setEnding(false);
+            setUnbound(sessionId);
+          }}
         />
       )}
+      {unbound && <BindTicketModal sessionId={unbound} device={data.name} onDone={() => navigate("/sessions")} onLater={() => navigate("/sessions")} />}
     </div>
   );
 }

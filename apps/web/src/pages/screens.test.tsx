@@ -115,6 +115,48 @@ describe("session toolbar as in the mockup", () => {
 });
 
 describe("session window", () => {
+  it("сеанс без заявки: после завершения — окно привязки, потом журнал", async () => {
+    const user = userEvent.setup();
+    const api = createMockApi(() => FIXED_NOW);
+    vi.spyOn(api, "endSession").mockResolvedValue({ sessionId: "s-77", deskState: "none" });
+    const bind = vi.spyOn(api, "bindSessionTicket").mockResolvedValue(undefined);
+    renderSession("/session/730%20118%20442", api);
+    await screen.findByRole("heading", { name: /SRV-1C/ });
+    await user.click(screen.getByRole("button", { name: "Завершить сеанс" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Завершить" }));
+    const dialog = await screen.findByRole("dialog", { name: "Привязать к заявке" });
+    await user.type(within(dialog).getByLabelText("Номер заявки"), "1024");
+    await user.click(within(dialog).getByRole("button", { name: "Привязать" }));
+    expect(bind).toHaveBeenCalledWith("s-77", { ticket: 1024 });
+    expect(await screen.findByText("Журнал открыт")).toBeInTheDocument();
+  });
+
+  it("окно привязки можно закрыть «Позже» — сеанс останется красным в журнале", async () => {
+    const user = userEvent.setup();
+    const api = createMockApi(() => FIXED_NOW);
+    vi.spyOn(api, "endSession").mockResolvedValue({ sessionId: "s-78", deskState: "none" });
+    const bind = vi.spyOn(api, "bindSessionTicket");
+    renderSession("/session/730%20118%20442", api);
+    await screen.findByRole("heading", { name: /SRV-1C/ });
+    await user.click(screen.getByRole("button", { name: "Завершить сеанс" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Завершить" }));
+    await user.click(within(await screen.findByRole("dialog", { name: "Привязать к заявке" })).getByRole("button", { name: "Позже" }));
+    expect(await screen.findByText("Журнал открыт")).toBeInTheDocument();
+    expect(bind).not.toHaveBeenCalled();
+  });
+
+  it("своя учётка Remote — окна привязки нет, сразу журнал", async () => {
+    const user = userEvent.setup();
+    const api = createMockApi(() => FIXED_NOW);
+    vi.spyOn(api, "endSession").mockResolvedValue({ sessionId: "s-79", deskState: "own_account" });
+    renderSession("/session/730%20118%20442", api);
+    await screen.findByRole("heading", { name: /SRV-1C/ });
+    await user.click(screen.getByRole("button", { name: "Завершить сеанс" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Завершить" }));
+    expect(await screen.findByText("Журнал открыт")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Привязать к заявке" })).not.toBeInTheDocument();
+  });
+
   it("передаёт номер заявки из адреса при открытии сеанса", async () => {
     const api = createMockApi(() => FIXED_NOW);
     const open = vi.spyOn(api, "getSessionWindow");
