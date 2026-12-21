@@ -4,7 +4,7 @@ import { z } from "zod";
 import { cmdbItems, devices, organizations } from "../db/schema";
 import { DB, type Db } from "../db/types";
 import { setDeviceCmdb } from "./cmdb-links";
-import { isUniqueViolation } from "./db-errors";
+import { isDeadlock, isUniqueViolation } from "./db-errors";
 import { DevicesService } from "./devices.service";
 import type { Actor } from "./organizations.service";
 import { type CmdbItemView, type DeviceView, toCmdbItemView } from "./views";
@@ -43,7 +43,8 @@ export class CmdbService {
     try {
       await this.db.transaction((tx) => setDeviceCmdb(tx, deviceId, cmdbItemId, { kind: "engineer", engineerId: actor.engineerId, ip: actor.ip }));
     } catch (error) {
-      if (isUniqueViolation(error)) throw new ConflictException(CMDB_RACE);
+      // Одновременная привязка той же карточки или встречный обмен карточками — повторить.
+      if (isUniqueViolation(error) || isDeadlock(error)) throw new ConflictException(CMDB_RACE);
       throw error;
     }
     return this.devicesService.get(deviceId);

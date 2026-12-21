@@ -1,11 +1,22 @@
 const UNIQUE_VIOLATION = "23505";
+const DEADLOCK_DETECTED = "40P01";
 
-/** Нарушение уникальности в PostgreSQL (у pg и PGlite — поле code, иногда в cause). */
-export function isUniqueViolation(error: unknown): boolean {
+/** Код ошибки PostgreSQL (у pg и PGlite — поле code, иногда в cause). */
+function hasPgCode(error: unknown, code: string): boolean {
   let current: unknown = error;
   for (let depth = 0; depth < 3 && typeof current === "object" && current !== null; depth += 1) {
-    if ((current as { code?: unknown }).code === UNIQUE_VIOLATION) return true;
+    if ((current as { code?: unknown }).code === code) return true;
     current = (current as { cause?: unknown }).cause;
   }
   return false;
+}
+
+/** Нарушение уникальности в PostgreSQL. */
+export function isUniqueViolation(error: unknown): boolean {
+  return hasPgCode(error, UNIQUE_VIOLATION);
+}
+
+/** Взаимная блокировка: PostgreSQL оборвал одну из транзакций, её можно повторить. */
+export function isDeadlock(error: unknown): boolean {
+  return hasPgCode(error, DEADLOCK_DETECTED);
 }

@@ -33,7 +33,9 @@ type CmdbItem = typeof cmdbItems.$inferSelect;
 /**
  * Привязывает ПК к карточке (cmdbItemId) или отвязывает (null) внутри транзакции.
  * Карточка уже у другого ПК — снимается с того («последнее побеждает»). Блокировки: сначала карточка,
- * потом ПК — две привязки одной карточки идут по очереди, без взаимной блокировки.
+ * потом ПК — две привязки одной карточки идут по очереди. Встречный обмен (ПК1 ← карточка 2 и
+ * ПК2 ← карточка 1 одновременно) может дать взаимную блокировку: PostgreSQL обрывает одну
+ * транзакцию (40P01), службы отвечают 409 «повторите».
  */
 export async function setDeviceCmdb(tx: DbOrTx, deviceId: string, cmdbItemId: string | null, actor: CmdbActor): Promise<CmdbChange> {
   const item = cmdbItemId === null ? null : await lockItem(tx, cmdbItemId);

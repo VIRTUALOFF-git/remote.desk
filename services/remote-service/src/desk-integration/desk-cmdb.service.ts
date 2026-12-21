@@ -3,7 +3,7 @@ import { and, asc, eq, isNull } from "drizzle-orm";
 import { deskCmdbRequests, devices, organizations } from "../db/schema";
 import { CLOCK, type Clock, DB, type Db } from "../db/types";
 import { setDeviceCmdb } from "../devices/cmdb-links";
-import { isUniqueViolation } from "../devices/db-errors";
+import { isDeadlock, isUniqueViolation } from "../devices/db-errors";
 import { isOnline } from "../devices/views";
 import { applyCmdbSnapshot, type CmdbCard, type CmdbSnapshotResult } from "./cmdb-snapshot";
 import { lockEnabled, markExchange } from "./exchange";
@@ -90,7 +90,8 @@ export class DeskCmdbService {
         await setDeviceCmdb(tx, deviceId, link.cmdbItemId, { kind: "desk", deskEngineerId: link.by, requestId: link.requestId });
       });
     } catch (error) {
-      if (isUniqueViolation(error)) throw new ConflictException(CMDB_RACE);
+      // Одновременная привязка той же карточки или встречный обмен карточками — повторить.
+      if (isUniqueViolation(error) || isDeadlock(error)) throw new ConflictException(CMDB_RACE);
       throw error;
     }
     return { ok: true };
