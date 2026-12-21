@@ -4,7 +4,7 @@
 
 **Цель:** из заявки Service Desk одним нажатием открывается Remote с компьютерами клиента; сеанс привязан к заявке; после завершения сервер сам считает минуты и ставит итог в очередь для деска; сеанс без заявки можно привязать сразу или позже из журнала; переходник деска сообщает итог обратно.
 
-**Устройство:** в `remote-service` — поле `next` в пропуске входа, три новых поля сеанса (`desk_state`, `desk_error`, `bill_capped`), расчёт минут на сервере (вверх до 5, не больше 240), элементы очереди `session.finished` / `session.create_ticket` в `desk_outbox`, привязка `POST /api/sessions/:id/ticket` и итог от переходника `POST /api/integration/desk/sessions/:id/result`. В консоли — переход на `next` после входа, страница `/from-ticket`, окно сеанса с `?ticket=`, окно «Привязать к заявке» после завершения и в журнале, колонка заявки с состоянием итога. Сторона деска (кнопка, `next` в пропуске, ключи повторов, разбор очереди в `remote-bridge`) — отдельный план в репозитории деска.
+**Устройство:** в `remote-service` — поле `next` в пропуске входа (`/from-ticket?ticket=N`, клиент `&company=<uuid>` необязателен), четыре новых поля сеанса (`desk_state`, `desk_error`, `bill_capped`, `desk_attempt_id`), расчёт минут на сервере (вверх до 5, не меньше 5, не больше 240), элементы очереди `session.finished` / `session.create_ticket` в `desk_outbox` — у каждой постановки свой `attemptId` (он же хранится в сеансе как текущая попытка), привязка `POST /api/sessions/:id/ticket`, итог от переходника `POST /api/integration/desk/sessions/:id/result` (с `attemptId`; итог устаревшей попытки игнорируется), `source` учётки в `GET /api/auth/me`. Автозакрытие через 12 часов в деск само не отправляет — сеанс становится `failed` «Сеанс закрыт автоматически — проверьте время». Сеанс, который не начался (0 минут), привязать нельзя. В консоли — переход на `next` после входа, страница `/from-ticket`, окно сеанса с `?ticket=`, текст о списании по источнику учётки, окно «Привязать к заявке» после завершения и в журнале, колонка заявки с состоянием итога. Сторона деска (кнопка, `next` в пропуске, ключи повторов, разбор очереди в `remote-bridge`) — отдельный план в репозитории деска.
 
 **Стек:** NestJS 10, Drizzle 0.38, PostgreSQL (в тестах PGlite), Vitest + supertest; консоль — React 18 + Vite 5 + Vitest + Testing Library.
 
@@ -22,11 +22,11 @@
 ## Файлы
 
 **Сервис (`services/remote-service`):**
-- Изменить `src/auth/desk-ticket.ts` — поле `next` (проверка регулярным выражением), `src/auth/desk-login.service.ts`, `src/auth/auth.controller.ts` — `next` в ответе входа.
-- Изменить `src/db/schema/sessions.ts` — `desk_state`, `desk_error`, `bill_capped`; создать миграцию `drizzle/0008_desk_tickets.sql` + `drizzle/meta/0008_snapshot.json` + строка в `drizzle/meta/_journal.json` (генерируются).
+- Изменить `src/auth/desk-ticket.ts` — поле `next` (проверка регулярным выражением), `src/auth/desk-login.service.ts`, `src/auth/auth.controller.ts` — `next` в ответе входа; `src/auth/auth.service.ts` — `source` учётки в профиле (`GET /auth/me`).
+- Изменить `src/db/schema/sessions.ts` — `desk_state`, `desk_error`, `bill_capped`, `desk_attempt_id`; создать миграцию `drizzle/0008_desk_tickets.sql` + `drizzle/meta/0008_snapshot.json` + строка в `drizzle/meta/_journal.json` (генерируются).
 - Изменить `src/sessions/session-view.ts` — новые поля в ответе `Session`.
 - Создать `src/sessions/desk-billing.ts` — минуты к списанию, номер заявки из строки, состояние итога при завершении.
-- Создать `src/sessions/desk-handoff.ts` — факты сеанса для деска, элементы очереди.
+- Создать `src/sessions/desk-handoff.ts` — факты сеанса для деска, элементы очереди, постановка с новым `attemptId` (`queueForDesk`).
 - Изменить `src/sessions/sessions.service.ts` — завершение и автозакрытие считают минуты и ставят итог в очередь; `src/sessions/sessions.controller.ts` — тело `end` без `billMinutes`, новый маршрут привязки.
 - Создать `src/sessions/session-ticket.service.ts` — привязка к заявке; изменить `src/sessions/sessions.module.ts`.
 - Изменить `src/desk-integration/desk-sync.service.ts`, `src/desk-integration/desk-integration.controller.ts` — итог от переходника.
@@ -92,7 +92,11 @@ describe("поле next (куда перейти после входа)", () => 
 
   test("страница заявки с номером и uuid клиента — переносится как есть", () => {
     expect(nextOf(GOOD)).toBe(GOOD);
-    expect(nextOf(GOOD.toUpperCase().replace("/FROM-TICKET?TICKET=", "/from-ticket?ticket=").replace("&COMPANY=", "&company="))).not.toBeNull();
+    expect(nextOf(`/from-ticket?ticket=1024&company=${COMPANY.toUpperCase()}`)).not.toBeNull();
+  });
+
+  test("заявка без клиента — только номер, тоже допустимо", () => {
+    expect(nextOf("/from-ticket?ticket=1024")).toBe("/from-ticket?ticket=1024");
   });
 
   test.each([
@@ -104,6 +108,7 @@ describe("поле next (куда перейти после входа)", () => 
     ["номер не число", `/from-ticket?ticket=abc&company=${COMPANY}`],
     ["номер длиннее 9 цифр", `/from-ticket?ticket=1234567890&company=${COMPANY}`],
     ["клиент не uuid", "/from-ticket?ticket=1024&company=не-uuid"],
+    ["пустой клиент", "/from-ticket?ticket=1024&company="],
     ["параметры в другом порядке", `/from-ticket?company=${COMPANY}&ticket=1024`],
     ["число вместо строки", 42],
     ["объект", { path: GOOD }],
@@ -133,9 +138,9 @@ Expected: FAIL — в `claims` нет поля `next`.
 ```ts
 /**
  * Куда перейти после входа: только страница «Подключение по заявке» — номер заявки (до 9 цифр, не с нуля)
- * и uuid клиента в деске, ровно в этом порядке. Всё остальное игнорируется, вход ведёт на главную.
+ * и, если у заявки есть клиент, uuid клиента в деске — ровно в этом порядке. Всё остальное игнорируется, вход ведёт на главную.
  */
-export const DESK_NEXT = /^\/from-ticket\?ticket=[1-9]\d{0,8}&company=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const DESK_NEXT = /^\/from-ticket\?ticket=[1-9]\d{0,8}(?:&company=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/i;
 
 /** Допустимый `next` или null. Неверный `next` пропуск не портит — он просто не используется. */
 export function deskNext(value: unknown): string | null {
@@ -186,14 +191,22 @@ git commit -m "feat: поле next в пропуске входа из Service D
 
 ---
 
-### Задача 2: `next` в ответе входа через деск
+### Задача 2: `next` в ответе входа и источник учётки в профиле
 
 **Files:**
+- Modify: `services/remote-service/src/auth/auth.service.ts` (`CurrentEngineer`, `toCurrent` — поле `source`)
 - Modify: `services/remote-service/src/auth/desk-login.service.ts`
 - Modify: `services/remote-service/src/auth/auth.controller.ts`
-- Test: `services/remote-service/test/desk-login.e2e.test.ts`
+- Modify: `services/remote-service/test/fixtures.ts` (`addEngineer` возвращает `source`)
+- Test: `services/remote-service/test/desk-login.e2e.test.ts`, `services/remote-service/test/auth.e2e.test.ts`
 
 - [ ] **Шаг 1: написать падающие тесты**
+
+В `test/auth.e2e.test.ts` проверку `/api/auth/me` дополнить:
+
+```ts
+  expect(me.body.data).toMatchObject({ login: "petrov", name: "Пётр Петров", source: "own" });
+```
 
 В `test/desk-login.e2e.test.ts` внутрь `describe("вход через деск", …)` (после `beforeAll` с `enableDirectly`) добавить:
 
@@ -213,14 +226,50 @@ git commit -m "feat: поле next в пропуске входа из Service D
     const res = await deskLogin(ticket({ sub: "sd-next-3", email: "next-3@example.test" })).expect(200);
     expect(res.body.data.next).toBeNull();
   });
+
+  test("заявка без клиента — next только с номером", async () => {
+    const res = await deskLogin(ticket({ sub: "sd-next-4", email: "next-4@example.test", next: "/from-ticket?ticket=77" })).expect(200);
+    expect(res.body.data.next).toBe("/from-ticket?ticket=77");
+  });
+
+  test("профиль учётки из деска — source: service-desk (консоль по нему решает, писать ли «спишем в заявку»)", async () => {
+    const res = await deskLogin(ticket({ sub: "sd-src-1", email: "src-1@example.test" })).expect(200);
+    const cookie = String(res.headers["set-cookie"]?.[0] ?? "").split(";")[0];
+    const me = await request(h.app.getHttpServer()).get("/api/auth/me").set("Cookie", cookie).expect(200);
+    expect(me.body.data).toMatchObject({ login: "src-1@example.test", source: "service-desk" });
+  });
 ```
+
+(Если в файле нет `import request from "supertest"` или харнес называется иначе — взять так, как уже сделано в соседних тестах этого файла.)
 
 - [ ] **Шаг 2: убедиться, что тесты падают**
 
 Run: `cd services/remote-service && npx vitest run test/desk-login.e2e.test.ts`
-Expected: FAIL — в ответе нет поля `next`.
+Run: `cd services/remote-service && npx vitest run test/auth.e2e.test.ts`
+Expected: FAIL — в ответе нет полей `next` и `source`.
 
 - [ ] **Шаг 3: реализовать**
+
+В `src/auth/auth.service.ts`:
+
+```ts
+export interface CurrentEngineer {
+  readonly id: string;
+  readonly login: string;
+  readonly name: string;
+  readonly role: Role;
+  /** Откуда учётка: своя Remote или из Service Desk (время в заявку списывается только у второй). */
+  readonly source: "own" | "service-desk";
+}
+
+export function toCurrent(row: EngineerRow): CurrentEngineer {
+  return { id: row.id, login: row.login, name: row.name, role: row.role, source: row.source };
+}
+```
+
+`GET /auth/me` отдаёт `CurrentEngineer` как есть — поле `source` появится в ответе само (и в ответах входа).
+
+В `test/fixtures.ts` в `addEngineer` возврат: `return { id: row.id, login: row.login, name: row.name, role: row.role, source: row.source };` (то же — в `addDeskEngineer` из задачи 5). Остальные места, где `CurrentEngineer` собирается вручную, найдёт `npx tsc --noEmit` — добавить им `source: "own"`.
 
 В `src/auth/desk-login.service.ts`:
 
@@ -247,19 +296,21 @@ type Opened = { readonly ok: true; readonly token: string; readonly engineer: Cu
 
 - [ ] **Шаг 4: убедиться, что тесты проходят**
 
-Run: `cd services/remote-service && npx vitest run test/desk-login.e2e.test.ts src/auth`
-Expected: PASS.
+Run: `cd services/remote-service && npx vitest run test/desk-login.e2e.test.ts test/auth.e2e.test.ts src/auth && npx tsc --noEmit`
+Expected: PASS. Если старые тесты сравнивают учётку через `toEqual` — дописать им `source`.
 
 - [ ] **Шаг 5: коммит**
 
 ```bash
-git add services/remote-service/src/auth/desk-login.service.ts services/remote-service/src/auth/auth.controller.ts services/remote-service/test/desk-login.e2e.test.ts
-git commit -m "feat: вход через Service Desk возвращает адрес перехода next"
+git add services/remote-service/src/auth services/remote-service/test/desk-login.e2e.test.ts services/remote-service/test/auth.e2e.test.ts services/remote-service/test/fixtures.ts
+git commit -m "feat: адрес перехода next при входе из деска и источник учётки в профиле"
 ```
 
 ---
 
 ### Задача 3: поля сеанса для деска и миграция 0008
+
+`desk_attempt_id` в ответ `Session` не входит — это служебное поле переходника.
 
 **Files:**
 - Modify: `services/remote-service/src/db/schema/sessions.ts`
@@ -274,7 +325,7 @@ git commit -m "feat: вход через Service Desk возвращает ад�
 ```ts
 test("сеанс по умолчанию — через агента, без конца и без итога для деска", async () => {
   const [row] = await t.db.insert(remoteSessions).values({ deviceId, engineerId }).returning();
-  expect(row).toMatchObject({ kind: "agent", endedAt: null, billMinutes: null, quickCodeId: null, deskState: "none", deskError: null, billCapped: false });
+  expect(row).toMatchObject({ kind: "agent", endedAt: null, billMinutes: null, quickCodeId: null, deskState: "none", deskError: null, billCapped: false, deskAttemptId: null });
 });
 
 test("состояние итога — только из списка", async () => {
@@ -287,7 +338,7 @@ test("состояние итога — только из списка", async (
 ```ts
     // 0008: состояние итога для деска у сеанса.
     const [session] = await db.insert(schema.remoteSessions).values({ engineerId: deskEngineer.id }).returning();
-    expect(session).toMatchObject({ deskState: "none", deskError: null, billCapped: false });
+    expect(session).toMatchObject({ deskState: "none", deskError: null, billCapped: false, deskAttemptId: null });
     await expect(
       db.insert(schema.remoteSessions).values({ engineerId: deskEngineer.id, deskState: "lost" as never }),
     ).rejects.toThrow();
@@ -329,7 +380,14 @@ export const sessionDeskState = pgEnum("session_desk_state", DESK_STATES);
     deskError: text("desk_error"),
     /** Списано 240 минут из большего — «проверьте время». */
     billCapped: boolean("bill_capped").notNull().default(false),
+    /**
+     * Текущая попытка отправки в деск (attemptId последнего элемента очереди). Итог от переходника
+     * с другим attemptId — по устаревшей попытке, он игнорируется. Наружу не отдаётся.
+     */
+    deskAttemptId: uuid("desk_attempt_id"),
 ```
+
+(`uuid` — добавить в импорт из `drizzle-orm/pg-core`, если его там нет.)
 
 - [ ] **Шаг 4: поля в ответе `Session`**
 
@@ -364,7 +422,8 @@ Expected: создан `drizzle/0008_desk_tickets.sql` примерно тако
 CREATE TYPE "public"."session_desk_state" AS ENUM('none', 'queued', 'sent', 'failed', 'own_account');--> statement-breakpoint
 ALTER TABLE "remote_sessions" ADD COLUMN "desk_state" "session_desk_state" DEFAULT 'none' NOT NULL;--> statement-breakpoint
 ALTER TABLE "remote_sessions" ADD COLUMN "desk_error" text;--> statement-breakpoint
-ALTER TABLE "remote_sessions" ADD COLUMN "bill_capped" boolean DEFAULT false NOT NULL;
+ALTER TABLE "remote_sessions" ADD COLUMN "bill_capped" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "remote_sessions" ADD COLUMN "desk_attempt_id" uuid;
 ```
 
 Проверить в `drizzle/meta/_journal.json`: у записи `0008_desk_tickets` поле `when` строго больше `1797808643997` (запись `0007`), иначе мигратор молча её пропустит (урок из conventions.md, §10). Если меньше — поправить вручную на `1797808643998` или больше.
@@ -394,7 +453,7 @@ git commit -m "feat: состояние итога для деска у сеан
 `src/sessions/desk-billing.test.ts`:
 
 ```ts
-import { BILL_CAP_MIN, billFor, deskStateOnEnd, ticketNumberOf } from "./desk-billing";
+import { AUTO_CLOSED_ERROR, BILL_CAP_MIN, billFor, deskStateOnEnd, ticketNumberOf } from "./desk-billing";
 
 const START = new Date("2026-12-21T09:00:00Z");
 const after = (ms: number) => new Date(START.getTime() + ms);
@@ -441,14 +500,20 @@ describe("ticketNumberOf: номер заявки из строки", () => {
 
 describe("deskStateOnEnd: что делать с итогом при завершении", () => {
   test("учётка из деска и номер заявки — в очередь", () => {
-    expect(deskStateOnEnd("service-desk", 1024)).toBe("queued");
+    expect(deskStateOnEnd("service-desk", 1024, false)).toBe("queued");
   });
   test("учётка из деска без номера — ждёт привязки", () => {
-    expect(deskStateOnEnd("service-desk", null)).toBe("none");
+    expect(deskStateOnEnd("service-desk", null, false)).toBe("none");
   });
-  test("своя учётка Remote — не отправляем, с заявкой или без", () => {
-    expect(deskStateOnEnd("own", 1024)).toBe("own_account");
-    expect(deskStateOnEnd("own", null)).toBe("own_account");
+  test("своя учётка Remote — не отправляем, с заявкой или без, и при автозакрытии тоже", () => {
+    expect(deskStateOnEnd("own", 1024, false)).toBe("own_account");
+    expect(deskStateOnEnd("own", null, false)).toBe("own_account");
+    expect(deskStateOnEnd("own", 1024, true)).toBe("own_account");
+  });
+  test("автозакрытие через 12 часов — в деск само не уходит: failed, привязать вручную", () => {
+    expect(deskStateOnEnd("service-desk", 1024, true)).toBe("failed");
+    expect(deskStateOnEnd("service-desk", null, true)).toBe("failed");
+    expect(AUTO_CLOSED_ERROR).toBe("Сеанс закрыт автоматически — проверьте время");
   });
 });
 ```
@@ -492,9 +557,18 @@ export function ticketNumberOf(ticket: string | null): number | null {
   return match === null ? null : Number(match[1]);
 }
 
-/** Состояние итога сразу после завершения: учётка не из деска итог не шлёт; без номера — ждёт привязки. */
-export function deskStateOnEnd(source: "own" | "service-desk", ticketNumber: number | null): Extract<DeskState, "queued" | "none" | "own_account"> {
+/** Причина у автозакрытого сеанса: время неизвестно, в деск само не уходит (решение владельца 21.12.2026). */
+export const AUTO_CLOSED_ERROR = "Сеанс закрыт автоматически — проверьте время";
+
+type EndState = Extract<DeskState, "queued" | "none" | "own_account" | "failed">;
+
+/**
+ * Состояние итога сразу после завершения: учётка не из деска итог не шлёт; автозакрытие — failed
+ * (инженер проверит время и привяжет вручную); без номера — ждёт привязки; с номером — в очередь.
+ */
+export function deskStateOnEnd(source: "own" | "service-desk", ticketNumber: number | null, autoClosed: boolean): EndState {
   if (source === "own") return "own_account";
+  if (autoClosed) return "failed";
   return ticketNumber === null ? "none" : "queued";
 }
 ```
@@ -528,7 +602,7 @@ git commit -m "feat: расчёт минут к списанию и номер �
 /** Учётка из Service Desk (без пароля): externalId — id сотрудника в деске. */
 export async function addDeskEngineer(db: Db, login: string, name: string, externalId: string, role: Role = "engineer"): Promise<CurrentEngineer> {
   const [row] = await db.insert(engineers).values({ login, name, role, source: "service-desk", externalId }).returning();
-  return { id: row.id, login: row.login, name: row.name, role: row.role };
+  return { id: row.id, login: row.login, name: row.name, role: row.role, source: row.source };
 }
 
 /** Клиент из Service Desk: externalId — uuid клиента в деске. */
@@ -546,12 +620,13 @@ export async function addDeskOrganization(db: Db, name: string, externalId: stri
 import { createTestDb, type TestDb } from "../../test/db";
 import { addDeskEngineer, addDeskOrganization, addDevice, addEngineer, addOrganization } from "../../test/fixtures";
 import { deskOutbox, quickCodes, remoteSessions } from "../db/schema";
+import { eq } from "drizzle-orm";
 import {
   createTicketPayload,
-  enqueueDesk,
   finishedPayload,
   loadSessionFacts,
   ONE_TIME_DEVICE,
+  queueForDesk,
   SESSION_CREATE_TICKET,
   SESSION_FINISHED,
 } from "./desk-handoff";
@@ -657,14 +732,21 @@ describe("элементы очереди", () => {
     }
   });
 
-  test("enqueueDesk кладёт элемент в desk_outbox", async () => {
-    await enqueueDesk(t.db, SESSION_FINISHED, { sessionId: "x" });
-    await enqueueDesk(t.db, SESSION_CREATE_TICKET, { sessionId: "y" });
-    const rows = await t.db.select().from(deskOutbox);
-    expect(rows.map((r) => [r.kind, r.payload.sessionId, r.ackedAt])).toEqual([
-      ["session.finished", "x", null],
-      ["session.create_ticket", "y", null],
+  test("queueForDesk: элемент в desk_outbox с новым attemptId, попытка запомнена в сеансе", async () => {
+    const id = await endedSession({ deviceId: deskDevice, ticket: "1024" });
+    const facts = await loadSessionFacts(t.db, id);
+    if (facts === undefined) throw new Error("нет сеанса");
+    const first = await queueForDesk(t.db, id, SESSION_FINISHED, finishedPayload(facts, 1024));
+    const second = await queueForDesk(t.db, id, SESSION_CREATE_TICKET, createTicketPayload(facts));
+    expect(first).toMatch(/^[0-9a-f-]{36}$/);
+    expect(second).not.toBe(first);
+    const rows = (await t.db.select().from(deskOutbox)).filter((r) => r.payload.sessionId === id);
+    expect(rows.map((r) => [r.kind, r.payload.attemptId, r.ackedAt])).toEqual([
+      ["session.finished", first, null],
+      ["session.create_ticket", second, null],
     ]);
+    const [row] = await t.db.select().from(remoteSessions).where(eq(remoteSessions.id, id));
+    expect(row.deskAttemptId).toBe(second);
   });
 });
 ```
@@ -679,6 +761,7 @@ Expected: FAIL — модуля `./desk-handoff` нет.
 `src/sessions/desk-handoff.ts`:
 
 ```ts
+import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { type DeskState, deskOutbox, devices, engineers, organizations, quickCodes, remoteSessions } from "../db/schema";
 import type { DbOrTx } from "../db/types";
@@ -711,7 +794,10 @@ export interface SessionFacts {
   readonly companyId: string | null;
 }
 
-/** Элемент `session.finished` (type, а не interface: jsonb ждёт Record<string, unknown>). */
+/**
+ * Элемент `session.finished` без `attemptId` (его добавляет queueForDesk при постановке).
+ * type, а не interface: jsonb ждёт Record<string, unknown>.
+ */
 export type SessionFinishedPayload = {
   readonly sessionId: string;
   readonly ticketNumber: number;
@@ -790,9 +876,21 @@ export function createTicketPayload(facts: SessionFacts): SessionCreateTicketPay
   return { ...common(facts), companyId: facts.companyId };
 }
 
-/** Кладёт элемент в очередь для деска. Вызывать в той же транзакции, что меняет сеанс. */
-export async function enqueueDesk(db: DbOrTx, kind: DeskOutboxKind, payload: Record<string, unknown>): Promise<void> {
-  await db.insert(deskOutbox).values({ kind, payload });
+/**
+ * Ставит сеанс в очередь для деска: новый attemptId на каждую постановку (завершение или привязка),
+ * элемент в desk_outbox и текущая попытка в сеансе. Повторы одного элемента переходник шлёт с тем же
+ * attemptId (ключ повтора в деске — `remote:<attemptId>`). Вызывать в той же транзакции, что меняет сеанс.
+ */
+export async function queueForDesk(
+  db: DbOrTx,
+  sessionId: string,
+  kind: DeskOutboxKind,
+  payload: SessionFinishedPayload | SessionCreateTicketPayload,
+): Promise<string> {
+  const attemptId = randomUUID();
+  await db.insert(deskOutbox).values({ kind, payload: { ...payload, attemptId } });
+  await db.update(remoteSessions).set({ deskAttemptId: attemptId }).where(eq(remoteSessions.id, sessionId));
+  return attemptId;
 }
 ```
 
@@ -875,7 +973,7 @@ async function outboxFor(sessionId: string) {
 Внутрь `describe("конец сеанса", …)` добавить:
 
 ```ts
-  test("учётка из деска и номер заявки — session.finished в очереди, queued", async () => {
+  test("учётка из деска и номер заявки — session.finished с attemptId в очереди, queued", async () => {
     clock.set(START);
     const session = await service.start(deskWorker, { deviceId: workstation, ticket: "№1024" }, null);
     clock.advance(31 * 60 * 1000);
@@ -886,6 +984,7 @@ async function outboxFor(sessionId: string) {
         kind: "session.finished",
         payload: {
           sessionId: session.id,
+          attemptId: expect.stringMatching(/^[0-9a-f-]{36}$/),
           ticketNumber: 1024,
           deskEngineerId: "desk-emp-1",
           minutes: 35,
@@ -927,14 +1026,20 @@ async function outboxFor(sessionId: string) {
 В тест автозакрытия (тот, где проверяется `session.auto_closed`) — ничего не менять (там `toMatchObject` по `details: { engineerId }`); рядом добавить новый тест в тот же `describe`:
 
 ```ts
-  test("автозакрытие: 240 минут, «проверьте время», итог с заявкой — в очередь", async () => {
+  test("автозакрытие: 240 минут, «проверьте время», в деск само не уходит — failed с причиной", async () => {
     clock.set(START);
     const session = await service.start(deskWorker, { deviceId: workstation, ticket: "555" }, null);
     clock.advance(SESSION_AUTO_CLOSE_MS + HOUR);
     expect(await service.autoCloseStale()).toBeGreaterThanOrEqual(1);
     const [row] = await t.db.select().from(remoteSessions).where(eq(remoteSessions.id, session.id));
-    expect(row).toMatchObject({ billMinutes: 240, billCapped: true, deskState: "queued" });
-    expect(await outboxFor(session.id)).toMatchObject([{ kind: "session.finished", payload: { ticketNumber: 555, minutes: 240 } }]);
+    expect(row).toMatchObject({
+      billMinutes: 240,
+      billCapped: true,
+      deskState: "failed",
+      deskError: "Сеанс закрыт автоматически — проверьте время",
+      deskAttemptId: null,
+    });
+    expect(await outboxFor(session.id)).toEqual([]);
   });
 ```
 
@@ -950,8 +1055,8 @@ Expected: FAIL — `billMinutes` не считается, `deskState` остаё
 Импорты дополнить:
 
 ```ts
-import { billFor, deskStateOnEnd, ticketNumberOf } from "./desk-billing";
-import { enqueueDesk, finishedPayload, loadSessionFacts, SESSION_FINISHED } from "./desk-handoff";
+import { AUTO_CLOSED_ERROR, billFor, deskStateOnEnd, ticketNumberOf } from "./desk-billing";
+import { finishedPayload, loadSessionFacts, queueForDesk, SESSION_FINISHED } from "./desk-handoff";
 import type { DeskState } from "../db/schema";
 ```
 
@@ -975,7 +1080,7 @@ export interface FinishDetails {
 
 ```ts
     return this.db.transaction(async (tx) => {
-      const finished = await this.finishInTx(tx, id, this.clock.now(), input.note ?? null);
+      const finished = await this.finishInTx(tx, id, this.clock.now(), input.note ?? null, false);
       if (finished === null) throw new ConflictException("Сеанс уже закончен");
       await appendJournal(tx, {
         engineerId: engineer.id,
@@ -992,7 +1097,10 @@ export interface FinishDetails {
 Метод `autoCloseStale` заменить:
 
 ```ts
-  /** Закрывает незакрытые сеансы старше 12 часов (списание — как у обычного завершения). Возвращает, сколько закрыто. */
+  /**
+   * Закрывает незакрытые сеансы старше 12 часов: 240 минут и «проверьте время»; в деск само не уходит
+   * (failed с причиной AUTO_CLOSED_ERROR — инженер привяжет вручную). Возвращает, сколько закрыто.
+   */
   async autoCloseStale(): Promise<number> {
     const now = this.clock.now();
     const border = new Date(now.getTime() - SESSION_AUTO_CLOSE_MS);
@@ -1003,7 +1111,7 @@ export interface FinishDetails {
         .where(and(isNull(remoteSessions.endedAt), lt(remoteSessions.startedAt, border)));
       let closed = 0;
       for (const session of stale) {
-        const finished = await this.finishInTx(tx, session.id, now, null);
+        const finished = await this.finishInTx(tx, session.id, now, null, true);
         if (finished === null) continue;
         closed += 1;
         await appendJournal(tx, {
@@ -1024,10 +1132,10 @@ export interface FinishDetails {
 ```ts
   /**
    * Закрывает открытый сеанс в транзакции: минуты по длительности, итог для деска — в очередь
-   * (учётка из деска и номер заявки) или пометка own_account. null — сеанс уже закрыт.
+   * (учётка из деска и номер заявки), own_account или, при автозакрытии, failed. null — сеанс уже закрыт.
    * Строка блокируется (FOR UPDATE): параллельное завершение получит null, а не двойной итог.
    */
-  private async finishInTx(tx: DbOrTx, id: string, endedAt: Date, note: string | null): Promise<FinishDetails | null> {
+  private async finishInTx(tx: DbOrTx, id: string, endedAt: Date, note: string | null, autoClosed: boolean): Promise<FinishDetails | null> {
     const [open] = await tx
       .select({ startedAt: remoteSessions.startedAt })
       .from(remoteSessions)
@@ -1044,12 +1152,17 @@ export interface FinishDetails {
     const facts = await loadSessionFacts(tx, id);
     if (facts === undefined) throw new Error(`Сеанс ${id} пропал во время завершения`);
     const ticketNumber = ticketNumberOf(facts.ticket);
-    const deskState = deskStateOnEnd(facts.engineerSource, ticketNumber);
+    const deskState = deskStateOnEnd(facts.engineerSource, ticketNumber, autoClosed);
     if (deskState === "queued" && ticketNumber !== null) {
-      await enqueueDesk(tx, SESSION_FINISHED, finishedPayload(facts, ticketNumber));
+      await queueForDesk(tx, id, SESSION_FINISHED, finishedPayload(facts, ticketNumber));
     }
-    if (deskState !== "none") await tx.update(remoteSessions).set({ deskState }).where(eq(remoteSessions.id, id));
-    return { billMinutes: bill.minutes, billCapped: bill.capped, deskState };
+    // Автозакрытие: время неизвестно — помечаем «проверьте время» даже если вышло ровно 240.
+    const billCapped = bill.capped || autoClosed;
+    const deskError = deskState === "failed" ? AUTO_CLOSED_ERROR : null;
+    if (deskState !== "none" || billCapped !== bill.capped) {
+      await tx.update(remoteSessions).set({ deskState, deskError, billCapped }).where(eq(remoteSessions.id, id));
+    }
+    return { billMinutes: bill.minutes, billCapped, deskState };
   }
 ```
 
@@ -1172,7 +1285,9 @@ beforeAll(async () => {
 });
 afterAll(() => t.close());
 
-async function session(values: { engineerId?: string; deskState?: DeskState; endedAt?: Date | null; deskError?: string } = {}): Promise<string> {
+async function session(
+  values: { engineerId?: string; deskState?: DeskState; endedAt?: Date | null; deskError?: string; billMinutes?: number } = {},
+): Promise<string> {
   const [row] = await t.db
     .insert(remoteSessions)
     .values({ engineerId: emp.id, deviceId: device, startedAt: STARTED, endedAt: ENDED, billMinutes: 20, ...values })
@@ -1194,6 +1309,8 @@ describe("привязка к существующей заявке", () => {
         payload: expect.objectContaining({ sessionId: id, ticketNumber: 1024, deskEngineerId: "desk-emp-1", minutes: 20, device: "БУХ-03" }),
       },
     ]);
+    const [row] = await t.db.select().from(remoteSessions).where(eq(remoteSessions.id, id));
+    expect(row.deskAttemptId).toBe((await outboxFor(id))[0].payload.attemptId);
     expect(await lastJournal()).toMatchObject({
       action: "session.ticket_bound",
       engineerId: emp.id,
@@ -1204,9 +1321,17 @@ describe("привязка к существующей заявке", () => {
     });
   });
 
-  test("после отказа деска (failed) можно привязать заново — причина стирается", async () => {
+  test("после отказа деска (failed) можно привязать заново — причина стирается, попытка новая", async () => {
     const id = await session({ deskState: "failed", deskError: "Заявка не найдена" });
+    await t.db.update(remoteSessions).set({ deskAttemptId: "00000000-0000-4000-8000-0000000000aa" }).where(eq(remoteSessions.id, id));
     expect(await service.bind(emp, id, { ticket: 77 }, null)).toMatchObject({ deskState: "queued", deskError: null, ticket: "77" });
+    const [row] = await t.db.select().from(remoteSessions).where(eq(remoteSessions.id, id));
+    expect(row.deskAttemptId).not.toBe("00000000-0000-4000-8000-0000000000aa");
+  });
+
+  test("автозакрытый сеанс (failed «проверьте время») привязывается вручную", async () => {
+    const id = await session({ deskState: "failed", deskError: "Сеанс закрыт автоматически — проверьте время", billMinutes: 240 });
+    expect(await service.bind(emp, id, { ticket: 9 }, null)).toMatchObject({ deskState: "queued", deskError: null });
   });
 
   test("администратор привязывает чужой сеанс — итог от имени того, кто вёл", async () => {
@@ -1236,6 +1361,12 @@ describe("отказы", () => {
 
   test("чужой сеанс инженер не привязывает — 403", async () => {
     await expect(service.bind(colleague, await session(), { ticket: 1 }, null)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  test("сеанс не начался (отказ клиента, 0 минут) — 409, очередь не трогается", async () => {
+    const id = await session({ billMinutes: 0 });
+    await expect(service.bind(emp, id, { ticket: 1 }, null)).rejects.toThrow(/не начался/);
+    expect(await outboxFor(id)).toEqual([]);
   });
 
   test("сеанс ещё идёт — 409", async () => {
@@ -1286,12 +1417,12 @@ import { DB, type Db } from "../db/types";
 import { appendJournal } from "../journal/journal";
 import {
   createTicketPayload,
-  enqueueDesk,
   finishedPayload,
+  loadSessionFacts,
+  queueForDesk,
   SESSION_CREATE_TICKET,
   SESSION_FINISHED,
   type SessionFacts,
-  loadSessionFacts,
 } from "./desk-handoff";
 import { type SessionView, selectSession } from "./session-view";
 
@@ -1307,6 +1438,8 @@ export function assertCanBind(engineer: CurrentEngineer, facts: SessionFacts): v
     throw new ForbiddenException("Привязать сеанс к заявке может только тот, кто его вёл, или администратор");
   }
   if (facts.endedAt === null) throw new ConflictException("Сеанс ещё идёт — привязать его можно после завершения");
+  // Отказ клиента закрывает сеанс с 0 минут: подключения не было, списывать нечего.
+  if (facts.billMinutes === 0) throw new ConflictException("Сеанс не начался — привязывать к заявке нечего");
   if (!BINDABLE.includes(facts.deskState)) throw new ConflictException("Сеанс уже привязан к заявке");
   if (facts.engineerSource !== "service-desk") {
     throw new ConflictException("Учётка инженера не из Service Desk — время в заявку не списать");
@@ -1327,10 +1460,11 @@ export class SessionTicketService {
       assertCanBind(engineer, facts);
 
       if ("ticket" in target) {
-        await enqueueDesk(tx, SESSION_FINISHED, finishedPayload(facts, target.ticket));
+        await queueForDesk(tx, id, SESSION_FINISHED, finishedPayload(facts, target.ticket));
         await tx.update(remoteSessions).set({ deskState: "queued", deskError: null, ticket: String(target.ticket) }).where(eq(remoteSessions.id, id));
       } else {
-        await enqueueDesk(tx, SESSION_CREATE_TICKET, createTicketPayload(facts));
+        // companyId может быть null — деск создаст заявку без клиента.
+        await queueForDesk(tx, id, SESSION_CREATE_TICKET, createTicketPayload(facts));
         await tx.update(remoteSessions).set({ deskState: "queued", deskError: null }).where(eq(remoteSessions.id, id));
       }
       await appendJournal(tx, {
@@ -1434,10 +1568,13 @@ beforeAll(async () => {
 });
 afterAll(() => t.close());
 
+const ATTEMPT = "00000000-0000-4000-8000-0000000000a1";
+const OLD_ATTEMPT = "00000000-0000-4000-8000-0000000000a0";
+
 async function session(deskState: DeskState, ticket: string | null = null): Promise<string> {
   const [row] = await t.db
     .insert(remoteSessions)
-    .values({ engineerId, startedAt: NOW, endedAt: NOW, billMinutes: 5, deskState, ticket })
+    .values({ engineerId, startedAt: NOW, endedAt: NOW, billMinutes: 5, deskState, ticket, deskAttemptId: ATTEMPT })
     .returning({ id: remoteSessions.id });
   return row.id;
 }
@@ -1446,14 +1583,14 @@ const lastJournal = async () => (await t.db.select().from(journal).orderBy(desc(
 
 test("успех: sent, номер заявки записан (в том числе новой), журнал, отметка связи", async () => {
   const id = await session("queued");
-  expect(await sync.sessionResult(id, { ok: true, ticketNumber: 2048 })).toEqual({ deskState: "sent" });
+  expect(await sync.sessionResult(id, { attemptId: ATTEMPT, ok: true, ticketNumber: 2048 })).toEqual({ deskState: "sent" });
   expect(await row(id)).toMatchObject({ deskState: "sent", ticket: "2048", deskError: null });
   expect(await lastJournal()).toMatchObject({
     action: "session.desk_result",
     engineerId: null,
     targetType: "session",
     targetId: id,
-    details: { ok: true, ticketNumber: 2048 },
+    details: { attemptId: ATTEMPT, ok: true, ticketNumber: 2048 },
   });
   const [state] = await t.db.select().from(integrationState);
   expect(state.lastExchangeAt).toEqual(NOW);
@@ -1461,32 +1598,43 @@ test("успех: sent, номер заявки записан (в том чис
 
 test("отказ: failed и причина", async () => {
   const id = await session("queued", "1024");
-  expect(await sync.sessionResult(id, { ok: false, error: "Заявка №1024 закрыта" })).toEqual({ deskState: "failed" });
+  expect(await sync.sessionResult(id, { attemptId: ATTEMPT, ok: false, error: "Заявка №1024 закрыта" })).toEqual({ deskState: "failed" });
   expect(await row(id)).toMatchObject({ deskState: "failed", deskError: "Заявка №1024 закрыта", ticket: "1024" });
-  expect((await lastJournal()).details).toEqual({ ok: false, error: "Заявка №1024 закрыта" });
+  expect((await lastJournal()).details).toEqual({ attemptId: ATTEMPT, ok: false, error: "Заявка №1024 закрыта" });
 });
 
-test("повтор того же итога (переходник не успел подтвердить) — 200 без новой записи в журнале", async () => {
+test("повтор того же итога той же попытки — 200 без изменений и без новой записи в журнале", async () => {
   const id = await session("queued");
-  await sync.sessionResult(id, { ok: true, ticketNumber: 1 });
+  await sync.sessionResult(id, { attemptId: ATTEMPT, ok: true, ticketNumber: 1 });
   const before = (await lastJournal()).id;
-  expect(await sync.sessionResult(id, { ok: true, ticketNumber: 1 })).toEqual({ deskState: "sent" });
+  expect(await sync.sessionResult(id, { attemptId: ATTEMPT, ok: true, ticketNumber: 1 })).toEqual({ deskState: "sent" });
   expect((await lastJournal()).id).toBe(before);
 });
 
-test.each<[DeskState, boolean]>([
-  ["none", true],
-  ["own_account", true],
-  ["sent", false],
-  ["failed", true],
-])("сеанс в состоянии %s не ждёт такого итога — 409", async (deskState, ok) => {
+test("противоположный итог той же попытки — 409", async () => {
+  const sent = await session("sent");
+  await expect(sync.sessionResult(sent, { attemptId: ATTEMPT, ok: false, error: "x" })).rejects.toBeInstanceOf(ConflictException);
+  const failed = await session("failed");
+  await expect(sync.sessionResult(failed, { attemptId: ATTEMPT, ok: true, ticketNumber: 1 })).rejects.toBeInstanceOf(ConflictException);
+});
+
+test("итог устаревшей попытки (сеанс уже перепривязан) — 200, состояние не меняется", async () => {
+  const id = await session("queued");
+  const before = (await lastJournal())?.id;
+  expect(await sync.sessionResult(id, { attemptId: OLD_ATTEMPT, ok: false, error: "старый отказ" })).toEqual({ deskState: "queued" });
+  expect(await row(id)).toMatchObject({ deskState: "queued", deskError: null });
+  expect((await lastJournal())?.id).toBe(before);
+});
+
+test.each<DeskState>(["none", "own_account"])("сеанс в состоянии %s итога не ждёт — 409", async (deskState) => {
   const id = await session(deskState);
-  const result = ok ? ({ ok: true, ticketNumber: 1 } as const) : ({ ok: false, error: "x" } as const);
-  await expect(sync.sessionResult(id, result)).rejects.toBeInstanceOf(ConflictException);
+  await expect(sync.sessionResult(id, { attemptId: ATTEMPT, ok: true, ticketNumber: 1 })).rejects.toBeInstanceOf(ConflictException);
 });
 
 test("неизвестный сеанс — 404", async () => {
-  await expect(sync.sessionResult("00000000-0000-4000-8000-000000000000", { ok: true, ticketNumber: 1 })).rejects.toBeInstanceOf(NotFoundException);
+  await expect(
+    sync.sessionResult("00000000-0000-4000-8000-000000000000", { attemptId: ATTEMPT, ok: true, ticketNumber: 1 }),
+  ).rejects.toBeInstanceOf(NotFoundException);
 });
 ```
 
@@ -1503,14 +1651,17 @@ Expected: FAIL — `sync.sessionResult is not a function`.
 
 ```ts
 import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { deskOutbox, integrationState, organizations, remoteSessions } from "../db/schema";
+import { type DeskState, deskOutbox, integrationState, organizations, remoteSessions } from "../db/schema";
 ```
 
 После `export interface OutboxItem { … }`:
 
 ```ts
-/** Итог переходника по элементу очереди сеанса. */
-export type DeskResult = { readonly ok: true; readonly ticketNumber: number } | { readonly ok: false; readonly error: string };
+/** Итог переходника по элементу очереди сеанса; attemptId — из элемента очереди. */
+export type DeskResult = { readonly attemptId: string } & (
+  | { readonly ok: true; readonly ticketNumber: number }
+  | { readonly ok: false; readonly error: string }
+);
 ```
 
 Метод в класс (после `ack`):
@@ -1518,20 +1669,22 @@ export type DeskResult = { readonly ok: true; readonly ticketNumber: number } | 
 ```ts
   /**
    * Итог по сеансу от переходника: sent и номер заявки (в том числе новой) или failed с причиной.
-   * Ждущий итога сеанс — queued; повтор того же итога — без изменений; иначе 409.
+   * Итог устаревшей попытки (сеанс уже перепривязан) — 200 без изменений. Для текущей попытки:
+   * queued → итог; тот же итог повторно — без изменений; противоположный или сеанс не ждёт итога — 409.
    */
-  async sessionResult(id: string, result: DeskResult): Promise<{ deskState: "sent" | "failed" }> {
+  async sessionResult(id: string, result: DeskResult): Promise<{ deskState: DeskState }> {
     await this.touch();
     const target = result.ok ? "sent" : "failed";
     return this.db.transaction(async (tx) => {
       const [row] = await tx
-        .select({ deskState: remoteSessions.deskState })
+        .select({ deskState: remoteSessions.deskState, attemptId: remoteSessions.deskAttemptId })
         .from(remoteSessions)
         .where(eq(remoteSessions.id, id))
         .for("update");
       if (row === undefined) throw new NotFoundException("Сеанс не найден");
+      if (row.attemptId !== result.attemptId) return { deskState: row.deskState };
       if (row.deskState === target) return { deskState: target };
-      if (row.deskState !== "queued") throw new ConflictException("Сеанс не ждёт итога из Service Desk");
+      if (row.deskState !== "queued") throw new ConflictException("Сеанс не ждёт такого итога из Service Desk");
       await tx
         .update(remoteSessions)
         .set(result.ok ? { deskState: "sent", ticket: String(result.ticketNumber), deskError: null } : { deskState: "failed", deskError: result.error })
@@ -1541,7 +1694,9 @@ export type DeskResult = { readonly ok: true; readonly ticketNumber: number } | 
         action: "session.desk_result",
         targetType: "session",
         targetId: id,
-        details: result.ok ? { ok: true, ticketNumber: result.ticketNumber } : { ok: false, error: result.error },
+        details: result.ok
+          ? { attemptId: result.attemptId, ok: true, ticketNumber: result.ticketNumber }
+          : { attemptId: result.attemptId, ok: false, error: result.error },
       });
       return { deskState: target };
     });
@@ -1558,9 +1713,11 @@ import { uuidParam } from "../common/query";
 
 /** Причина отказа деска: до 300 знаков (длиннее — обрезаем, чтобы не застрял элемент очереди). */
 const DESK_ERROR_MAX = 300;
+const attemptId = z.string().uuid();
 const sessionResult = z.discriminatedUnion("ok", [
-  z.object({ ok: z.literal(true), ticketNumber: z.number().int().min(1).max(999_999_999) }),
+  z.object({ attemptId, ok: z.literal(true), ticketNumber: z.number().int().min(1).max(999_999_999) }),
   z.object({
+    attemptId,
     ok: z.literal(false),
     error: z.string().trim().min(1, "не может быть пустой").max(2000).transform((text) => text.slice(0, DESK_ERROR_MAX)),
   }),
@@ -1676,7 +1833,10 @@ export async function startApp(
 `test/desk-tickets.e2e.test.ts`:
 
 ```ts
+import { eq } from "drizzle-orm";
 import request from "supertest";
+import { remoteSessions } from "../src/db/schema";
+import { SessionsService } from "../src/sessions/sessions.service";
 import { addDevice, addDeskOrganization, testClock } from "./fixtures";
 import { deskClient, enableDirectly, type Harness, HASH, NOW, startApp } from "./desk-harness";
 import { claimsAt, PUBLIC_KEY_B64, signTicket } from "./desk-ticket-helper";
@@ -1721,10 +1881,11 @@ test("сеанс по заявке: минуты, очередь, итог «о�
     kind: "session.finished",
     payload: { sessionId: id, ticketNumber: 1024, deskEngineerId: "desk-emp-1", minutes: 35, device: "БУХ-03", note: "Готово" },
   });
+  const attemptId = item.payload.attemptId as string;
 
-  await desk.post(`/api/integration/desk/sessions/${id}/result`, { ok: true, ticketNumber: 1024 }).expect(200);
-  await desk.post(`/api/integration/desk/sessions/${id}/result`, { ok: true, ticketNumber: 1024 }).expect(200);
-  await desk.post(`/api/integration/desk/sessions/${id}/result`, { ok: false, error: "поздний отказ" }).expect(409);
+  await desk.post(`/api/integration/desk/sessions/${id}/result`, { attemptId, ok: true, ticketNumber: 1024 }).expect(200);
+  await desk.post(`/api/integration/desk/sessions/${id}/result`, { attemptId, ok: true, ticketNumber: 1024 }).expect(200);
+  await desk.post(`/api/integration/desk/sessions/${id}/result`, { attemptId, ok: false, error: "поздний отказ" }).expect(409);
   await desk.post("/api/integration/desk/outbox/ack", { ids: [item.id] }).expect(200);
 
   const list = await asEngineer.get(`/api/sessions?deviceId=${deviceId}&limit=10`).expect(200);
@@ -1743,7 +1904,7 @@ test("сеанс без заявки: ждёт привязки → «созда
   expect(item).toMatchObject({ kind: "session.create_ticket", payload: { companyId: COMPANY, deskEngineerId: "desk-emp-1" } });
 
   await asEngineer.post(`/api/sessions/${id}/ticket`, { ticket: 5 }).expect(409);
-  await desk.post(`/api/integration/desk/sessions/${id}/result`, { ok: true, ticketNumber: 2048 }).expect(200);
+  await desk.post(`/api/integration/desk/sessions/${id}/result`, { attemptId: item.payload.attemptId, ok: true, ticketNumber: 2048 }).expect(200);
   const list = await asEngineer.get(`/api/sessions?deviceId=${deviceId}&limit=10`).expect(200);
   expect(list.body.data.find((s: { id: string }) => s.id === id)).toMatchObject({ deskState: "sent", ticket: "2048" });
 });
@@ -1752,12 +1913,42 @@ test("отказ деска → привязка к другому номеру 
   const { body } = await asEngineer.post("/api/sessions", { deviceId, ticket: "999" }).expect(201);
   const id = body.data.id as string;
   await asEngineer.post(`/api/sessions/${id}/end`).expect(200);
-  await desk.post(`/api/integration/desk/sessions/${id}/result`, { ok: false, error: "Заявка №999 не найдена" }).expect(200);
+  const [first] = await pendingFor(id);
+  const oldAttempt = first.payload.attemptId as string;
+  await desk.post(`/api/integration/desk/sessions/${id}/result`, { attemptId: oldAttempt, ok: false, error: "Заявка №999 не найдена" }).expect(200);
   const failed = await asEngineer.get(`/api/sessions?deviceId=${deviceId}&limit=10`).expect(200);
   expect(failed.body.data.find((s: { id: string }) => s.id === id)).toMatchObject({ deskState: "failed", deskError: "Заявка №999 не найдена" });
 
   const rebound = await asEngineer.post(`/api/sessions/${id}/ticket`, { ticket: 1000 }).expect(200);
   expect(rebound.body.data).toMatchObject({ deskState: "queued", ticket: "1000", deskError: null });
+  const [, second] = await pendingFor(id);
+  expect(second.payload.attemptId).not.toBe(oldAttempt);
+
+  // Запоздавший повтор старой попытки не ломает новую.
+  await desk.post(`/api/integration/desk/sessions/${id}/result`, { attemptId: oldAttempt, ok: false, error: "Заявка №999 не найдена" }).expect(200);
+  const still = await asEngineer.get(`/api/sessions?deviceId=${deviceId}&limit=10`).expect(200);
+  expect(still.body.data.find((s: { id: string }) => s.id === id)).toMatchObject({ deskState: "queued", deskError: null });
+});
+
+test("автозакрытый сеанс в деск сам не уходит; сеанс без подключения не привязывается", async () => {
+  const { body } = await asEngineer.post("/api/sessions", { deviceId, ticket: "321" }).expect(201);
+  const id = body.data.id as string;
+  clock.advance(13 * 60 * 60 * 1000);
+  await h.app.get(SessionsService).autoCloseStale();
+  expect(await pendingFor(id)).toEqual([]);
+  const list = await asEngineer.get(`/api/sessions?deviceId=${deviceId}&limit=10`).expect(200);
+  expect(list.body.data.find((s: { id: string }) => s.id === id)).toMatchObject({
+    deskState: "failed",
+    deskError: "Сеанс закрыт автоматически — проверьте время",
+    billMinutes: 240,
+    billCapped: true,
+  });
+  await asEngineer.post(`/api/sessions/${id}/ticket`, { ticket: 321 }).expect(200);
+
+  // Отказ клиента: сеанс закрыт с 0 минут (как делает наблюдатель согласия).
+  const denied = (await asEngineer.post("/api/sessions", { deviceId }).expect(201)).body.data.id as string;
+  await h.t.db.update(remoteSessions).set({ endedAt: clock.now(), billMinutes: 0 }).where(eq(remoteSessions.id, denied));
+  await asEngineer.post(`/api/sessions/${denied}/ticket`, { create: true }).expect(409);
 });
 
 test("кривые запросы — 400, без ключа — 401, неизвестный сеанс — 404", async () => {
@@ -1766,10 +1957,13 @@ test("кривые запросы — 400, без ключа — 401, неизв
   await asEngineer.post(`/api/sessions/${id}/ticket`, {}).expect(400);
   await asEngineer.post(`/api/sessions/${id}/ticket`, { ticket: 1, create: true }).expect(400);
   await asEngineer.post(`/api/sessions/${id}/ticket`, { ticket: 1 }).expect(404);
-  await desk.post(`/api/integration/desk/sessions/${id}/result`, { ok: true }).expect(400);
-  await desk.post(`/api/integration/desk/sessions/не-uuid/result`, { ok: true, ticketNumber: 1 }).expect(400);
-  await desk.post(`/api/integration/desk/sessions/${id}/result`, { ok: true, ticketNumber: 1 }).expect(404);
-  await request(server()).post(`/api/integration/desk/sessions/${id}/result`).send({ ok: true, ticketNumber: 1 }).expect(401);
+  const attemptId = "00000000-0000-4000-8000-0000000000a1";
+  await desk.post(`/api/integration/desk/sessions/${id}/result`, { attemptId, ok: true }).expect(400);
+  await desk.post(`/api/integration/desk/sessions/${id}/result`, { ok: true, ticketNumber: 1 }).expect(400);
+  await desk.post(`/api/integration/desk/sessions/${id}/result`, { attemptId: "не-uuid", ok: true, ticketNumber: 1 }).expect(400);
+  await desk.post(`/api/integration/desk/sessions/не-uuid/result`, { attemptId, ok: true, ticketNumber: 1 }).expect(400);
+  await desk.post(`/api/integration/desk/sessions/${id}/result`, { attemptId, ok: true, ticketNumber: 1 }).expect(404);
+  await request(server()).post(`/api/integration/desk/sessions/${id}/result`).send({ attemptId, ok: true, ticketNumber: 1 }).expect(401);
 });
 ```
 
@@ -1810,7 +2004,10 @@ describe("deskNextPath: куда перейти после входа через
   it("страница заявки — как есть", () => {
     expect(deskNextPath(GOOD)).toBe(GOOD);
   });
-  it.each([[undefined], [null], [""], ["/devices"], ["https://evil.example.test/"], ["//evil.example.test"], [`${GOOD}&x=1`], [42]])(
+  it("заявка без клиента — тоже страница заявки", () => {
+    expect(deskNextPath("/from-ticket?ticket=1024")).toBe("/from-ticket?ticket=1024");
+  });
+  it.each([[undefined], [null], [""], ["/devices"], ["https://evil.example.test/"], ["//evil.example.test"], [`${GOOD}&x=1`], ["/from-ticket?ticket=1024&company="], [42]])(
     "иначе — на главную (%s)",
     (value) => {
       expect(deskNextPath(value)).toBe("/");
@@ -1867,7 +2064,7 @@ Expected: FAIL — `deskNextPath` не экспортируется, `next` те
 
 ```ts
 /** Куда можно перейти после входа через Service Desk: только «Подключение по заявке» (как проверяет сервис). */
-const DESK_NEXT = /^\/from-ticket\?ticket=[1-9]\d{0,8}&company=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DESK_NEXT = /^\/from-ticket\?ticket=[1-9]\d{0,8}(?:&company=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/i;
 
 /** Адрес из ответа входа или главная. Проверяем ещё раз: консоль не верит ответу на слово. */
 export function deskNextPath(next: unknown): string {
@@ -2340,11 +2537,11 @@ git commit -m "feat: состояние итога для деска в журн
 
 ---
 
-### Задача 15: завершение сеанса — минуты считает сервис
+### Задача 15: завершение сеанса — минуты считает сервис, текст по источнику учётки
 
 **Files:**
-- Modify: `apps/web/src/api/types.ts`, `apps/web/src/api/httpApi.ts`, `apps/web/src/api/mockApi.ts`, `apps/web/src/domain/liveSession.ts`, `apps/web/src/pages/session/SidePanel.tsx`, `apps/web/src/pages/session/SessionWindowPage.tsx`
-- Test: `apps/web/src/domain/liveSession.test.ts`, `apps/web/src/api/httpApi.test.ts`, `apps/web/src/pages/screens.test.tsx`
+- Modify: `apps/web/src/api/types.ts`, `apps/web/src/api/serverTypes.ts`, `apps/web/src/api/httpMappers.ts`, `apps/web/src/api/httpApi.ts`, `apps/web/src/api/mockApi.ts`, `apps/web/src/api/mock/directory.ts`, `apps/web/src/domain/liveSession.ts`, `apps/web/src/pages/session/SidePanel.tsx`, `apps/web/src/pages/session/SessionWindowPage.tsx`
+- Test: `apps/web/src/domain/liveSession.test.ts`, `apps/web/src/api/httpApi.test.ts`, `apps/web/src/api/httpMappers.test.ts`, `apps/web/src/pages/screens.test.tsx`
 
 - [ ] **Шаг 1: написать падающие тесты**
 
@@ -2354,6 +2551,31 @@ git commit -m "feat: состояние итога для деска в журн
     // Как в сервисе: больше 240 минут не списываем.
     expect(billableMinutes(5 * 60 * 60 * 1000)).toBe(240);
 ```
+
+и новый тест (импорт `billingText`, `NOT_BILLED` из `./liveSession`):
+
+```ts
+describe("billingText: что будет со временем после сеанса", () => {
+  it("учётка из Service Desk — спишем в заявку", () => {
+    expect(billingText("service-desk", 15)).toBe("спишем 15 мин в заявку");
+  });
+  it("своя учётка Remote — время не будет списано", () => {
+    expect(billingText("own", 15)).toBe(NOT_BILLED);
+    expect(NOT_BILLED).toBe("время не будет списано: учётка не из Service Desk");
+  });
+});
+```
+
+`src/api/httpMappers.test.ts` — в тест `toProfile` (или новый рядом):
+
+```ts
+  it("профиль несёт источник учётки; старый сервис без source — своя учётка", () => {
+    expect(toProfile({ id: "e1", login: "ivan", name: "Иван Демо", role: "senior", source: "service-desk" }).source).toBe("service-desk");
+    expect(toProfile({ id: "e1", login: "ivan", name: "Иван Демо", role: "senior" } as never).source).toBe("own");
+  });
+```
+
+`src/api/httpApi.test.ts` — у константы `ME` добавить `source: "own"`.
 
 `src/api/httpApi.test.ts`, тест «starts a session when the window opens and ends it with minutes and a note» заменить конец:
 
@@ -2388,7 +2610,24 @@ Run: `cd apps/web && sed -i 's/{ attachSummary: false, resolveTicket: false, not
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Завершить" }));
     expect(await screen.findByText("Журнал открыт")).toBeInTheDocument();
   });
+
+  it("своя учётка Remote — честно пишем, что время не будет списано", async () => {
+    const user = userEvent.setup();
+    const api = createMockApi(() => FIXED_NOW);
+    const own = { ...(await api.getProfile()), source: "own" as const };
+    vi.spyOn(api, "getProfile").mockResolvedValue(own);
+    vi.spyOn(api, "login").mockResolvedValue(own);
+    renderSession("/session/730%20118%20442", api);
+    await screen.findByRole("heading", { name: /SRV-1C/ });
+    await user.click(screen.getByRole("button", { name: "Показать панель справа" }));
+    expect(screen.getByText(/время не будет списано: учётка не из Service Desk/)).toBeInTheDocument();
+    expect(screen.queryByText(/спишем \d+ мин в заявку/i)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Завершить сеанс" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Время не будет списано: учётка не из Service Desk");
+  });
 ```
+
+(Профиль в тестах берётся тем же путём, что и в `renderSession`; если он приходит не через `getProfile`/`login` — подменить тот метод, через который `AuthProvider` получает профиль.)
 
 - [ ] **Шаг 2: убедиться, что тесты падают**
 
@@ -2397,9 +2636,33 @@ Expected: FAIL.
 
 - [ ] **Шаг 3: реализовать**
 
+Профиль — источник учётки:
+
+- `src/api/types.ts`, `interface Profile` — поле `readonly source: "own" | "service-desk";` (откуда учётка: от этого зависит, спишется ли время в заявку).
+- `src/api/serverTypes.ts`, `ServerEngineer` — `readonly source?: "own" | "service-desk";` (старый сервис поля не отдаёт).
+- `src/api/httpMappers.ts`:
+
+```ts
+export function toProfile({ name, login, role, source }: ServerEngineer): Profile {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  const initials = words.slice(0, 2).map((word) => word[0].toUpperCase()).join("") || "?";
+  return { name, firstName: words[0] ?? name, initials, login, role, source: source === "service-desk" ? "service-desk" : "own" };
+}
+```
+
+- `src/api/mock/directory.ts`: `DEMO_PROFILE` — добавить `source: "service-desk"` (демо показывает поведение учётки из деска). Прочие места, где `Profile` собирается вручную, найдёт `npx tsc -b --noEmit`.
+
 `src/domain/liveSession.ts`:
 
 ```ts
+/** Текст для учётки не из деска: её время в заявку не уходит. */
+export const NOT_BILLED = "время не будет списано: учётка не из Service Desk";
+
+/** Что будет со временем после сеанса — по источнику учётки инженера. */
+export function billingText(source: "own" | "service-desk", minutes: number): string {
+  return source === "service-desk" ? `спишем ${minutes} мин в заявку` : NOT_BILLED;
+}
+
 /** Больше стольких минут в заявку не списывается (как в сервисе). */
 export const BILL_CAP_MIN = 240;
 
@@ -2466,9 +2729,13 @@ export interface EndedSession {
 
 ```tsx
       <p className="border-t border-gray-100 pt-3 text-[13px] text-ink-muted">
-        При завершении спишем {billableMinutes(elapsedMs)} мин в заявку и оставим в ней комментарий — его увидит клиент. Статус заявки меняется только в Service Desk.
+        {source === "service-desk"
+          ? `При завершении ${billingText(source, billableMinutes(elapsedMs))} и оставим в ней комментарий — его увидит клиент. Статус заявки меняется только в Service Desk.`
+          : `При завершении ${NOT_BILLED}.`}
       </p>
 ```
+
+где `const source = useAuth().profile?.source ?? "own";` в начале `TicketTab` (импорт `useAuth` из `../../auth/AuthContext`, `billingText`, `NOT_BILLED` — из `../../domain/liveSession`).
 
 - `SidePanelProps`/`SidePanel` — убрать передачу `choices`, `onChoices`.
 
@@ -2484,13 +2751,16 @@ export interface EndedSession {
 - `endLines`:
 
 ```ts
-function endLines({ data, adHoc, minutes, note }: Pick<EndDialogProps, "data" | "adHoc" | "minutes" | "note">): string[] {
+function endLines({ data, adHoc, minutes, note, source }: Pick<EndDialogProps, "data" | "adHoc" | "minutes" | "note"> & { source: "own" | "service-desk" }): string[] {
   if (adHoc) return ["Компьютера нет в системе — сеанс не попадёт в журнал"];
+  if (source !== "service-desk") return ["Время не будет списано: учётка не из Service Desk"];
   if (!data.ticket) return ["Сеанс без заявки — после завершения предложим привязать его к заявке"];
   const lines = [`Спишем ${minutes} мин в заявку №${data.ticket.id} и оставим комментарий, его увидит клиент`, note.trim() && "Заметка войдёт в комментарий"];
   return lines.filter((line): line is string => Boolean(line));
 }
 ```
+
+  В `EndDialog`: `const source = useAuth().profile?.source ?? "own";` и вызов `endLines({ ...props, source })` вместо `endLines(props)`.
 
 - в `EndDialog` деструктуризацию поправить (`const { data, adHoc, note, onClose, onLeave, onUnbound } = props;`), `finish`:
 
@@ -3051,7 +3321,10 @@ describe("readTicketLink: ссылка из заявки", () => {
   it("номер и uuid клиента", () => {
     expect(readTicketLink(new URLSearchParams(`ticket=1024&company=${COMPANY}`))).toEqual({ ticket: 1024, company: COMPANY });
   });
-  it.each([["без номера", `company=${COMPANY}`], ["номер не число", `ticket=x&company=${COMPANY}`], ["клиент не uuid", "ticket=1024&company=abc"], ["пусто", ""]])(
+  it("заявка без клиента — только номер, company: null", () => {
+    expect(readTicketLink(new URLSearchParams("ticket=1024"))).toEqual({ ticket: 1024, company: null });
+  });
+  it.each([["без номера", `company=${COMPANY}`], ["номер не число", `ticket=x&company=${COMPANY}`], ["клиент не uuid", "ticket=1024&company=abc"], ["пустой клиент", "ticket=1024&company="], ["пусто", ""]])(
     "повреждённая ссылка (%s) — null",
     (_title, search) => {
       expect(readTicketLink(new URLSearchParams(search))).toBeNull();
@@ -3121,6 +3394,15 @@ describe("страница «Подключение по заявке»", () => 
     expect(screen.getByTestId("location")).toHaveTextContent("/session/730%20118%20442?ticket=2048");
   });
 
+  it("заявка без клиента — номер заявки и сразу все компьютеры, подключение привязано к заявке", async () => {
+    const user = userEvent.setup();
+    open("ticket=77");
+    expect(await screen.findByRole("region", { name: "Заявка №77" })).toHaveTextContent("У заявки нет клиента");
+    expect(screen.queryByRole("button", { name: "Показать все компьютеры" })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Подключиться: SRV-1C" }));
+    expect(screen.getByTestId("location")).toHaveTextContent("/session/730%20118%20442?ticket=77");
+  });
+
   it("повреждённая ссылка — понятная ошибка", async () => {
     open("ticket=abc");
     expect(await screen.findByRole("alert")).toHaveTextContent("Ссылка из заявки повреждена");
@@ -3142,17 +3424,19 @@ import { ticketFromSearch } from "./connect";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Ссылка из заявки Service Desk: номер заявки и uuid клиента в деске. */
+/** Ссылка из заявки Service Desk: номер заявки и (если у заявки есть клиент) uuid клиента в деске. */
 export interface TicketLink {
   readonly ticket: number;
-  readonly company: string;
+  readonly company: string | null;
 }
 
-/** Параметры страницы /from-ticket; null — ссылка повреждена. */
+/** Параметры страницы /from-ticket; null — ссылка повреждена (клиент указан, но не uuid — тоже повреждена). */
 export function readTicketLink(search: URLSearchParams): TicketLink | null {
   const ticket = ticketFromSearch(search.get("ticket"));
-  const company = search.get("company") ?? "";
-  return ticket !== null && UUID.test(company) ? { ticket, company } : null;
+  if (ticket === null) return null;
+  const company = search.get("company");
+  if (company === null) return { ticket, company: null };
+  return UUID.test(company) ? { ticket, company } : null;
 }
 ```
 
@@ -3255,8 +3539,24 @@ function BadLink() {
 }
 
 function TicketClientView({ link }: { link: TicketLink }) {
-  const state = useLoad((api) => api.getTicketClient(link.company), [link.company]);
-  return <StateView state={state}>{(client) => <ClientCard link={link} client={client} />}</StateView>;
+  if (link.company === null) return <NoClientCard ticket={link.ticket} />;
+  return <KnownClientView ticket={link.ticket} company={link.company} />;
+}
+
+/** У заявки нет клиента: номер заявки и все компьютеры — подключение всё равно привязано к заявке. */
+function NoClientCard({ ticket }: { ticket: number }) {
+  const title = `Заявка №${ticket}`;
+  return (
+    <Card title={title} label={title}>
+      <p className="text-[13px] text-ink-muted">У заявки нет клиента — выберите компьютер из всех.</p>
+      <AllDevices ticket={ticket} />
+    </Card>
+  );
+}
+
+function KnownClientView({ ticket, company }: { ticket: number; company: string }) {
+  const state = useLoad((api) => api.getTicketClient(company), [company]);
+  return <StateView state={state}>{(client) => <ClientCard link={{ ticket, company }} client={client} />}</StateView>;
 }
 
 function ClientCard({ link, client }: { link: TicketLink; client: TicketClient }) {
@@ -3326,7 +3626,7 @@ function TicketDevices({ devices, ticket }: { devices: readonly Device[]; ticket
 `src/App.tsx`: `import { FromTicketPage } from "./pages/FromTicketPage";` и внутри `<Route element={<AppLayout />}>` после `quick`:
 
 ```tsx
-              {/* Из кнопки «Подключиться» в заявке Service Desk: /from-ticket?ticket=…&company=… */}
+              {/* Из кнопки «Подключиться» в заявке Service Desk: /from-ticket?ticket=…[&company=…] */}
               <Route path="from-ticket" element={<FromTicketPage />} />
 ```
 
@@ -3352,12 +3652,13 @@ git commit -m "feat: страница «Подключение по заявке
 - [ ] **Шаг 1: договор API**
 
 В `docs/specs/2026-12-14-remote-service-api.md`:
-- строку `POST /sessions/:id/end` заменить: тело `{ note? }`; ответ `Session`; минуты считает сервер (вверх до 5, не меньше 5, не больше 240 — тогда `billCapped: true`); с заявкой и учёткой из деска — итог `session.finished` в очередь (`deskState: queued`), учётка `own` — `own_account`, без номера заявки — `none`; `billMinutes` из тела игнорируется;
-- добавить строку `POST /sessions/:id/ticket` — тело `{ ticket: число }` или `{ create: true }`; `Session` (200); только закрытый сеанс со `deskState` `none | failed`, своим инженером или `admin`, учётка инженера сеанса — из деска; 403 / 404 / 409; журнал `session.ticket_bound`; право `connect`;
+- строку `POST /sessions/:id/end` заменить: тело `{ note? }`; ответ `Session`; минуты считает сервер (вверх до 5, не меньше 5, не больше 240 — тогда `billCapped: true`); с заявкой и учёткой из деска — итог `session.finished` в очередь (`deskState: queued`), учётка `own` — `own_account`, без номера заявки — `none`; `billMinutes` из тела игнорируется; автозакрытие через 12 часов в деск не шлёт — `failed`, `deskError` «Сеанс закрыт автоматически — проверьте время», `billCapped: true`;
+- добавить строку `POST /sessions/:id/ticket` — тело `{ ticket: число }` или `{ create: true }`; `Session` (200); только закрытый сеанс со `deskState` `none | failed`, не с 0 минут (не начался — 409), своим инженером или `admin`, учётка инженера сеанса — из деска; 403 / 404 / 409; каждая привязка — новая попытка (`attemptId`); журнал `session.ticket_bound`; право `connect`;
+- `GET /auth/me` (и ответы входа) — учётка с полем `source: own | service-desk`;
 - в описание `Session` добавить поля `deskState: none | queued | sent | failed | own_account`, `deskError: string | null`, `billCapped: boolean`;
 - в описание `Organization` добавить `externalId: string | null` (uuid клиента в деске, только у `source = service-desk`);
-- в раздел входа: ответ `POST /auth/desk` — учётка и `next: string | null`;
-- в раздел интеграции: `POST /integration/desk/sessions/:id/result` (ключ интеграции) — тело `{ ok: true, ticketNumber }` или `{ ok: false, error }` (обрезается до 300 знаков); ответ `{ deskState }`; ждёт сеанс в `queued`, повтор того же итога — 200 без изменений, иначе 409; журнал `session.desk_result`; элементы очереди `session.finished` / `session.create_ticket` — как в спецификации части 2.
+- в раздел входа: ответ `POST /auth/desk` — учётка и `next: string | null` (`/from-ticket?ticket=N`, клиент `&company=<uuid>` необязателен);
+- в раздел интеграции: `POST /integration/desk/sessions/:id/result` (ключ интеграции) — тело `{ attemptId, ok: true, ticketNumber }` или `{ attemptId, ok: false, error }` (обрезается до 300 знаков); ответ `{ deskState }`; итог устаревшей попытки — 200 без изменений; для текущей попытки: `queued` → итог, повтор того же — 200, противоположный или сеанс не ждёт итога — 409; журнал `session.desk_result`; элементы очереди `session.finished` / `session.create_ticket` — как в спецификации части 2, с `attemptId` (новый uuid на каждую постановку; `companyId` может быть `null`).
 
 - [ ] **Шаг 2: полная проверка**
 
