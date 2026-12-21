@@ -3,7 +3,6 @@ import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useLoad } from "../api/ApiContext";
 import type { DeviceDetails, Overview, Route } from "../api/types";
-import { cmdbLabel } from "../domain/cmdb";
 import { ACCESS_LABELS, ACTION_LABELS, countByStatus, deviceAction, filterDevices, lastSeenLabel, onlinePercent, type AccessMode, type Device, type DeviceStatus } from "../domain/devices";
 import { FilterPills } from "../ui/FilterPills";
 import { plural } from "../domain/plural";
@@ -18,6 +17,7 @@ import { StateView } from "../ui/StateView";
 import { useNow } from "../ui/useNow";
 import { ConnectCard } from "./ConnectCard";
 import { DeviceConsentBlock } from "./DeviceConsentBlock";
+import { DeviceCmdbBlock } from "./devices/DeviceCmdbBlock";
 import { DeleteDeviceModal, EditDeviceById, EditDeviceModal } from "./devices/DeviceEditModals";
 import { NEEDS_SERVICE, sessionPath } from "./common";
 import { PageTitle } from "../layout/PageTitle";
@@ -64,9 +64,9 @@ function DeviceDetailsTab({ device }: { device: DeviceDetails }) {
         <dl>
           <PanelRow label="ОС">{device.os}</PanelRow>
           <PanelRow label="Агент">{device.agent}</PanelRow>
-          <PanelRow label="Оборудование в деске">{device.cmdb ? cmdbLabel(device.cmdb) : "не привязано"}</PanelRow>
         </dl>
       </PanelSection>
+      <DeviceCmdbBlock device={device} />
       {device.consent && <DeviceConsentBlock deviceId={device.id} initial={device.consent} />}
       <PanelSection title="Открытая заявка">
         {device.ticket ? (
