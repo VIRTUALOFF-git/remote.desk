@@ -1,4 +1,4 @@
-import { ConflictException, Inject, Injectable } from "@nestjs/common";
+import { ConflictException, Inject, Injectable, ServiceUnavailableException } from "@nestjs/common";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { deskCmdbRequests, devices, organizations } from "../db/schema";
 import { CLOCK, type Clock, DB, type Db, type DbOrTx } from "../db/types";
@@ -26,6 +26,7 @@ export interface DeskLink {
   readonly by: string;
 }
 
+/** Гонка с другой привязкой: 503, чтобы переходник повторил запрос (404/409 он закрывает). */
 const CMDB_RACE = "Карточку только что привязали к другому ПК — повторите";
 export const REQUEST_REUSED = "requestId уже использован для другого запроса";
 
@@ -95,7 +96,7 @@ export class DeskCmdbService {
       });
     } catch (error) {
       // Одновременная привязка той же карточки или встречный обмен карточками — повторить.
-      if (isUniqueViolation(error) || isDeadlock(error)) throw new ConflictException(CMDB_RACE);
+      if (isUniqueViolation(error) || isDeadlock(error)) throw new ServiceUnavailableException(CMDB_RACE);
       throw error;
     }
     return { ok: true };
