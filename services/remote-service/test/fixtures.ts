@@ -27,6 +27,18 @@ export async function addEngineer(db: Db, login: string, name: string, role: Rol
   return { id: row.id, login: row.login, name: row.name, role: row.role, source: row.source };
 }
 
+/** Учётка из Service Desk (без пароля): externalId — id сотрудника в деске. */
+export async function addDeskEngineer(db: Db, login: string, name: string, externalId: string, role: Role = "engineer"): Promise<CurrentEngineer> {
+  const [row] = await db.insert(engineers).values({ login, name, role, source: "service-desk", externalId }).returning();
+  return { id: row.id, login: row.login, name: row.name, role: row.role, source: row.source };
+}
+
+/** Клиент из Service Desk: externalId — uuid клиента в деске. */
+export async function addDeskOrganization(db: Db, name: string, externalId: string): Promise<string> {
+  const [row] = await db.insert(organizations).values({ name, source: "service-desk", externalId }).returning({ id: organizations.id });
+  return row.id;
+}
+
 export async function addOrganization(
   db: Db,
   name: string,
