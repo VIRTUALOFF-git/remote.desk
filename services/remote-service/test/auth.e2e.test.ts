@@ -66,7 +66,7 @@ test("вход → кто я → выход", async () => {
   const cookie = cookieOf(login);
 
   const me = await request(server).get("/api/auth/me").set("Cookie", cookie).expect(200);
-  expect(me.body.data).toMatchObject({ login: "petrov", name: "Пётр Петров" });
+  expect(me.body.data).toMatchObject({ login: "petrov", name: "Пётр Петров", source: "own" });
 
   const out = await request(server).post("/api/auth/logout").set("Cookie", cookie).expect(200);
   expect(String(out.headers["set-cookie"]?.[0])).toContain("Max-Age=0");

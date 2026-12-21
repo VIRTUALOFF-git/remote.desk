@@ -66,6 +66,33 @@ describe("вход через деск", () => {
     await enableDirectly(h.t.db);
   });
 
+  test("пропуск с next — адрес приходит вместе с учёткой", async () => {
+    const next = "/from-ticket?ticket=1024&company=11111111-2222-4333-8444-555555555555";
+    const res = await deskLogin(ticket({ sub: "sd-next-1", email: "next-1@example.test", next })).expect(200);
+    expect(res.body.data).toMatchObject({ login: "next-1@example.test", next });
+  });
+
+  test("чужой адрес в next игнорируется — вход на главную", async () => {
+    const res = await deskLogin(ticket({ sub: "sd-next-2", email: "next-2@example.test", next: "https://evil.example.test/" })).expect(200);
+    expect(res.body.data.next).toBeNull();
+  });
+
+  test("пропуск без next — next: null", async () => {
+    const res = await deskLogin(ticket({ sub: "sd-next-3", email: "next-3@example.test" })).expect(200);
+    expect(res.body.data.next).toBeNull();
+  });
+
+  test("заявка без клиента — next только с номером", async () => {
+    const res = await deskLogin(ticket({ sub: "sd-next-4", email: "next-4@example.test", next: "/from-ticket?ticket=77" })).expect(200);
+    expect(res.body.data.next).toBe("/from-ticket?ticket=77");
+  });
+
+  test("профиль учётки из деска — source: service-desk (консоль по нему решает, писать ли «спишем в заявку»)", async () => {
+    const res = await deskLogin(ticket({ sub: "sd-src-1", email: "src-1@example.test" })).expect(200);
+    const me = await request(server()).get("/api/auth/me").set("Cookie", cookieOf(res)).expect(200);
+    expect(me.body.data).toMatchObject({ login: "src-1@example.test", source: "service-desk" });
+  });
+
   test("первый вход заводит учётку и открывает сессию", async () => {
     const res = await deskLogin(ticket({ sub: "sd-1", role: "senior" })).expect(200);
     expect(res.body.data).toMatchObject({ login: "ivanov@example.test", name: "Иванов Иван", role: "senior" });

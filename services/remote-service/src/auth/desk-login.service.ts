@@ -17,10 +17,10 @@ export const USED_TICKET_TTL_MS = 24 * 60 * 60 * 1000;
 export type DeskLoginCause = DeskTicketCause | "replay" | "disabled";
 
 export type DeskLoginResult =
-  | { readonly ok: true; readonly token: string; readonly engineer: CurrentEngineer }
+  | { readonly ok: true; readonly token: string; readonly engineer: CurrentEngineer; readonly next: string | null }
   | { readonly ok: false; readonly reason: "unavailable" | "blocked" | "invalid" };
 
-type Opened = { readonly ok: true; readonly token: string; readonly engineer: CurrentEngineer };
+type Opened = { readonly ok: true; readonly token: string; readonly engineer: CurrentEngineer; readonly next: string | null };
 type Refused = { readonly ok: false; readonly cause: DeskLoginCause };
 
 /** Вход по пропуску из Service Desk. Деск подписывает пропуск, Remote в деск не ходит. */
@@ -73,7 +73,7 @@ export class DeskLoginService {
       const row = await upsertDeskAccount(tx, claims);
       const token = await openSession(tx, row.id, now);
       await appendJournal(tx, { engineerId: row.id, action: "auth.login", details: { via: BY_DESK }, ip });
-      return { ok: true, token, engineer: toCurrent(row) };
+      return { ok: true, token, engineer: toCurrent(row), next: claims.next };
     });
   }
 

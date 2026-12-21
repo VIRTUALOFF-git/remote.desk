@@ -18,7 +18,7 @@ beforeAll(async () => {
     null,
     null,
   );
-  admin = { id: created.id, login: created.login, name: created.name, role: "admin" };
+  admin = { id: created.id, login: created.login, name: created.name, role: "admin", source: "own" };
 });
 afterAll(() => t.close());
 
@@ -110,7 +110,7 @@ describe("последний активный администратор", () =>
       admin,
       null,
     );
-    second = { id: created.id, login: created.login, name: created.name, role: "admin" };
+    second = { id: created.id, login: created.login, name: created.name, role: "admin", source: "own" };
   });
 
   test("пока админов двое, одного можно понизить", async () => {

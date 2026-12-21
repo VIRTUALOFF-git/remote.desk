@@ -24,7 +24,7 @@ export function testClock(start: Date): TestClock {
 
 export async function addEngineer(db: Db, login: string, name: string, role: Role = "engineer"): Promise<CurrentEngineer> {
   const [row] = await db.insert(engineers).values({ login, name, role, passwordHash: "не-используется" }).returning();
-  return { id: row.id, login: row.login, name: row.name, role: row.role };
+  return { id: row.id, login: row.login, name: row.name, role: row.role, source: row.source };
 }
 
 export async function addOrganization(

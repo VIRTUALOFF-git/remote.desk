@@ -15,6 +15,8 @@ export interface CurrentEngineer {
   readonly login: string;
   readonly name: string;
   readonly role: Role;
+  /** Откуда учётка: своя Remote или из Service Desk (время в заявку списывается только у второй). */
+  readonly source: "own" | "service-desk";
 }
 
 export type LoginResult =
@@ -34,7 +36,7 @@ export function journalLogin(login: string): string {
 }
 
 export function toCurrent(row: EngineerRow): CurrentEngineer {
-  return { id: row.id, login: row.login, name: row.name, role: row.role };
+  return { id: row.id, login: row.login, name: row.name, role: row.role, source: row.source };
 }
 
 /** Открывает вход инженера: в базе — только хеш токена. Токен уходит в cookie. */

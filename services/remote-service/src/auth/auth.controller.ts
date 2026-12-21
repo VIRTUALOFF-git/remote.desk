@@ -62,7 +62,8 @@ export class AuthController {
     if (!result.ok && result.reason === "blocked") throw new HttpException(TOO_MANY, 429);
     if (!result.ok) throw new UnauthorizedException(BAD_DESK_TICKET);
     response.setHeader("Set-Cookie", sessionCookie(result.token, this.config.COOKIE_SECURE));
-    return ok(result.engineer);
+    // next — куда консоли перейти после входа (страница заявки); null — на главную.
+    return ok({ ...result.engineer, next: result.next });
   }
 
   @Public()
