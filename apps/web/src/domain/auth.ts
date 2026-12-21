@@ -1,3 +1,4 @@
+import { TICKET_NUMBER } from "./ticketNumber";
 import { ApiError } from "../api/http";
 import type { Profile } from "../api/types";
 
@@ -55,7 +56,10 @@ export function isAdmin(profile: Pick<Profile, "role"> | undefined): boolean {
 }
 
 /** Куда можно перейти после входа через Service Desk: только «Подключение по заявке» (как проверяет сервис). */
-const DESK_NEXT = /^\/from-ticket\?ticket=[1-9]\d{0,8}(?:&company=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/i;
+const DESK_NEXT = new RegExp(
+  `^/from-ticket\\?ticket=${TICKET_NUMBER}(?:&company=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$`,
+  "i",
+);
 
 /** Адрес из ответа входа или главная. Проверяем ещё раз: консоль не верит ответу на слово. */
 export function deskNextPath(next: unknown): string {

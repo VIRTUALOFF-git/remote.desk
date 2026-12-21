@@ -1,3 +1,5 @@
+import { TICKET_NUMBER } from "./ticketNumber";
+
 /**
  * Что инженер ввёл в поле «Подключиться» на главной.
  * Сейчас подключаемся только по ID устройства; имя ПК и код клиента
@@ -55,7 +57,7 @@ export function ticketSessionUrl(id: string, ticket: number): string {
 
 /** Номер заявки из адреса: целое 1…999 999 999, иначе null. */
 export function ticketFromSearch(value: string | null): number | null {
-  return value !== null && /^[1-9]\d{0,8}$/.test(value) ? Number(value) : null;
+  return value !== null && new RegExp(`^${TICKET_NUMBER}$`).test(value) ? Number(value) : null;
 }
 
 /** Пароль устройства в ядре — ровно 6 символов без пробелов. */

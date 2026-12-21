@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { CurrentEngineer as Engineer } from "../auth/auth.service";
 import { type AuthedRequest, CurrentEngineer, Requires } from "../auth/decorators";
 import { ok, ZodPipe } from "../common/api";
+import { ticketNumberSchema } from "../common/ticket-number";
 import { isoDate, listLimit, optionalBody, uuidParam } from "../common/query";
 import { SessionTicketService } from "./session-ticket.service";
 import { SessionsService } from "./sessions.service";
@@ -24,7 +25,7 @@ const endSchema = optionalBody(
 
 /** Номер заявки деска (1…999 999 999) или создание новой. Лишние поля — 400. */
 const bindSchema = z.union([
-  z.object({ ticket: z.number().int().min(1).max(999_999_999) }).strict(),
+  z.object({ ticket: ticketNumberSchema }).strict(),
   z.object({ create: z.literal(true) }).strict(),
 ]);
 

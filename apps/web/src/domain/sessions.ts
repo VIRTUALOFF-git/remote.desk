@@ -1,3 +1,4 @@
+import { TICKET_NUMBER } from "./ticketNumber";
 import { pad2 } from "./time";
 
 /** Итог сеанса для Service Desk (как в сервисе). */
@@ -9,7 +10,7 @@ export type TicketTarget = { readonly ticket: number } | { readonly create: true
 
 /** Номер заявки деска из ввода: 1…999 999 999, можно с «№» или «#». null — не номер. */
 export function parseTicketInput(value: string): number | null {
-  const match = /^[#№]?\s*([1-9]\d{0,8})$/.exec(value.trim());
+  const match = new RegExp(`^[#№]?\\s*(${TICKET_NUMBER})$`).exec(value.trim());
   return match ? Number(match[1]) : null;
 }
 

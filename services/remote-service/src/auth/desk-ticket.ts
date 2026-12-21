@@ -1,5 +1,6 @@
 import { type KeyObject, verify } from "node:crypto";
 import { z } from "zod";
+import { TICKET_NUMBER } from "../common/ticket-number";
 import type { Role } from "./roles";
 
 /**
@@ -22,7 +23,10 @@ const BASE64URL = /^[A-Za-z0-9_-]+$/;
  * Куда перейти после входа: только страница «Подключение по заявке» — номер заявки (до 9 цифр, не с нуля)
  * и, если у заявки есть клиент, uuid клиента в деске — ровно в этом порядке. Всё остальное игнорируется, вход ведёт на главную.
  */
-export const DESK_NEXT = /^\/from-ticket\?ticket=[1-9]\d{0,8}(?:&company=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/i;
+export const DESK_NEXT = new RegExp(
+  `^/from-ticket\\?ticket=${TICKET_NUMBER}(?:&company=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$`,
+  "i",
+);
 
 /** Допустимый `next` или null. Неверный `next` пропуск не портит — он просто не используется. */
 export function deskNext(value: unknown): string | null {

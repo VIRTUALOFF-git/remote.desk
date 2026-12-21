@@ -1,3 +1,4 @@
+import { TICKET_NUMBER } from "../common/ticket-number";
 import type { DeskState } from "../db/schema";
 
 /** Шаг округления и потолок списания (решения владельца 21.12.2026). */
@@ -19,11 +20,11 @@ export function billFor(startedAt: Date, endedAt: Date): Bill {
 }
 
 /** Номер заявки деска: 1–999 999 999, можно с «№» или «#» впереди. */
-const TICKET_NUMBER = /^[#№]?\s*([1-9]\d{0,8})$/;
+const TICKET_INPUT = new RegExp(`^[#№]?\\s*(${TICKET_NUMBER})$`);
 
 /** Номер заявки из поля `ticket` сеанса; null — номера нет или это не номер деска (например «SD-7»). */
 export function ticketNumberOf(ticket: string | null): number | null {
-  const match = ticket === null ? null : TICKET_NUMBER.exec(ticket.trim());
+  const match = ticket === null ? null : TICKET_INPUT.exec(ticket.trim());
   return match === null ? null : Number(match[1]);
 }
 

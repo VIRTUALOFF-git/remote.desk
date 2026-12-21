@@ -4,6 +4,7 @@ import { Public } from "../auth/decorators";
 import { deskName } from "../auth/desk-ticket";
 import { ok, ZodPipe } from "../common/api";
 import { uuidParam } from "../common/query";
+import { ticketNumberSchema } from "../common/ticket-number";
 import { DeskKeyGuard } from "./desk-key.guard";
 import { DeskSyncService } from "./desk-sync.service";
 
@@ -44,7 +45,7 @@ const ack = z.object({ ids: z.array(z.string().regex(/^\d{1,15}$/)).max(200) });
 const DESK_ERROR_MAX = 300;
 const attemptId = z.string().uuid();
 const sessionResult = z.discriminatedUnion("ok", [
-  z.object({ attemptId, ok: z.literal(true), ticketNumber: z.number().int().min(1).max(999_999_999) }),
+  z.object({ attemptId, ok: z.literal(true), ticketNumber: ticketNumberSchema }),
   z.object({
     attemptId,
     ok: z.literal(false),
