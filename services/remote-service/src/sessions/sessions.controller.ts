@@ -14,9 +14,9 @@ const startSchema = z.object({
   unattended: z.boolean().optional(),
 });
 
+/** Минуты считает сервер; лишнее поле billMinutes от старых вкладок консоли молча отбрасывается. */
 const endSchema = optionalBody(
   z.object({
-    billMinutes: z.number().int().min(0).max(24 * 60).optional(),
     note: z.string().trim().max(2000).optional(),
   }),
 );

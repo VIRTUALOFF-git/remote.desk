@@ -65,7 +65,8 @@ test("начало → список → конец → повторный кон
     .set("Cookie", workerCookie)
     .send({ billMinutes: 15, note: "Готово" })
     .expect(200);
-  expect(ended.body.data).toMatchObject({ billMinutes: 15, note: "Готово" });
+  // billMinutes от консоли больше не принимается: минуты считает сервер (сеанс короче 5 минут — 5).
+  expect(ended.body.data).toMatchObject({ billMinutes: 5, billCapped: false, note: "Готово", deskState: "own_account" });
   expect(ended.body.data.endedAt).toEqual(expect.any(String));
 
   const again = await request(server_).post(`/api/sessions/${id}/end`).set("Cookie", workerCookie).expect(409);
@@ -95,7 +96,7 @@ test("неверные данные — 400", async () => {
   await request(server_)
     .post(`/api/sessions/${workstation}/end`)
     .set("Cookie", workerCookie)
-    .send({ billMinutes: -5 })
+    .send({ note: "я".repeat(2001) })
     .expect(400);
 });
 
@@ -113,4 +114,15 @@ test("список по времени и без тела у конца", async 
     .set("Cookie", workerCookie)
     .expect(200);
   expect(past.body.data).toEqual([]);
+});
+
+test("старая вкладка консоли шлёт billMinutes — поле молча отбрасывается, сеанс заканчивается", async () => {
+  const server_ = app.getHttpServer();
+  const started = await request(server_).post("/api/sessions").set("Cookie", workerCookie).send({ deviceId: workstation }).expect(201);
+  const ended = await request(server_)
+    .post(`/api/sessions/${started.body.data.id}/end`)
+    .set("Cookie", workerCookie)
+    .send({ billMinutes: -5 })
+    .expect(200);
+  expect(ended.body.data.billMinutes).toBe(5);
 });
