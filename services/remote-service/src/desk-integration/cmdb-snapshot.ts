@@ -79,6 +79,8 @@ export async function applyCmdbSnapshot(tx: DbOrTx, cards: readonly CmdbCard[], 
     await tx.delete(cmdbItems).where(inArray(cmdbItems.id, ids));
   }
   for (const ids of chunks(otherClient)) {
+    // Так же блокируем: иначе идущая привязка инженера по старому клиенту закончилась бы после снятия.
+    await tx.select({ id: cmdbItems.id }).from(cmdbItems).where(inArray(cmdbItems.id, ids)).for("update");
     unlinked += await unlinkDevices(tx, inArray(devices.cmdbItemId, ids), "card_other_client", FROM_DESK);
   }
   for (const part of chunks([...fresh, ...changed])) {
