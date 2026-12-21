@@ -72,3 +72,17 @@ test("по одному коду — не больше одного сеанса
     t.db.insert(remoteSessions).values({ engineerId, kind: "one-time", quickCodeId: code.id }),
   ).rejects.toThrow();
 });
+
+test("причина отказа деска — не длиннее 300 знаков", async () => {
+  await expect(
+    t.db.insert(remoteSessions).values({ deviceId, engineerId, deskState: "failed", deskError: "я".repeat(301) }),
+  ).rejects.toThrow();
+  await t.db.insert(remoteSessions).values({ deviceId, engineerId, deskState: "failed", deskError: "я".repeat(300) });
+});
+
+test("сеанс в очереди для деска — только с текущей попыткой", async () => {
+  await expect(t.db.insert(remoteSessions).values({ deviceId, engineerId, deskState: "queued" })).rejects.toThrow();
+  await t.db
+    .insert(remoteSessions)
+    .values({ deviceId, engineerId, deskState: "queued", deskAttemptId: "00000000-0000-4000-8000-0000000000a1" });
+});

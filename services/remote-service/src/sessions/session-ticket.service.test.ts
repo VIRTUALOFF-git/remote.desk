@@ -34,7 +34,16 @@ async function session(
 ): Promise<string> {
   const [row] = await t.db
     .insert(remoteSessions)
-    .values({ engineerId: emp.id, deviceId: device, startedAt: STARTED, endedAt: ENDED, billMinutes: 20, ...values })
+    .values({
+      engineerId: emp.id,
+      deviceId: device,
+      startedAt: STARTED,
+      endedAt: ENDED,
+      billMinutes: 20,
+      // Сеанс в очереди всегда с текущей попыткой (ограничение базы).
+      ...(values.deskState === "queued" ? { deskAttemptId: "00000000-0000-4000-8000-0000000000ff" } : {}),
+      ...values,
+    })
     .returning({ id: remoteSessions.id });
   return row.id;
 }

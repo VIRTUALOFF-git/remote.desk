@@ -73,6 +73,13 @@ export const remoteSessions = pgTable(
   },
   (table) => [
     check("remote_sessions_bill_minutes_check", sql`${table.billMinutes} >= 0`),
+    check("remote_sessions_desk_error_length", sql`char_length(${table.deskError}) <= 300`),
+    // В очереди для деска сеанс всегда знает текущую попытку: по ней сверяется итог переходника.
+    check("remote_sessions_queued_attempt", sql`${table.deskState} <> 'queued' OR ${table.deskAttemptId} IS NOT NULL`),
+    check(
+      "remote_sessions_desk_state_check",
+      sql`${table.deskState} IN ('none', 'queued', 'sent', 'failed', 'own_account', 'legacy')`,
+    ),
     index("remote_sessions_started_idx").on(table.startedAt),
     index("remote_sessions_device_idx").on(table.deviceId),
     index("remote_sessions_engineer_idx").on(table.engineerId),

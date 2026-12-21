@@ -45,6 +45,10 @@ test("миграции применяются и включают запрет �
     await expect(
       db.insert(schema.remoteSessions).values({ engineerId: deskEngineer.id, deskState: "lost" as never }),
     ).rejects.toThrow();
+    await expect(
+      db.insert(schema.remoteSessions).values({ engineerId: deskEngineer.id, deskState: "failed", deskError: "я".repeat(301) }),
+    ).rejects.toThrow();
+    await expect(db.insert(schema.remoteSessions).values({ engineerId: deskEngineer.id, deskState: "queued" })).rejects.toThrow();
   } finally {
     await client.close();
   }
@@ -78,6 +82,11 @@ test("0008: завершённые до связки сеансы получаю
     await client.close();
     await rm(before, { recursive: true, force: true });
   }
+});
+
+test("файлы миграций кончаются переводом строки", async () => {
+  const text = await readFile(path.resolve(__dirname, "../drizzle/0008_desk_tickets.sql"), "utf8");
+  expect(text.endsWith(String.fromCharCode(10))).toBe(true);
 });
 
 test("ручная миграция 0001 совпадает с src/db/sql/journal-guard.sql", async () => {
