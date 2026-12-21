@@ -22,7 +22,7 @@
 
 ## Пропуск входа (дополнение к части 3)
 
-В пропуск добавляется необязательное поле `next` — куда перейти после входа. Допустимо только `/from-ticket?ticket=<число>&company=<uuid>` (проверка регулярным выражением в Remote; иначе поле игнорируется и вход ведёт на главную). Поле входит в подписанную часть. `v` остаётся 1; пропуск без `next` принимается как раньше.
+В пропуск добавляется необязательное поле `next` — куда перейти после входа. Допустимо только `/from-ticket?ticket=<число>` с необязательным `&company=<uuid>` (у заявки может не быть клиента; проверка регулярным выражением в Remote; иначе поле игнорируется и вход ведёт на главную). Поле входит в подписанную часть. `v` остаётся 1; пропуск без `next` принимается как раньше.
 
 Деск: `POST /auth/remote-ticket` принимает тело `{ ticketNumber?: number }`. Если номер передан — деск находит заявку по номеру в своём арендаторе, берёт `clientCompanyId` и кладёт `next`. Заявки нет — 404.
 
@@ -37,16 +37,24 @@
 
 `ticket` остаётся строкой с номером заявки.
 
-**Завершение (`POST /api/sessions/:id/end`).** Минуты = вверх до 5 от длительности, не больше 240 (`bill_capped`, если урезано); считает сервер, `billMinutes` из тела больше не принимается. `note` — заметка инженера из панели. Есть `ticket` и учётка `service-desk` — в `desk_outbox` кладётся `session.finished`, `desk_state = queued`. Учётка `own` — `desk_state = own_account`. Без заявки — `none` (консоль показывает окно привязки).
+**Завершение (`POST /api/sessions/:id/end`).** Минуты = вверх до 5 от длительности, не меньше 5 и не больше 240 (`bill_capped`, если урезано); считает сервер, `billMinutes` из тела больше не принимается. `note` — заметка инженера из панели. Есть `ticket` и учётка `service-desk` — в `desk_outbox` кладётся `session.finished`, `desk_state = queued`. Учётка `own` — `desk_state = own_account`. Без заявки — `none` (консоль показывает окно привязки).
+
+**Автозакрытие (12 часов) и отказ клиента.** Сеанс, закрытый автоматически, в деск сам не уходит: `desk_state = failed`, `desk_error = «Сеанс закрыт автоматически — проверьте время»`, `bill_capped`; инженер привязывает его вручную. Сеанс, который не начался (отказ клиента, 0 минут), привязать нельзя (409).
+
+**Профиль.** `GET /api/auth/me` отдаёт `source` учётки (`own | service-desk`), чтобы консоль писала «спишем N мин в заявку» только учёткам из деска, а своим — «время не будет списано: учётка не из Service Desk».
 
 **Привязка (`POST /api/sessions/:id/ticket`).** Тело `{ ticket: число }` или `{ create: true }`. Только завершённый сеанс со `desk_state` в `none | failed`, только его инженер или `admin`; учётка инженера сеанса — из деска. В очередь — `session.finished` с номером или `session.create_ticket`. Журнал аудита — `session.ticket_bound`.
 
 **Элемент очереди `session.finished`:**
 ```json
-{ "sessionId": "<uuid>", "ticketNumber": 1024, "deskEngineerId": "<uuid сотрудника в деске>",
+{ "sessionId": "<uuid>", "attemptId": "<uuid>", "ticketNumber": 1024, "deskEngineerId": "<uuid сотрудника в деске>",
   "minutes": 30, "startedAt": "…", "endedAt": "…", "device": "БУХ-03", "note": "…" }
 ```
 `session.create_ticket` — те же поля без `ticketNumber`, плюс `companyId` (uuid клиента в деске, если ПК в организации из деска, иначе `null`).
+
+`attemptId` — новый uuid на каждую постановку в очередь (завершение или привязка); повторы одной попытки идут с тем же `attemptId`. Ключ повтора в деске — `remote:<attemptId>`, поэтому перепривязка после неудачи не упирается в прошлую попытку.
+
+Результат по сеансу, у которого `desk_state` уже `sent` или `failed`, Remote принимает повторно без ошибки (200), состояние берётся из последнего результата для текущей попытки; результат по устаревшей попытке игнорируется (200).
 
 **Результат от переходника (`POST /api/integration/desk/sessions/:id/result`, ключ интеграции).** Тело `{ ok: true, ticketNumber }` или `{ ok: false, error }` (до 300 знаков). `ok` → `desk_state = sent`, `ticket = ticketNumber`; иначе `failed` и `desk_error`. Журнал аудита — `session.desk_result`.
 
@@ -63,10 +71,10 @@
 **Веб.** Кнопка «Подключиться» в шапке заявки (`TicketPage`), рядом с остальными кнопками; видна при любом праве `remote.*`. Открывает пустую вкладку, запрашивает пропуск с `ticketNumber`, переводит вкладку на `url`; ошибка — закрыть вкладку и уведомление (как пункт меню).
 
 **remote-bridge.** К обмену добавляется разбор очереди Remote:
-- `session.finished`: заявка по номеру (`GET /tickets/by-number/:n`); от имени сотрудника `deskEngineerId` (сессия `sd_session` с его `sub`, как у Telegram-бота): `POST /time-entries { ticketId, durationMinutes, description, workedAt = endedAt, idempotencyKey: "remote:<sessionId>" }`, затем комментарий (`isInternal: false`, тот же ключ). Текст: «Удалённое подключение к ПК <device>, <ЧЧ:ММ>–<ЧЧ:ММ> (МСК), <N> мин», с новой строки — заметка, если есть.
-- `session.create_ticket`: `POST /tickets { title: "Удалённое подключение к ПК <device>", requesterId = assigneeId = deskEngineerId, clientCompanyId = companyId, channel: "api", idempotencyKey: "remote:<sessionId>" }`, затем как `session.finished` с номером новой заявки.
+- `session.finished`: заявка по номеру (`GET /tickets/by-number/:n`); от имени сотрудника `deskEngineerId` (сессия `sd_session` с его `sub`, как у Telegram-бота): `POST /time-entries { ticketId, durationMinutes, description = первая строка комментария, workedAt = startedAt, idempotencyKey: "remote:<attemptId>" }`, затем комментарий (`isInternal: false`, тот же ключ). Пишет только от имени сотрудника из последнего списка `/auth/remote-roster`; нет в списке — `ok: false` «нет права на удалённый доступ». Текст: «Удалённое подключение к ПК <device>, <ЧЧ:ММ>–<ЧЧ:ММ> (МСК), <N> мин», с новой строки — заметка, если есть.
+- `session.create_ticket`: `POST /tickets { title: "Удалённое подключение к ПК <device>", requesterId = assigneeId = deskEngineerId, clientCompanyId = companyId, channel: "api", idempotencyKey: "remote:<attemptId>" }`, затем как `session.finished` с номером новой заявки.
 - Итог — `POST …/sessions/:id/result`, затем подтверждение элемента очереди.
-- Ошибки, после которых повтор бессмыслен (404 заявки, 401/403 сотрудника, 400 закрытого периода), — `ok: false` с понятным текстом. Деск недоступен или 5xx — элемент не подтверждается, повтор на следующем обмене.
+- Ошибки, после которых повтор бессмыслен (400/401/403/404/409/422 — в том числе закрытый период и нет права), — `ok: false` с понятным текстом. Деск недоступен или 5xx — элемент не подтверждается, повтор на следующем обмене.
 
 ## Проверка (готово, когда)
 
