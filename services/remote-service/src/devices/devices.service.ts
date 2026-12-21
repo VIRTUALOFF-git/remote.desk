@@ -3,6 +3,7 @@ import { and, asc, eq, ilike, isNull, or, type SQL } from "drizzle-orm";
 import { type ConsentOverride, deviceGroups, devices, organizations } from "../db/schema";
 import { CLOCK, type Clock, DB, type Db, type DbOrTx } from "../db/types";
 import { appendJournal } from "../journal/journal";
+import { unlinkDevices } from "./cmdb-links";
 import { isUniqueViolation } from "./db-errors";
 import type { Actor } from "./organizations.service";
 import { type DeviceView, toDeviceView } from "./views";
@@ -132,6 +133,8 @@ export class DevicesService {
         .update(devices)
         .set({ name: changes.name, kind: changes.kind, organizationId, groupId, consentOverride: changes.consentOverride })
         .where(eq(devices.id, id));
+      // Карточка оборудования принадлежит клиенту: у ПК другого клиента (или без клиента) её быть не может.
+      if (moved) await unlinkDevices(tx, eq(devices.id, id), "device_moved", actor);
       const { consentOverride, ...other } = changes;
       if (moved || Object.values(other).some((value) => value !== undefined)) {
         await appendJournal(tx, {
@@ -166,6 +169,7 @@ export class DevicesService {
         .where(liveDevice(id))
         .returning();
       if (removed === undefined) throw new NotFoundException(DEVICE_NOT_FOUND);
+      await unlinkDevices(tx, eq(devices.id, id), "device_deleted", actor);
       await appendJournal(tx, {
         engineerId: actor.engineerId,
         action: "device.deleted",

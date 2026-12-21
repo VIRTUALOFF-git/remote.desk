@@ -1,7 +1,8 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, type SQL } from "drizzle-orm";
 import { devices, organizations } from "../db/schema";
 import type { DbOrTx } from "../db/types";
 import { appendJournal } from "../journal/journal";
+import { unlinkDevices } from "./cmdb-links";
 
 export interface RemovalActor {
   /** null — изменение пришло из Service Desk. */
@@ -20,6 +21,8 @@ export async function removeOrganization(
   now: Date,
   actor: RemovalActor,
 ): Promise<number> {
+  // ПК уходят в «Неразобранные» — без клиента карточки оборудования у них быть не может.
+  await unlinkDevices(tx, and(eq(devices.organizationId, org.id), isNull(devices.deletedAt)) as SQL, "device_moved", actor);
   const moved = await tx
     .update(devices)
     .set({ organizationId: null, groupId: null })
