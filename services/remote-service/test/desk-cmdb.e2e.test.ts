@@ -136,6 +136,18 @@ describe("ПК для деска и привязка из деска", () => {
     await desk.post(linkUrl(pcA), { cmdbItemId: "00000000-0000-4000-8000-000000000999", requestId: requestId(4), by: DESK_EMP }).expect(404);
   });
 
+  test("тот же requestId для другого ПК или другой карточки — 409, привязки не меняются", async () => {
+    // requestId(1) уже применён: pcA ← CARD.
+    const before = await desk.get("/api/integration/desk/devices").expect(200);
+    const otherPc = await desk.post(linkUrl(pcB), { cmdbItemId: CARD, requestId: requestId(1), by: DESK_EMP }).expect(409);
+    expect(otherPc.body.error).toBe("requestId уже использован для другого запроса");
+    await desk.post(linkUrl(pcA), { cmdbItemId: item(2).id, requestId: requestId(1), by: DESK_EMP }).expect(409);
+    await desk.post(linkUrl(pcA), { cmdbItemId: null, requestId: requestId(1), by: DESK_EMP }).expect(409);
+    // uuid в другом регистре — тот же запрос.
+    await desk.post(linkUrl(pcA.toUpperCase()), { cmdbItemId: CARD.toUpperCase(), requestId: requestId(1), by: DESK_EMP }).expect(200);
+    expect((await desk.get("/api/integration/desk/devices").expect(200)).body.data).toEqual(before.body.data);
+  });
+
   test("неверное тело — 400", async () => {
     await desk.post(linkUrl(pcA), { cmdbItemId: CARD, requestId: "нет", by: DESK_EMP }).expect(400);
     await desk.post(linkUrl(pcA), { cmdbItemId: CARD, requestId: requestId(8), by: "desk-emp-1" }).expect(400);

@@ -1,7 +1,7 @@
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { deskCmdbRequests, devices, organizations } from "../db/schema";
-import { CLOCK, type Clock, DB, type Db } from "../db/types";
+import { CLOCK, type Clock, DB, type Db, type DbOrTx } from "../db/types";
 import { setDeviceCmdb } from "../devices/cmdb-links";
 import { isDeadlock, isUniqueViolation } from "../devices/db-errors";
 import { isOnline } from "../devices/views";
@@ -27,6 +27,7 @@ export interface DeskLink {
 }
 
 const CMDB_RACE = "Карточку только что привязали к другому ПК — повторите";
+export const REQUEST_REUSED = "requestId уже использован для другого запроса";
 
 /** Оборудование из деска: копия карточек, список ПК для деска и привязки, сделанные в деске. */
 @Injectable()
@@ -86,7 +87,10 @@ export class DeskCmdbService {
           .values({ requestId: link.requestId, deviceId, cmdbItemId: link.cmdbItemId })
           .onConflictDoNothing()
           .returning({ requestId: deskCmdbRequests.requestId });
-        if (fresh === undefined) return;
+        if (fresh === undefined) {
+          await requireSameRequest(tx, deviceId, link);
+          return;
+        }
         await setDeviceCmdb(tx, deviceId, link.cmdbItemId, { kind: "desk", deskEngineerId: link.by, requestId: link.requestId });
       });
     } catch (error) {
@@ -96,4 +100,12 @@ export class DeskCmdbService {
     }
     return { ok: true };
   }
+}
+
+/** Повтор того же запроса — без изменений; тот же requestId с другим ПК или карточкой — 409. */
+async function requireSameRequest(tx: DbOrTx, deviceId: string, link: DeskLink): Promise<void> {
+  const [done] = await tx.select().from(deskCmdbRequests).where(eq(deskCmdbRequests.requestId, link.requestId));
+  // uuid из базы — в нижнем регистре; id ПК из адреса — как пришёл.
+  const same = done !== undefined && done.deviceId === deviceId.toLowerCase() && done.cmdbItemId === link.cmdbItemId;
+  if (!same) throw new ConflictException(REQUEST_REUSED);
 }
