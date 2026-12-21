@@ -34,7 +34,7 @@ export function DeskLoginPage() {
     if (checking || !ticket || sent.current) return;
     sent.current = true;
     loginWithDesk(ticket).then(
-      () => navigate("/", { replace: true }),
+      (next) => navigate(next, { replace: true }),
       (failure: unknown) => setError(deskLoginErrorText(failure)),
     );
   }, [checking, ticket, loginWithDesk, navigate]);

@@ -12,6 +12,11 @@ export interface ServerEngineer {
   readonly role: Role;
 }
 
+/** `POST /auth/desk`: учётка и адрес перехода (null — на главную). */
+export interface ServerDeskLogin extends ServerEngineer {
+  readonly next?: string | null;
+}
+
 export interface ServerEngineerView extends ServerEngineer {
   readonly active: boolean;
   readonly createdAt: string;

@@ -53,3 +53,11 @@ export function returnPath(from: unknown): string {
 export function isAdmin(profile: Pick<Profile, "role"> | undefined): boolean {
   return profile?.role === "admin";
 }
+
+/** Куда можно перейти после входа через Service Desk: только «Подключение по заявке» (как проверяет сервис). */
+const DESK_NEXT = /^\/from-ticket\?ticket=[1-9]\d{0,8}(?:&company=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/i;
+
+/** Адрес из ответа входа или главная. Проверяем ещё раз: консоль не верит ответу на слово. */
+export function deskNextPath(next: unknown): string {
+  return typeof next === "string" && DESK_NEXT.test(next) ? next : "/";
+}

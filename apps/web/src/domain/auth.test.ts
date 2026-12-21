@@ -1,5 +1,5 @@
 import { ApiError } from "../api/http";
-import { deskLoginErrorText, deskLoginLink, isAdmin, loginErrorText, readDeskTicket, returnPath } from "./auth";
+import { deskLoginErrorText, deskLoginLink, deskNextPath, isAdmin, loginErrorText, readDeskTicket, returnPath } from "./auth";
 
 describe("sign-in texts", () => {
   it("explains a wrong login or password", () => {
@@ -74,4 +74,20 @@ describe("sign-in through Service Desk", () => {
     expect(deskLoginLink(null)).toBeNull();
     expect(deskLoginLink(42)).toBeNull();
   });
+});
+
+describe("deskNextPath: куда перейти после входа через Service Desk", () => {
+  const GOOD = "/from-ticket?ticket=1024&company=11111111-2222-4333-8444-555555555555";
+  it("страница заявки — как есть", () => {
+    expect(deskNextPath(GOOD)).toBe(GOOD);
+  });
+  it("заявка без клиента — тоже страница заявки", () => {
+    expect(deskNextPath("/from-ticket?ticket=1024")).toBe("/from-ticket?ticket=1024");
+  });
+  it.each([[undefined], [null], [""], ["/devices"], ["https://evil.example.test/"], ["//evil.example.test"], [`${GOOD}&x=1`], ["/from-ticket?ticket=1024&company="], [42]])(
+    "иначе — на главную (%s)",
+    (value) => {
+      expect(deskNextPath(value)).toBe("/");
+    },
+  );
 });

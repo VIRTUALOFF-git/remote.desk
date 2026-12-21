@@ -25,6 +25,7 @@ import { createMockApi } from "./mockApi";
 import type {
   ServerActiveCode,
   ServerAuthOptions,
+  ServerDeskLogin,
   ServerDevice,
   ServerDirectPass,
   ServerEngineer,
@@ -240,7 +241,10 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
       const options = await http.get<ServerAuthOptions | null>("/auth/options");
       return { deskLoginUrl: deskLoginLink(options?.deskLoginUrl) };
     },
-    loginWithDesk: async (ticket) => toProfile(await http.post<ServerEngineer>("/auth/desk", { ticket })),
+    loginWithDesk: async (ticket) => {
+      const signedIn = await http.post<ServerDeskLogin>("/auth/desk", { ticket });
+      return signedIn.next ? { ...toProfile(signedIn), next: signedIn.next } : toProfile(signedIn);
+    },
     logout: async () => {
       try {
         await http.post("/auth/logout");

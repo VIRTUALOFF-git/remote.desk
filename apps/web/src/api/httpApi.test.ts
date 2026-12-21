@@ -66,6 +66,17 @@ describe("httpApi: sign-in and profile", () => {
     expect(calls.map((c) => [c.method, c.url, c.body])).toEqual([["POST", "/api/auth/desk", { ticket: "ticket-value" }]]);
   });
 
+  it("вход через Service Desk отдаёт адрес перехода next", async () => {
+    const next = "/from-ticket?ticket=1024&company=11111111-2222-4333-8444-555555555555";
+    const { api } = fakeServer({ "POST /auth/desk": { ...ME, next } });
+    await expect(api.loginWithDesk("ticket-value")).resolves.toMatchObject({ login: "ivan", next });
+  });
+
+  it("без next от сервиса — поля next нет", async () => {
+    const { api } = fakeServer({ "POST /auth/desk": { ...ME, next: null } });
+    expect(await api.loginWithDesk("ticket-value")).not.toHaveProperty("next");
+  });
+
   it("reports 401 to the console", async () => {
     const { api, onUnauthorized } = fakeServer({ "GET /auth/me": () => ({ status: 401 }) });
     await expect(api.getProfile()).rejects.toMatchObject({ status: 401 });

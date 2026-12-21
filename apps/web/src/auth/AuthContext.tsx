@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { UNAUTHORIZED_EVENT, useApi } from "../api/ApiContext";
 import { ApiError } from "../api/http";
 import type { Profile } from "../api/types";
+import { deskNextPath } from "../domain/auth";
 
 export type AuthState =
   | { readonly status: "checking" }
@@ -14,7 +15,8 @@ interface Auth {
   readonly profile?: Profile;
   readonly login: (login: string, password: string) => Promise<void>;
   /** Вход по одноразовому пропуску из Service Desk. */
-  readonly loginWithDesk: (ticket: string) => Promise<void>;
+  /** Вход по одноразовому пропуску из Service Desk. Возвращает, куда перейти (страница заявки или «/»). */
+  readonly loginWithDesk: (ticket: string) => Promise<string>;
   readonly logout: () => Promise<void>;
   readonly retry: () => void;
 }
@@ -55,7 +57,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       state,
       profile: state.status === "signed-in" ? state.profile : undefined,
       login: async (login, password) => setState({ status: "signed-in", profile: await api.login(login, password) }),
-      loginWithDesk: async (ticket) => setState({ status: "signed-in", profile: await api.loginWithDesk(ticket) }),
+      loginWithDesk: async (ticket) => {
+        const { next, ...profile } = await api.loginWithDesk(ticket);
+        setState({ status: "signed-in", profile });
+        return deskNextPath(next);
+      },
       logout: async () => {
         try {
           await api.logout();

@@ -100,6 +100,24 @@ describe("вход через Service Desk (/login/desk)", () => {
     await user.click(await screen.findByRole("link", { name: "Войти по логину и паролю" }));
     expect(await screen.findByRole("heading", { name: "Вход в консоль" })).toBeInTheDocument();
   });
+
+  it("после входа из заявки открывает страницу «Подключение по заявке»", async () => {
+    const api = signedOut();
+    const next = "/from-ticket?ticket=1024&company=11111111-2222-4333-8444-555555555555";
+    vi.spyOn(api, "loginWithDesk").mockImplementation(async () => ({ ...(await api.login("demo", "any-long-password")), next }));
+    function SearchProbe() {
+      const location = useLocation();
+      return <output data-testid="search">{`${location.pathname}${location.search}`}</output>;
+    }
+    renderWithApi(
+      <>
+        <App />
+        <SearchProbe />
+      </>,
+      { api, route: "/login/desk#ticket=one-time.ticket" },
+    );
+    expect(await screen.findByTestId("search")).toHaveTextContent(next);
+  });
 });
 
 describe("кнопка Service Desk на странице входа", () => {

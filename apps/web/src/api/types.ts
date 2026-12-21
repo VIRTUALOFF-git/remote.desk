@@ -23,6 +23,11 @@ export interface Profile {
   readonly role: Role;
 }
 
+/** Ответ входа через Service Desk: профиль и (если вход из заявки) куда перейти. */
+export interface DeskLogin extends Profile {
+  readonly next?: string;
+}
+
 /** Учётная запись инженера (экран «Инженеры», только для админа). */
 export interface Engineer {
   readonly id: string;
@@ -360,7 +365,7 @@ export interface RemoteApi {
   login(login: string, password: string): Promise<Profile>;
   getAuthOptions(): Promise<AuthOptions>;
   /** Вход по одноразовому пропуску из Service Desk. */
-  loginWithDesk(ticket: string): Promise<Profile>;
+  loginWithDesk(ticket: string): Promise<DeskLogin>;
   logout(): Promise<void>;
 
   listEngineers(): Promise<Engineer[]>;
