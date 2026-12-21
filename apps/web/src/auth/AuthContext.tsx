@@ -14,7 +14,6 @@ interface Auth {
   readonly state: AuthState;
   readonly profile?: Profile;
   readonly login: (login: string, password: string) => Promise<void>;
-  /** Вход по одноразовому пропуску из Service Desk. */
   /** Вход по одноразовому пропуску из Service Desk. Возвращает, куда перейти (страница заявки или «/»). */
   readonly loginWithDesk: (ticket: string) => Promise<string>;
   readonly logout: () => Promise<void>;
