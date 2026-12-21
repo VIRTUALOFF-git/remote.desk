@@ -220,21 +220,23 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
       return next;
     },
 
-    endSession: async (deviceId, { billMinutes, note }) => {
+    endSession: async (deviceId, { note }) => {
       let sessionId = openSessions.get(deviceId);
       if (!sessionId) {
         const [engineer, { device }] = await Promise.all([me(), locate(deviceId)]);
         sessionId = (await findOwnOpenSession(device.id, engineer.id))?.id;
       }
       if (!sessionId) throw new ApiError(409, "Открытый сеанс не найден");
+      let ended: ServerSession;
       try {
-        await http.post(`/sessions/${seg(sessionId)}/end`, { billMinutes, note: note.trim() || undefined });
+        ended = await http.post<ServerSession>(`/sessions/${seg(sessionId)}/end`, { note: note.trim() || undefined });
       } catch (error) {
         // Сеанс уже закончен или его нет — запомненный id больше не нужен.
         if (error instanceof ApiError && (error.status === 404 || error.status === 409)) openSessions.delete(deviceId);
         throw error;
       }
       openSessions.delete(deviceId);
+      return { sessionId: ended.id, deskState: ended.deskState };
     },
 
     getWall: (org) => fallback.getWall(org),

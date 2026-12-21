@@ -16,9 +16,14 @@ import { GUEST, LAST_MONTH, LIVE, LOOSE, MIN, NOW, ORG, ORG_ALWAYS, PC, SERVER, 
 
 describe("profile and engineers", () => {
   it("builds the profile with first name and initials", () => {
-    expect(toProfile({ id: "e1", login: "ivan", name: "Иван Демо", role: "admin" })).toEqual({ name: "Иван Демо", firstName: "Иван", initials: "ИД", login: "ivan", role: "admin" });
+    expect(toProfile({ id: "e1", login: "ivan", name: "Иван Демо", role: "admin" })).toEqual({ name: "Иван Демо", firstName: "Иван", initials: "ИД", login: "ivan", role: "admin", source: "own" });
     expect(toProfile({ id: "e2", login: "x", name: "Олег", role: "engineer" }).initials).toBe("О");
     expect(toProfile({ id: "e3", login: "x", name: "  ", role: "engineer" }).initials).toBe("?");
+  });
+
+  it("профиль несёт источник учётки; старый сервис без source — своя учётка", () => {
+    expect(toProfile({ id: "e1", login: "ivan", name: "Иван Демо", role: "senior", source: "service-desk" }).source).toBe("service-desk");
+    expect(toProfile({ id: "e1", login: "ivan", name: "Иван Демо", role: "senior" } as never).source).toBe("own");
   });
 
   it("converts an engineer with the creation time", () => {

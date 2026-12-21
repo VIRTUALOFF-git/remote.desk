@@ -6,7 +6,7 @@ import { FIXED_NOW, failingApi, renderWithApi } from "../test/render";
 
 const asEngineer = () => {
   const api = createMockApi(() => FIXED_NOW);
-  vi.spyOn(api, "getProfile").mockResolvedValue({ name: "Олег П.", firstName: "Олег", initials: "ОП", login: "oleg", role: "engineer" });
+  vi.spyOn(api, "getProfile").mockResolvedValue({ name: "Олег П.", firstName: "Олег", initials: "ОП", login: "oleg", role: "engineer", source: "own" });
   return api;
 };
 

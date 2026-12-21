@@ -3,7 +3,7 @@ import { MINUTE, ORGS } from "./devices";
 
 // Учётки, организации и компьютеры — придуманные (репозиторий публичный).
 
-export const DEMO_PROFILE: Profile = { name: "Иван Демо", firstName: "Иван", initials: "ИД", login: "demo", role: "admin" };
+export const DEMO_PROFILE: Profile = { name: "Иван Демо", firstName: "Иван", initials: "ИД", login: "demo", role: "admin", source: "service-desk" };
 
 export function seedEngineers(now: number): Engineer[] {
   return [

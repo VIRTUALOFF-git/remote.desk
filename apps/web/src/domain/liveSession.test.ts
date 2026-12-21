@@ -1,4 +1,4 @@
-import { billableMinutes, formatClock, toggleAt } from "./liveSession";
+import { NOT_BILLED, billableMinutes, billingText, formatClock, toggleAt } from "./liveSession";
 
 describe("session clock", () => {
   it("formats elapsed time as hh:mm:ss", () => {
@@ -15,6 +15,8 @@ describe("billable minutes", () => {
     expect(billableMinutes((14 * 60 + 22) * 1000)).toBe(15);
     expect(billableMinutes(15 * 60 * 1000)).toBe(15);
     expect(billableMinutes(16 * 60 * 1000, 10)).toBe(20);
+    // Как в сервисе: больше 240 минут не списываем.
+    expect(billableMinutes(5 * 60 * 60 * 1000)).toBe(240);
   });
 });
 
@@ -24,5 +26,15 @@ describe("toggle", () => {
     const next = toggleAt(list, 1);
     expect(next).toEqual([true, true]);
     expect(list).toEqual([true, false]);
+  });
+});
+
+describe("billingText: что будет со временем после сеанса", () => {
+  it("учётка из Service Desk — спишем в заявку", () => {
+    expect(billingText("service-desk", 15)).toBe("спишем 15 мин в заявку");
+  });
+  it("своя учётка Remote — время не будет списано", () => {
+    expect(billingText("own", 15)).toBe(NOT_BILLED);
+    expect(NOT_BILLED).toBe("время не будет списано: учётка не из Service Desk");
   });
 });

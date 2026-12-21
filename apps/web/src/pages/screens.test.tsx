@@ -4,15 +4,18 @@ import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 import { FIXED_NOW, failingApi, renderWithApi } from "../test/render";
 import { createMockApi } from "../api/mockApi";
+import { AuthProvider } from "../auth/AuthContext";
 import { SessionWindowPage } from "./session/SessionWindowPage";
 import { WallPage } from "./WallPage";
 
 function renderSession(route: string, api = createMockApi(() => FIXED_NOW)) {
   return renderWithApi(
-    <Routes>
-      <Route path="/session/:deviceId" element={<SessionWindowPage clock={() => FIXED_NOW} />} />
-      <Route path="/sessions" element={<p>Журнал открыт</p>} />
-    </Routes>,
+    <AuthProvider>
+      <Routes>
+        <Route path="/session/:deviceId" element={<SessionWindowPage clock={() => FIXED_NOW} />} />
+        <Route path="/sessions" element={<p>Журнал открыт</p>} />
+      </Routes>
+    </AuthProvider>,
     { route, api },
   );
 }
@@ -304,21 +307,38 @@ describe("session window", () => {
     expect(screen.getByText("Через ретранслятор")).toBeInTheDocument();
   });
 
-  it("ends the session through the confirmation dialog", async () => {
+  it("завершает сеанс через окно подтверждения: время спишется в заявку само", async () => {
     const user = userEvent.setup();
     renderSession("/session/730%20118%20442");
     await screen.findByRole("heading", { name: /SRV-1C/ });
     await user.click(screen.getByRole("button", { name: "Показать панель справа" }));
     await user.type(screen.getByLabelText(/Заметка/), "Готово");
-    await user.click(screen.getByRole("checkbox", { name: /Решена/ }));
+    expect(screen.queryByRole("checkbox", { name: /Решена/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/спишем 15 мин в заявку/i)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Завершить сеанс" }));
     const dialog = screen.getByRole("dialog");
-    expect(dialog).toHaveTextContent("Перевести заявку");
+    expect(dialog).toHaveTextContent("Спишем 15 мин в заявку №10477");
+    expect(dialog).toHaveTextContent("Заметка войдёт в комментарий");
     await user.click(within(dialog).getByRole("button", { name: "Продолжить сеанс" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Завершить сеанс" }));
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Завершить" }));
     expect(await screen.findByText("Журнал открыт")).toBeInTheDocument();
+  });
+
+  it("своя учётка Remote — честно пишем, что время не будет списано", async () => {
+    const user = userEvent.setup();
+    const api = createMockApi(() => FIXED_NOW);
+    const own = { ...(await api.getProfile()), source: "own" as const };
+    vi.spyOn(api, "getProfile").mockResolvedValue(own);
+    vi.spyOn(api, "login").mockResolvedValue(own);
+    renderSession("/session/730%20118%20442", api);
+    await screen.findByRole("heading", { name: /SRV-1C/ });
+    await user.click(screen.getByRole("button", { name: "Показать панель справа" }));
+    expect(screen.getByText(/время не будет списано: учётка не из Service Desk/)).toBeInTheDocument();
+    expect(screen.queryByText(/спишем \d+ мин в заявку/i)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Завершить сеанс" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Время не будет списано: учётка не из Service Desk");
   });
 
   it("shows the error when ending fails", async () => {

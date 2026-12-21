@@ -2,7 +2,7 @@ import { createHttpApi } from "./httpApi";
 import type { ServerEngineer } from "./serverTypes";
 import { LIVE, LOOSE, MIN, NOW, ORG, PC, SERVER, SESSION, iso } from "../test/serverFixtures";
 
-const ME: ServerEngineer = { id: "e1", login: "ivan", name: "Иван Демо", role: "senior" };
+const ME: ServerEngineer = { id: "e1", login: "ivan", name: "Иван Демо", role: "senior", source: "own" };
 
 interface Call {
   readonly method: string;
@@ -279,19 +279,20 @@ describe("httpApi: session window", () => {
     expect(window.ticket?.id).toBe("1024");
   });
 
-  it("starts a session when the window opens and ends it with minutes and a note", async () => {
+  it("открывает сеанс вместе с окном и завершает его с заметкой — минуты считает сервис", async () => {
     const started = { ...LIVE, id: "s9", deviceId: "d2" };
     const { api, calls } = fakeServer({
       ...BASE,
       "GET /sessions": [],
       "POST /sessions": () => ({ status: 201, data: started }),
-      "POST /sessions/s9/end": { ...started, endedAt: iso(NOW) },
+      "POST /sessions/s9/end": { ...started, endedAt: iso(NOW), deskState: "none" },
     });
     const window = await api.getSessionWindow("730 118 442");
     expect(window).toMatchObject({ name: "SRV-1C", engineer: "Иван Демо" });
     expect(calls.find((c) => c.url === "/api/sessions")?.body).toEqual({ deviceId: "d2", unattended: true });
-    await api.endSession("730 118 442", { billMinutes: 12, attachSummary: false, resolveTicket: false, note: "  Перезапущена служба " });
-    expect(calls.at(-1)).toMatchObject({ url: "/api/sessions/s9/end", body: { billMinutes: 12, note: "Перезапущена служба" } });
+    const ended = await api.endSession("730 118 442", { note: "  Перезапущена служба " });
+    expect(calls.at(-1)).toMatchObject({ url: "/api/sessions/s9/end", body: { note: "Перезапущена служба" } });
+    expect(ended).toEqual({ sessionId: "s9", deskState: "none" });
   });
 
   it("asks for consent when the engineer may not connect unattended", async () => {
@@ -315,7 +316,7 @@ describe("httpApi: session window", () => {
 
   it("ends a session opened in another tab", async () => {
     const { api, calls } = fakeServer({ ...BASE, "GET /sessions": [LIVE], "POST /sessions/s2/end": LIVE });
-    await api.endSession("184 220 517", { attachSummary: false, resolveTicket: false, note: "" });
+    await api.endSession("184 220 517", { note: "" });
     expect(calls.at(-1)).toMatchObject({ url: "/api/sessions/s2/end", body: {} });
   });
 
@@ -329,7 +330,7 @@ describe("httpApi: session window", () => {
     });
     await api.getSessionWindow("730 118 442");
     await api.logout();
-    await expect(api.endSession("730 118 442", { attachSummary: false, resolveTicket: false, note: "" })).rejects.toMatchObject({ status: 409 });
+    await expect(api.endSession("730 118 442", { note: "" })).rejects.toMatchObject({ status: 409 });
     expect(calls.some((c) => c.url === "/api/sessions/s9/end")).toBe(false);
   });
 
@@ -346,7 +347,7 @@ describe("httpApi: session window", () => {
     signedIn = false;
     await expect(api.getProfile()).rejects.toMatchObject({ status: 401 });
     signedIn = true;
-    await expect(api.endSession("730 118 442", { attachSummary: false, resolveTicket: false, note: "" })).rejects.toMatchObject({ status: 409 });
+    await expect(api.endSession("730 118 442", { note: "" })).rejects.toMatchObject({ status: 409 });
     expect(calls.some((c) => c.url === "/api/sessions/s9/end")).toBe(false);
   });
 
@@ -359,14 +360,14 @@ describe("httpApi: session window", () => {
       "POST /sessions/s9/end": () => ({ status: 409, error: "Сеанс уже закончен" }),
     });
     await api.getSessionWindow("730 118 442");
-    await expect(api.endSession("730 118 442", { attachSummary: false, resolveTicket: false, note: "" })).rejects.toMatchObject({ status: 409 });
-    await expect(api.endSession("730 118 442", { attachSummary: false, resolveTicket: false, note: "" })).rejects.toMatchObject({ message: "Открытый сеанс не найден" });
+    await expect(api.endSession("730 118 442", { note: "" })).rejects.toMatchObject({ status: 409 });
+    await expect(api.endSession("730 118 442", { note: "" })).rejects.toMatchObject({ message: "Открытый сеанс не найден" });
     expect(calls.filter((c) => c.url === "/api/sessions/s9/end")).toHaveLength(1);
   });
 
   it("says when there is no open session to end", async () => {
     const { api } = fakeServer({ ...BASE, "GET /sessions": [] });
-    await expect(api.endSession("184 220 517", { attachSummary: false, resolveTicket: false, note: "" })).rejects.toMatchObject({ status: 409, message: "Открытый сеанс не найден" });
+    await expect(api.endSession("184 220 517", { note: "" })).rejects.toMatchObject({ status: 409, message: "Открытый сеанс не найден" });
   });
 });
 
@@ -418,7 +419,7 @@ describe("httpApi: прямое подключение к привязанном
     expect(window.directPass).toBe(PASS);
     expect(window.notice).toBeUndefined();
     expect(calls.find((c) => c.url === "/api/devices/d1/connect")?.body).toEqual({ unattended: false });
-    await api.endSession("184 220 517", { attachSummary: false, resolveTicket: false, note: "" });
+    await api.endSession("184 220 517", { note: "" });
     expect(posts(calls)).toEqual(["/api/devices/d1/connect", "/api/sessions/s9/end"]);
   });
 
@@ -490,7 +491,7 @@ describe("httpApi: прямое подключение к привязанном
     const { api, calls } = fakeServer({ ...BASE, "GET /sessions": [LIVE], "POST /devices/d1/connect": () => issued(LIVE), "POST /sessions/s2/end": LIVE });
     const window = await api.getSessionWindow("184 220 517");
     expect(window.directPass).toBe(PASS);
-    await api.endSession("184 220 517", { attachSummary: false, resolveTicket: false, note: "" });
+    await api.endSession("184 220 517", { note: "" });
     expect(posts(calls)).toEqual(["/api/devices/d1/connect", "/api/sessions/s2/end"]);
   });
 

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { ChatMessage, SessionWindow } from "../../api/types";
-import { billableMinutes, formatClock, toggleAt } from "../../domain/liveSession";
+import { useOptionalAuth } from "../../auth/AuthContext";
+import { NOT_BILLED, billableMinutes, billingText, formatClock, toggleAt } from "../../domain/liveSession";
 import { tabKeyHandler } from "../../ui/tabs";
 import { NEEDS_DESK, NEEDS_ENGINE, NEEDS_SERVICE } from "../common";
 import { SessionChat } from "./SessionChat";
@@ -14,13 +15,6 @@ export const TABS: readonly { id: SideTab; label: string }[] = [
   { id: "scripts", label: "Скрипты" },
 ];
 
-/** Что сделать при завершении сеанса. */
-export interface EndChoices {
-  readonly bill: boolean;
-  readonly summary: boolean;
-  readonly resolve: boolean;
-}
-
 const BUTTON =
   "inline-flex min-h-[38px] items-center justify-center gap-2 rounded-control border border-line bg-white px-3.5 text-[13px] font-semibold text-ink hover:bg-page disabled:cursor-not-allowed disabled:opacity-60";
 const CHECK = "h-4 w-4 accent-brand";
@@ -30,11 +24,11 @@ interface TicketProps {
   readonly elapsedMs: number;
   readonly note: string;
   readonly onNote: (note: string) => void;
-  readonly choices: EndChoices;
-  readonly onChoices: (choices: EndChoices) => void;
 }
 
-function TicketTab({ data, elapsedMs, note, onNote, choices, onChoices }: TicketProps) {
+function TicketTab({ data, elapsedMs, note, onNote }: TicketProps) {
+  // Вне AuthProvider (отдельный показ окна) профиля нет — считаем учётку своей.
+  const source = useOptionalAuth()?.profile?.source ?? "own";
   const ticket = data.ticket;
   const [checks, setChecks] = useState(() => ticket?.checklist.map((item) => item.done) ?? []);
   if (!ticket) {
@@ -84,21 +78,11 @@ function TicketTab({ data, elapsedMs, note, onNote, choices, onChoices }: Ticket
           Позвать коллегу
         </button>
       </div>
-      <fieldset className="flex flex-col gap-2 border-t border-gray-100 pt-3">
-        <legend className="mb-1 text-xs text-ink-muted">При завершении:</legend>
-        <label className="flex items-center gap-2 text-[13px]">
-          <input type="checkbox" className={CHECK} checked={choices.bill} onChange={() => onChoices({ ...choices, bill: !choices.bill })} />
-          Списать {billableMinutes(elapsedMs)} мин в заявку
-        </label>
-        <label className="flex items-center gap-2 text-[13px]">
-          <input type="checkbox" className={CHECK} checked={choices.summary} onChange={() => onChoices({ ...choices, summary: !choices.summary })} />
-          Приложить ИИ-итог сеанса комментарием
-        </label>
-        <label className="flex items-center gap-2 text-[13px]">
-          <input type="checkbox" className={CHECK} checked={choices.resolve} onChange={() => onChoices({ ...choices, resolve: !choices.resolve })} />
-          Перевести заявку в «Решена»
-        </label>
-      </fieldset>
+      <p className="border-t border-gray-100 pt-3 text-[13px] text-ink-muted">
+        {source === "service-desk"
+          ? `При завершении ${billingText(source, billableMinutes(elapsedMs))} и оставим в ней комментарий — его увидит клиент. Статус заявки меняется только в Service Desk.`
+          : `При завершении ${NOT_BILLED}.`}
+      </p>
     </>
   );
 }

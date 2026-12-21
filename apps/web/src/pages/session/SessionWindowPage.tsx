@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useApi } from "../../api/ApiContext";
+import { useOptionalAuth } from "../../auth/AuthContext";
 import { ApiError } from "../../api/http";
 import type { ChatMessage, SessionWindow } from "../../api/types";
 import { deviceIdFrom, hasHandoffFor, ticketFromSearch, writeHandoff } from "../../domain/connect";
@@ -13,33 +14,32 @@ import { useNow } from "../../ui/useNow";
 import { ConnectionLine, RemoteScreen, plainDeviceId, useViewer } from "./RemoteScreen";
 import { unreadCount } from "../../domain/chat";
 import { SessionToolbar } from "./SessionToolbar";
-import { SidePanel, type EndChoices, type SideTab } from "./SidePanel";
+import { SidePanel, type SideTab } from "./SidePanel";
 
 interface EndDialogProps {
   readonly data: SessionWindow;
   readonly adHoc: boolean;
   readonly minutes: number;
-  readonly choices: EndChoices;
   readonly note: string;
   readonly onClose: () => void;
   /** Разорвать соединение во встроенном просмотрщике перед уходом со страницы. */
   readonly onLeave: () => void;
+  /** Сеанс закончен без заявки: предложить привязать (id сеанса в сервисе). */
+  readonly onUnbound: (sessionId: string) => void;
 }
 
-function endLines({ data, adHoc, minutes, choices, note }: Omit<EndDialogProps, "onClose" | "onLeave">): string[] {
+function endLines({ data, adHoc, minutes, note, source }: Pick<EndDialogProps, "data" | "adHoc" | "minutes" | "note"> & { source: "own" | "service-desk" }): string[] {
   if (adHoc) return ["Компьютера нет в системе — сеанс не попадёт в журнал"];
-  if (!data.ticket) return ["Сеанс без заявки — его нужно будет привязать в журнале"];
-  const lines = [
-    choices.bill && `Списать ${minutes} мин в заявку #${data.ticket.id}`,
-    choices.summary && "Приложить ИИ-итог комментарием",
-    choices.resolve && "Перевести заявку в «Решена»",
-    note.trim() && "Заметка уйдёт комментарием",
-  ];
+  if (source !== "service-desk") return ["Время не будет списано: учётка не из Service Desk"];
+  if (!data.ticket) return ["Сеанс без заявки — после завершения предложим привязать его к заявке"];
+  const lines = [`Спишем ${minutes} мин в заявку №${data.ticket.id} и оставим комментарий, его увидит клиент`, note.trim() && "Заметка войдёт в комментарий"];
   return lines.filter((line): line is string => Boolean(line));
 }
 
 function EndDialog(props: EndDialogProps) {
-  const { data, adHoc, minutes, choices, note, onClose, onLeave } = props;
+  const { data, adHoc, note, onClose, onLeave, onUnbound } = props;
+  // Вне AuthProvider (отдельный показ окна) профиля нет — считаем учётку своей.
+  const source = useOptionalAuth()?.profile?.source ?? "own";
   const api = useApi();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
@@ -48,16 +48,15 @@ function EndDialog(props: EndDialogProps) {
     setBusy(true);
     setError("");
     try {
-      if (!adHoc) {
-        await api.endSession(data.deviceId, {
-          billMinutes: data.ticket && choices.bill ? minutes : undefined,
-          attachSummary: choices.summary,
-          resolveTicket: choices.resolve,
-          note,
-        });
+      if (adHoc) {
+        onLeave();
+        navigate("/");
+        return;
       }
+      const ended = await api.endSession(data.deviceId, { note });
       onLeave();
-      navigate(adHoc ? "/" : "/sessions");
+      if (ended.deskState === "none") onUnbound(ended.sessionId);
+      else navigate("/sessions");
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
       setBusy(false);
@@ -79,7 +78,7 @@ function EndDialog(props: EndDialogProps) {
       }
     >
       <ul className="list-disc pl-5 text-sm text-ink-muted">
-        {endLines(props).map((line) => (
+        {endLines({ ...props, source }).map((line) => (
           <li key={line}>{line}</li>
         ))}
       </ul>
@@ -146,7 +145,6 @@ function SessionView({ data, viewOnly, clock, adHoc }: SessionViewProps) {
   };
   const [ending, setEnding] = useState(false);
   const [note, setNote] = useState("");
-  const [choices, setChoices] = useState<EndChoices>({ bill: true, summary: true, resolve: false });
   const elapsedMs = now - data.startedAt;
   const connected = viewer.state?.phase === "connected";
   const viewerViewOnly = viewer.state?.viewOnly;
@@ -221,17 +219,17 @@ function SessionView({ data, viewOnly, clock, adHoc }: SessionViewProps) {
             <span className="ml-auto">Клиент видит рамку «Идёт удалённая помощь — {data.engineer}»</span>
           </div>
         </section>
-        {!adHoc && <SidePanel tab={tab} onTab={setTab} open={panelOpen} onOpen={openPanel} chat={{ messages, onSend: (text) => setMessages((list) => [...list, { from: "engineer", text }]), unread }} data={data} elapsedMs={elapsedMs} note={note} onNote={setNote} choices={choices} onChoices={setChoices} />}
+        {!adHoc && <SidePanel tab={tab} onTab={setTab} open={panelOpen} onOpen={openPanel} chat={{ messages, onSend: (text) => setMessages((list) => [...list, { from: "engineer", text }]), unread }} data={data} elapsedMs={elapsedMs} note={note} onNote={setNote} />}
       </div>
       {ending && (
         <EndDialog
           data={data}
           adHoc={Boolean(adHoc)}
           minutes={billableMinutes(elapsedMs)}
-          choices={choices}
           note={note}
           onClose={() => setEnding(false)}
           onLeave={() => send({ command: "disconnect" })}
+          onUnbound={() => undefined}
         />
       )}
     </div>

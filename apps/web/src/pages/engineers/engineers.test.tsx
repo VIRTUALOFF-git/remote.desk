@@ -16,7 +16,7 @@ const rowOf = (list: HTMLElement, name: string) => within(list).getByText(name).
 
 function asEngineer() {
   const api = createMockApi(() => FIXED_NOW);
-  vi.spyOn(api, "getProfile").mockResolvedValue({ name: "Олег П.", firstName: "Олег", initials: "ОП", login: "oleg", role: "engineer" });
+  vi.spyOn(api, "getProfile").mockResolvedValue({ name: "Олег П.", firstName: "Олег", initials: "ОП", login: "oleg", role: "engineer", source: "own" });
   return api;
 }
 

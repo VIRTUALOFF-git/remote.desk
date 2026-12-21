@@ -86,7 +86,9 @@ export function createMockApi(clock: () => number = Date.now, { signedIn = true 
         : window;
     },
     endSession: async (deviceId) => {
-      findDevice(deviceId);
+      const device = findDevice(deviceId);
+      // Как у сервиса для учётки из деска: с заявкой — в очередь, без — ждёт привязки.
+      return { sessionId: `mock-${device.id}`, deskState: device.ticket ? "queued" : "none" };
     },
     // В тестовых данных все ПК с агентом привязаны; id устройства в «сервисе» — его ID с пробелами.
     findLinkedDevice: async (engineId) => devicesAt(clock()).find((d) => sameEngineId(d.id, engineId))?.id ?? null,

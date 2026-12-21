@@ -1,4 +1,5 @@
 import type { ConsentOverride, DeviceConsent, OrgConsent } from "../domain/consent";
+import type { DeskState } from "../domain/sessions";
 import type { Device } from "../domain/devices";
 import type { SessionRecord } from "../domain/sessions";
 import type { VersionCount } from "../domain/settings";
@@ -21,6 +22,8 @@ export interface Profile {
   readonly initials: string;
   readonly login: string;
   readonly role: Role;
+  /** Откуда учётка: от этого зависит, спишется ли время в заявку. */
+  readonly source: "own" | "service-desk";
 }
 
 /** Ответ входа через Service Desk: профиль и (если вход из заявки) куда перейти. */
@@ -290,11 +293,15 @@ export interface SessionWindow {
   readonly notice?: string;
 }
 
+/** Минуты считает сервис; от консоли — только заметка инженера. */
 export interface EndSessionOptions {
-  readonly billMinutes?: number;
-  readonly attachSummary: boolean;
-  readonly resolveTicket: boolean;
   readonly note: string;
+}
+
+/** Что сервис ответил на завершение: сеанс и что будет с итогом для деска. */
+export interface EndedSession {
+  readonly sessionId: string;
+  readonly deskState: DeskState;
 }
 
 export interface WallData {
@@ -358,7 +365,7 @@ export interface RemoteApi {
   /** requestPass: false — пропуск уже передан просмотрщику (карточка «Подключиться»), второй не просить. */
   /** requestPass: false — пропуск уже передан просмотрщику (карточка «Подключиться»), второй не просить; ticket — номер заявки деска. */
   getSessionWindow(deviceId: string, options?: { readonly requestPass?: boolean; readonly ticket?: number }): Promise<SessionWindow>;
-  endSession(deviceId: string, options: EndSessionOptions): Promise<void>;
+  endSession(deviceId: string, options: EndSessionOptions): Promise<EndedSession>;
   getWall(org?: string): Promise<WallData>;
   getSettings(): Promise<Settings>;
   setSecurityOption(id: string, enabled: boolean): Promise<SecurityOption>;

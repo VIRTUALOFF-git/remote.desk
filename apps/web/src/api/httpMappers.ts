@@ -20,10 +20,10 @@ const HIDDEN_CODE = "••••••";
 
 const time = (value: string | null): number => (value ? Date.parse(value) : 0);
 
-export function toProfile({ name, login, role }: ServerEngineer): Profile {
+export function toProfile({ name, login, role, source }: ServerEngineer): Profile {
   const words = name.trim().split(/\s+/).filter(Boolean);
   const initials = words.slice(0, 2).map((word) => word[0].toUpperCase()).join("") || "?";
-  return { name, firstName: words[0] ?? name, initials, login, role };
+  return { name, firstName: words[0] ?? name, initials, login, role, source: source === "service-desk" ? "service-desk" : "own" };
 }
 
 export function toEngineer({ id, login, name, role, active, createdAt, source }: ServerEngineerView): Engineer {

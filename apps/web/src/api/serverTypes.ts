@@ -11,6 +11,8 @@ export interface ServerEngineer {
   readonly login: string;
   readonly name: string;
   readonly role: Role;
+  /** Откуда учётка; старый сервис поля не отдаёт. */
+  readonly source?: "own" | "service-desk";
 }
 
 /** `POST /auth/desk`: учётка и адрес перехода (null — на главную). */

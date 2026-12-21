@@ -6,7 +6,7 @@ import { createMockApi } from "../../api/mockApi";
 import type { Integration, Profile } from "../../api/types";
 import { FIXED_NOW, renderWithApi } from "../../test/render";
 
-const ENGINEER: Profile = { name: "Олег П.", firstName: "Олег", initials: "ОП", login: "oleg", role: "engineer" };
+const ENGINEER: Profile = { name: "Олег П.", firstName: "Олег", initials: "ОП", login: "oleg", role: "engineer", source: "own" };
 const IDLE: Integration = { connected: true, enabled: false, lastSyncAt: Date.now() - 5 * 60_000, pendingOutbox: 3 };
 
 function setup(state: Integration, profile?: Profile) {
