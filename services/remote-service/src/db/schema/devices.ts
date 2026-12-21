@@ -12,6 +12,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { cmdbItems } from "./cmdb";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -82,6 +83,8 @@ export const devices = pgTable(
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
     /** Согласие пользователя ПК: ask — всегда спрашивать, skip — нет, inherit — как у организации. */
     consentOverride: text("consent_override").$type<ConsentOverride>().notNull().default("inherit"),
+    /** Карточка оборудования в деске (uuid); одна карточка — только у одного ПК. Главный по привязкам — Remote. */
+    cmdbItemId: uuid("cmdb_item_id").references(() => cmdbItems.id),
     /** Удалён: скрыт из списков, синхронизация его не возвращает; ручное добавление того же ID — возвращает. */
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: createdAt(),
@@ -96,5 +99,6 @@ export const devices = pgTable(
     check("devices_group_needs_org", sql`${table.groupId} IS NULL OR ${table.organizationId} IS NOT NULL`),
     index("devices_organization_idx").on(table.organizationId),
     index("devices_group_idx").on(table.groupId),
+    uniqueIndex("devices_cmdb_item_uq").on(table.cmdbItemId).where(sql`${table.cmdbItemId} IS NOT NULL`),
   ],
 );

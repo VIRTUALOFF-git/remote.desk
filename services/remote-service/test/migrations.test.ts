@@ -49,6 +49,15 @@ test("миграции применяются и включают запрет �
       db.insert(schema.remoteSessions).values({ engineerId: deskEngineer.id, deskState: "failed", deskError: "я".repeat(301) }),
     ).rejects.toThrow();
     await expect(db.insert(schema.remoteSessions).values({ engineerId: deskEngineer.id, deskState: "queued" })).rejects.toThrow();
+    // 0009: копия карточек оборудования из деска, привязка ПК — одна карточка у одного ПК.
+    const [card] = await db
+      .insert(schema.cmdbItems)
+      .values({ id: "00000000-0000-4000-8000-000000000512", companyId: "11111111-2222-4333-8444-555555555555", name: "БУХ-03", syncedAt: new Date() })
+      .returning();
+    expect(device.cmdbItemId).toBeNull();
+    await db.update(schema.devices).set({ cmdbItemId: card.id });
+    await expect(db.insert(schema.devices).values({ engineId: "2", name: "ПК 2", cmdbItemId: card.id })).rejects.toThrow();
+    await expect(db.select().from(schema.deskCmdbRequests)).resolves.toEqual([]);
   } finally {
     await client.close();
   }
