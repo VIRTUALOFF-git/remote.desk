@@ -5,6 +5,7 @@ import { deskName } from "../auth/desk-ticket";
 import { ok, ZodPipe } from "../common/api";
 import { uuidParam } from "../common/query";
 import { ticketNumberSchema } from "../common/ticket-number";
+import { DeskCmdbService } from "./desk-cmdb.service";
 import { DeskKeyGuard } from "./desk-key.guard";
 import { DeskSyncService } from "./desk-sync.service";
 
@@ -53,12 +54,46 @@ const sessionResult = z.discriminatedUnion("ok", [
   }),
 ]);
 
+/** До 20 000 карточек за раз; тело — до DESK_CMDB_BODY_LIMIT (8 МБ, см. body-guards). */
+const MAX_CMDB = 20_000;
+const lowerUuid = (message: string) => z.string().uuid(message).transform((value) => value.toLowerCase());
+/** Необязательный текст карточки: пустое и одни пробелы — null. */
+const cardText = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .nullable()
+    .optional()
+    .transform((value) => {
+      const trimmed = (value ?? "").trim();
+      return trimmed === "" ? null : trimmed;
+    });
+const cmdbSnapshot = z.object({
+  items: z
+    .array(
+      z.object({
+        id: lowerUuid("неверный идентификатор карточки"),
+        companyId: lowerUuid("неверный идентификатор клиента"),
+        name: z.string().trim().min(1, "не может быть пустым").max(300),
+        cardNo: z.number().int().min(1).max(2_147_483_647).nullable(),
+        serialNumber: cardText(200),
+        model: cardText(300),
+        typeName: cardText(200),
+        contactName: cardText(300),
+      }),
+    )
+    .max(MAX_CMDB),
+});
+
 /** Раздел для переходника деска: без входа инженера, только по ключу интеграции. */
 @Public()
 @UseGuards(DeskKeyGuard)
 @Controller("integration/desk")
 export class DeskIntegrationController {
-  constructor(@Inject(DeskSyncService) private readonly sync: DeskSyncService) {}
+  constructor(
+    @Inject(DeskSyncService) private readonly sync: DeskSyncService,
+    @Inject(DeskCmdbService) private readonly cmdb: DeskCmdbService,
+  ) {}
 
   @Post("heartbeat")
   @HttpCode(200)
@@ -81,6 +116,12 @@ export class DeskIntegrationController {
   @Put("engineers/snapshot")
   async engineers(@Body(new ZodPipe(engineersSnapshot)) body: z.infer<typeof engineersSnapshot>) {
     return ok(await this.sync.applyEngineers(body.engineers));
+  }
+
+  /** Полный список активных карточек оборудования клиентов: заменяет копию в Remote. */
+  @Put("cmdb/snapshot")
+  async cmdbSnapshot(@Body(new ZodPipe(cmdbSnapshot)) body: z.infer<typeof cmdbSnapshot>) {
+    return ok(await this.cmdb.applySnapshot(body.items));
   }
 
   @Get("outbox")

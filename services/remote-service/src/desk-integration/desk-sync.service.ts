@@ -6,6 +6,7 @@ import { removeOrganization } from "../devices/organization-removal";
 import { appendJournal } from "../journal/journal";
 import { ticketNumberOf } from "../sessions/desk-billing";
 import { applyRoster, type RosterEntry, type RosterResult } from "./engineer-roster";
+import { lockEnabled, markExchange } from "./exchange";
 import { readState } from "./integration.service";
 
 /** Живой клиент деска. Удаление — только полной сверкой (см. applySnapshot). */
@@ -36,7 +37,6 @@ export type DeskResult = { readonly attemptId: string } & (
 type Organization = typeof organizations.$inferSelect;
 
 const FROM_DESK = { engineerId: null, ip: null } as const;
-const NOT_ENABLED = "Связка с Service Desk не включена в Remote";
 /** Причина отказа, когда деск ответил номером другой заявки, чем привязан к сеансу. */
 export const TICKET_MISMATCH_ERROR = "Service Desk ответил номером другой заявки — привяжите заново";
 
@@ -275,12 +275,11 @@ export class DeskSyncService {
    * идут по очереди — без гонок вставки одного клиента и взаимных блокировок.
    */
   private async requireEnabled(tx: DbOrTx): Promise<void> {
-    const [state] = await tx.select().from(integrationState).where(eq(integrationState.id, 1)).for("update");
-    if (!state.enabled) throw new ConflictException(NOT_ENABLED);
+    await lockEnabled(tx);
   }
 
   /** Отметка «связь была» — до транзакции, чтобы её не откатил отказ 409. */
   private async touch(): Promise<void> {
-    await this.db.update(integrationState).set({ lastExchangeAt: this.clock.now() }).where(eq(integrationState.id, 1));
+    await markExchange(this.db, this.clock.now());
   }
 }
