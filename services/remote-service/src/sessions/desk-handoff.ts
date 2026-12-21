@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { type DeskAttemptKind, type DeskState, deskOutbox, devices, engineers, organizations, quickCodes, remoteSessions } from "../db/schema";
 import type { DbOrTx } from "../db/types";
 
@@ -116,15 +116,21 @@ export function createTicketPayload(facts: SessionFacts): SessionCreateTicketPay
 /**
  * Ставит сеанс в очередь для деска: новый attemptId на каждую постановку (завершение или привязка),
  * элемент в desk_outbox и текущая попытка в сеансе. Повторы одного элемента переходник шлёт с тем же
- * attemptId (ключ повтора в деске — `remote:<attemptId>`). Вызывать в той же транзакции, что меняет сеанс.
+ * attemptId (ключ повтора в деске — `remote:<attemptId>`). Прежние неподтверждённые элементы этого сеанса
+ * подтверждаются (now): переходник не отправит устаревшую попытку. Вызывать в той же транзакции, что меняет сеанс.
  */
 export async function queueForDesk(
   db: DbOrTx,
   sessionId: string,
   kind: DeskOutboxKind,
   payload: SessionFinishedPayload | SessionCreateTicketPayload,
+  now: Date,
 ): Promise<string> {
   const attemptId = randomUUID();
+  await db
+    .update(deskOutbox)
+    .set({ ackedAt: now })
+    .where(and(isNull(deskOutbox.ackedAt), sql`${deskOutbox.payload}->>'sessionId' = ${sessionId}`));
   await db.insert(deskOutbox).values({ kind, payload: { ...payload, attemptId } });
   await db.update(remoteSessions).set({ deskAttemptId: attemptId, deskAttemptKind: kind }).where(eq(remoteSessions.id, sessionId));
   return attemptId;

@@ -2,7 +2,7 @@ import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundExce
 import { eq } from "drizzle-orm";
 import type { CurrentEngineer } from "../auth/auth.service";
 import { type DeskState, remoteSessions } from "../db/schema";
-import { DB, type Db } from "../db/types";
+import { CLOCK, type Clock, DB, type Db } from "../db/types";
 import { appendJournal } from "../journal/journal";
 import {
   createTicketPayload,
@@ -42,7 +42,10 @@ export function assertCanBind(engineer: CurrentEngineer, facts: SessionFacts): v
 /** Привязка закрытого сеанса к заявке деска (сразу после сеанса или позже из журнала). */
 @Injectable()
 export class SessionTicketService {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    @Inject(CLOCK) private readonly clock: Clock,
+  ) {}
 
   async bind(engineer: CurrentEngineer, id: string, target: TicketTarget, ip: string | null): Promise<SessionView> {
     return this.db.transaction(async (tx) => {
@@ -53,11 +56,11 @@ export class SessionTicketService {
       assertCanBind(engineer, facts);
 
       if ("ticket" in target) {
-        await queueForDesk(tx, id, SESSION_FINISHED, finishedPayload(facts, target.ticket));
+        await queueForDesk(tx, id, SESSION_FINISHED, finishedPayload(facts, target.ticket), this.clock.now());
         await tx.update(remoteSessions).set({ deskState: "queued", deskError: null, ticket: String(target.ticket) }).where(eq(remoteSessions.id, id));
       } else {
         // companyId может быть null — деск создаст заявку без клиента.
-        await queueForDesk(tx, id, SESSION_CREATE_TICKET, createTicketPayload(facts));
+        await queueForDesk(tx, id, SESSION_CREATE_TICKET, createTicketPayload(facts), this.clock.now());
         await tx.update(remoteSessions).set({ deskState: "queued", deskError: null }).where(eq(remoteSessions.id, id));
       }
       await appendJournal(tx, {

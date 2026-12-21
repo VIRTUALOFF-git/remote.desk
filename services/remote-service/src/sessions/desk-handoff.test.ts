@@ -117,13 +117,14 @@ describe("элементы очереди", () => {
     const id = await endedSession({ deviceId: deskDevice, ticket: "1024" });
     const facts = await loadSessionFacts(t.db, id);
     if (facts === undefined) throw new Error("нет сеанса");
-    const first = await queueForDesk(t.db, id, SESSION_FINISHED, finishedPayload(facts, 1024));
-    const second = await queueForDesk(t.db, id, SESSION_CREATE_TICKET, createTicketPayload(facts));
+    const first = await queueForDesk(t.db, id, SESSION_FINISHED, finishedPayload(facts, 1024), ENDED);
+    const second = await queueForDesk(t.db, id, SESSION_CREATE_TICKET, createTicketPayload(facts), ENDED);
     expect(first).toMatch(/^[0-9a-f-]{36}$/);
     expect(second).not.toBe(first);
     const rows = (await t.db.select().from(deskOutbox)).filter((r) => r.payload.sessionId === id);
+    // Новая постановка подтверждает прежние неотправленные элементы сеанса: старая попытка не уйдёт в деск.
     expect(rows.map((r) => [r.kind, r.payload.attemptId, r.ackedAt])).toEqual([
-      ["session.finished", first, null],
+      ["session.finished", first, ENDED],
       ["session.create_ticket", second, null],
     ]);
     const [row] = await t.db.select().from(remoteSessions).where(eq(remoteSessions.id, id));

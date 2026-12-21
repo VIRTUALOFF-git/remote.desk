@@ -195,7 +195,7 @@ export class SessionsService {
     const ticketNumber = ticketNumberOf(facts.ticket);
     const deskState = deskStateOnEnd(facts.engineerSource, ticketNumber, autoClosed);
     if (deskState === "queued" && ticketNumber !== null) {
-      await queueForDesk(tx, id, SESSION_FINISHED, finishedPayload(facts, ticketNumber));
+      await queueForDesk(tx, id, SESSION_FINISHED, finishedPayload(facts, ticketNumber), endedAt);
     }
     // Автозакрытие: время неизвестно — помечаем «проверьте время» даже если вышло ровно 240.
     const billCapped = bill.capped || autoClosed;

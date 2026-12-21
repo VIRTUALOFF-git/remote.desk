@@ -91,8 +91,10 @@ test("отказ деска → привязка к другому номеру 
 
   const rebound = await asEngineer.post(`/api/sessions/${id}/ticket`, { ticket: 1000 }).expect(200);
   expect(rebound.body.data).toMatchObject({ deskState: "queued", ticket: "1000", deskError: null });
-  const [, second] = await pendingFor(id);
-  expect(second.payload.attemptId).not.toBe(oldAttempt);
+  // Старый элемент подтверждён при перепривязке: в очереди только новая попытка.
+  const pending = await pendingFor(id);
+  expect(pending).toHaveLength(1);
+  expect(pending[0].payload.attemptId).not.toBe(oldAttempt);
 
   // Запоздавший повтор старой попытки не ломает новую.
   await desk.post(`/api/integration/desk/sessions/${id}/result`, { attemptId: oldAttempt, ok: false, error: "Заявка №999 не найдена" }).expect(200);

@@ -1,7 +1,7 @@
 import { ConflictException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import { asc, desc, eq } from "drizzle-orm";
 import { createTestDb, type TestDb } from "../../test/db";
-import { addDeskEngineer, addDeskOrganization, addDevice, addEngineer } from "../../test/fixtures";
+import { addDeskEngineer, addDeskOrganization, addDevice, addEngineer, testClock } from "../../test/fixtures";
 import type { CurrentEngineer } from "../auth/auth.service";
 import { deskOutbox, type DeskState, journal, remoteSessions } from "../db/schema";
 import { SessionTicketService } from "./session-ticket.service";
@@ -20,7 +20,7 @@ let device: string;
 
 beforeAll(async () => {
   t = await createTestDb();
-  service = new SessionTicketService(t.db);
+  service = new SessionTicketService(t.db, testClock(new Date("2026-12-21T10:00:00Z")));
   emp = await addDeskEngineer(t.db, "emp@example.test", "Сотрудник", "desk-emp-1");
   colleague = await addDeskEngineer(t.db, "col@example.test", "Коллега", "desk-emp-2");
   admin = await addDeskEngineer(t.db, "adm@example.test", "Админ", "desk-adm", "admin");
