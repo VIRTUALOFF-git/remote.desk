@@ -56,7 +56,7 @@
 
 Результат по сеансу, у которого `desk_state` уже `sent` или `failed`, Remote принимает повторно без ошибки (200), состояние берётся из последнего результата для текущей попытки; результат по устаревшей попытке игнорируется (200).
 
-**Результат от переходника (`POST /api/integration/desk/sessions/:id/result`, ключ интеграции).** Тело `{ ok: true, ticketNumber }` или `{ ok: false, error }` (до 300 знаков). `ok` → `desk_state = sent`, `ticket = ticketNumber`; иначе `failed` и `desk_error`. Журнал аудита — `session.desk_result`.
+**Результат от переходника (`POST /api/integration/desk/sessions/:id/result`, ключ интеграции).** Тело `{ attemptId, ok: true, ticketNumber }` или `{ attemptId, ok: false, error }` (до 300 знаков). Противоположный результат для той же попытки — 409. `ok` → `desk_state = sent`, `ticket = ticketNumber`; иначе `failed` и `desk_error`. Журнал аудита — `session.desk_result`.
 
 **Журнал сеансов.** Колонка заявки: «№1024 · 30 мин», «ждёт отправки», «не удалось: …», «время не списано: учётка не из Service Desk». Сеанс без заявки — красный с кнопкой «Привязать к заявке»; `failed` — тоже с этой кнопкой. `bill_capped` — пометка «проверьте время».
 
