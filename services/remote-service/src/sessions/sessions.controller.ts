@@ -4,6 +4,7 @@ import type { CurrentEngineer as Engineer } from "../auth/auth.service";
 import { type AuthedRequest, CurrentEngineer, Requires } from "../auth/decorators";
 import { ok, ZodPipe } from "../common/api";
 import { isoDate, listLimit, optionalBody, uuidParam } from "../common/query";
+import { SessionTicketService } from "./session-ticket.service";
 import { SessionsService } from "./sessions.service";
 
 const ticket = z.string().trim().min(1).max(64);
@@ -21,6 +22,12 @@ const endSchema = optionalBody(
   }),
 );
 
+/** Номер заявки деска (1…999 999 999) или создание новой. Лишние поля — 400. */
+const bindSchema = z.union([
+  z.object({ ticket: z.number().int().min(1).max(999_999_999) }).strict(),
+  z.object({ create: z.literal(true) }).strict(),
+]);
+
 const listSchema = z.object({
   from: isoDate.optional(),
   to: isoDate.optional(),
@@ -31,7 +38,10 @@ const listSchema = z.object({
 
 @Controller("sessions")
 export class SessionsController {
-  constructor(@Inject(SessionsService) private readonly sessions: SessionsService) {}
+  constructor(
+    @Inject(SessionsService) private readonly sessions: SessionsService,
+    @Inject(SessionTicketService) private readonly tickets: SessionTicketService,
+  ) {}
 
   @Post()
   @Requires("connect")
@@ -53,6 +63,19 @@ export class SessionsController {
     @Req() request: AuthedRequest,
   ) {
     return ok(await this.sessions.end(engineer, id, body, request.ip ?? null));
+  }
+
+  /** Привязать закрытый сеанс к заявке Service Desk: номер существующей или «создать заявку». */
+  @Post(":id/ticket")
+  @HttpCode(200)
+  @Requires("connect")
+  async bindTicket(
+    @Param("id", new ZodPipe(uuidParam)) id: string,
+    @Body(new ZodPipe(bindSchema)) body: z.infer<typeof bindSchema>,
+    @CurrentEngineer() engineer: Engineer,
+    @Req() request: AuthedRequest,
+  ) {
+    return ok(await this.tickets.bind(engineer, id, body, request.ip ?? null));
   }
 
   @Get()

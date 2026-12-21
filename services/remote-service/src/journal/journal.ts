@@ -31,6 +31,9 @@ export type JournalAction =
   | "session.ended"
   | "session.auto_closed"
   | "session.denied"
+  // Связка с Service Desk: привязка сеанса к заявке и итог от переходника деска.
+  | "session.ticket_bound"
+  | "session.desk_result"
   // Итог запроса согласия у пользователя ПК (по ответу сервера соединения).
   | "session.consent_allowed"
   | "session.consent_denied"

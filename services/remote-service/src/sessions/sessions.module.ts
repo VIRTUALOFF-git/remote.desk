@@ -23,6 +23,7 @@ import {
   DirectConnectService,
   type DirectPassLimiters,
 } from "./direct-connect.service";
+import { SessionTicketService } from "./session-ticket.service";
 import { SessionsController } from "./sessions.controller";
 import { SessionsService } from "./sessions.service";
 
@@ -34,6 +35,7 @@ import { SessionsService } from "./sessions.service";
   controllers: [SessionsController, QuickCodesController, JournalController, DirectConnectController],
   providers: [
     SessionsService,
+    SessionTicketService,
     SessionAutoCloser,
     {
       provide: ENGINE_PASS_ISSUER,
