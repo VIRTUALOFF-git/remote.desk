@@ -1,7 +1,23 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useLoad } from "../api/ApiContext";
-import { FLAG_LABELS, filterSessions, matchesView, type SessionView, formatDuration, sessionFlags, sessionStats, sessionsToCsv, whenLabel, type SessionRecord } from "../domain/sessions";
+import {
+  FLAG_LABELS,
+  boundLocally,
+  filterSessions,
+  formatDuration,
+  matchesView,
+  needsTicket,
+  sessionFlags,
+  sessionStats,
+  sessionsToCsv,
+  ticketLabel,
+  whenLabel,
+  type SessionRecord,
+  type SessionView,
+  type TicketTarget,
+} from "../domain/sessions";
+import { BindTicketModal } from "./BindTicketModal";
 import { useOrg } from "../layout/OrgContext";
 import { sameMonth } from "../domain/time";
 import { Button } from "../ui/Button";
@@ -36,9 +52,10 @@ function Tile({ label, value, alert = false }: { label: string; value: string; a
   );
 }
 
-function SessionRow({ session, now, selected, onWatch }: { session: SessionRecord; now: number; selected: boolean; onWatch: () => void }) {
+function SessionRow({ session, now, selected, onWatch, onBind }: { session: SessionRecord; now: number; selected: boolean; onWatch: () => void; onBind: () => void }) {
   const flags = sessionFlags(session);
   const bad = flags.length > 0;
+  const unbound = needsTicket(session);
   return (
     <tr className={`${selected ? "bg-brand-soft/60" : bad ? "bg-red-50/60" : ""}`}>
       <td className="py-2.5 pl-4 text-ink-muted">{whenLabel(session.startedAt, now)}</td>
@@ -46,7 +63,19 @@ function SessionRow({ session, now, selected, onWatch }: { session: SessionRecor
       <td>
         <b className="font-semibold">{session.device}</b> <span className="text-ink-muted">· {session.org}</span>
       </td>
-      <td>{session.ticket ? `#${session.ticket}` : <span className="text-red-800">—</span>}</td>
+      <td>
+        <span className={unbound ? "text-red-800" : session.deskState === "own_account" ? "text-ink-muted" : ""}>{ticketLabel(session)}</span>
+        {unbound && (
+          <button
+            type="button"
+            onClick={onBind}
+            aria-label={`Привязать к заявке: ${session.device} ${whenLabel(session.startedAt, now)}`}
+            className="ml-2 text-xs font-semibold text-brand-dark hover:text-brand-darker"
+          >
+            Привязать к заявке
+          </button>
+        )}
+      </td>
       <td className="tabular-nums">{formatDuration(session.durationMin)}</td>
       <td className="text-xs">
         {bad ? <span className="font-semibold text-red-800">{flags.map((f) => FLAG_LABELS[f]).join(" · ")}</span> : <span className="text-ink-muted">{session.note ?? "Без замечаний"}</span>}
@@ -83,13 +112,24 @@ function SessionsView({ sessions, now }: { sessions: SessionRecord[]; now: numbe
   const [period, setPeriod] = useState(MONTH);
   const [watching, setWatching] = useState<string | null>(null);
   const [status, setStatus] = useState("");
+  /** Привязанные в этой вкладке сеансы — «ждёт отправки» до ответа деска (исходный список не меняем). */
+  const [bound, setBound] = useState<ReadonlyMap<string, TicketTarget>>(new Map());
+  const [binding, setBinding] = useState<SessionRecord | null>(null);
+  const current = useMemo(
+    () =>
+      sessions.map((s) => {
+        const target = bound.get(s.id);
+        return target ? boundLocally(s, target) : s;
+      }),
+    [sessions, bound],
+  );
   // С Главной можно прийти сразу на нужный отбор: /sessions?view=no-ticket.
   const [params] = useSearchParams();
   const [view, setView] = useState<SessionView>(() => toView(params.get("view")));
 
-  const engineers = useMemo(() => [...new Set(sessions.map((s) => s.engineer))].sort(), [sessions]);
-  const orgs = useMemo(() => [...new Set(sessions.map((s) => s.org))].sort(), [sessions]);
-  const filtered = filterSessions(sessions, { engineer, org });
+  const engineers = useMemo(() => [...new Set(current.map((s) => s.engineer))].sort(), [current]);
+  const orgs = useMemo(() => [...new Set(current.map((s) => s.org))].sort(), [current]);
+  const filtered = filterSessions(current, { engineer, org });
   const [sort, onSort] = useSort<SessionSortKey>({ key: "when", dir: "desc" });
   const inPeriod = period === MONTH ? filtered.filter((s) => sameMonth(s.startedAt, now)) : filtered;
   const rows = sortRows(inPeriod.filter((s) => matchesView(s, view, now)), sort, SESSION_SORT);
@@ -170,7 +210,7 @@ function SessionsView({ sessions, now }: { sessions: SessionRecord[]; now: numbe
               </thead>
               <tbody>
                 {rows.map((session) => (
-                  <SessionRow key={session.id} session={session} now={now} selected={session.id === watched?.id} onWatch={() => setWatching(session.id)} />
+                  <SessionRow key={session.id} session={session} now={now} selected={session.id === watched?.id} onWatch={() => setWatching(session.id)} onBind={() => setBinding(session)} />
                 ))}
               </tbody>
             </table>
@@ -185,6 +225,18 @@ function SessionsView({ sessions, now }: { sessions: SessionRecord[]; now: numbe
           </Card>
         )}
       </div>
+      {binding && (
+        <BindTicketModal
+          sessionId={binding.id}
+          device={binding.device}
+          onDone={(target) => {
+            setBound(new Map([...bound, [binding.id, target]]));
+            setStatus("Сеанс отправлен в Service Desk — время спишется, когда деск ответит");
+            setBinding(null);
+          }}
+          onLater={() => setBinding(null)}
+        />
+      )}
     </>
   );
 }
