@@ -58,6 +58,9 @@ describe("начало сеанса", () => {
       endedAt: null,
       billMinutes: null,
       note: null,
+      deskState: "none",
+      deskError: null,
+      billCapped: false,
     });
     expect(await lastJournal()).toMatchObject({
       action: "session.started",

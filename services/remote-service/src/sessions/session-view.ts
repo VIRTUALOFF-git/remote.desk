@@ -1,5 +1,5 @@
 import { and, desc, eq, gte, lte, type SQL } from "drizzle-orm";
-import { devices, engineers, organizations, remoteSessions } from "../db/schema";
+import { type DeskState, devices, engineers, organizations, remoteSessions } from "../db/schema";
 import type { DbOrTx } from "../db/types";
 
 /** Сеанс в ответе API (договор: `Session`). */
@@ -16,6 +16,9 @@ export interface SessionView {
   readonly endedAt: string | null;
   readonly billMinutes: number | null;
   readonly note: string | null;
+  readonly deskState: DeskState;
+  readonly deskError: string | null;
+  readonly billCapped: boolean;
 }
 
 export interface SessionFilter {
@@ -40,6 +43,9 @@ const columns = {
   endedAt: remoteSessions.endedAt,
   billMinutes: remoteSessions.billMinutes,
   note: remoteSessions.note,
+  deskState: remoteSessions.deskState,
+  deskError: remoteSessions.deskError,
+  billCapped: remoteSessions.billCapped,
 };
 
 function conditions(filter: SessionFilter): SQL[] {

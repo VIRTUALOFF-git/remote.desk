@@ -38,6 +38,12 @@ test("миграции применяются и включают запрет �
     await db.insert(schema.deskTicketsUsed).values({ jti: "j1", usedAt: new Date() });
     // 0007: у учётки из деска обязателен id сотрудника в деске.
     await expect(db.insert(schema.engineers).values({ login: "d@b.test", name: "Без id", source: "service-desk" })).rejects.toThrow();
+    // 0008: состояние итога для деска у сеанса.
+    const [session] = await db.insert(schema.remoteSessions).values({ engineerId: deskEngineer.id }).returning();
+    expect(session).toMatchObject({ deskState: "none", deskError: null, billCapped: false, deskAttemptId: null });
+    await expect(
+      db.insert(schema.remoteSessions).values({ engineerId: deskEngineer.id, deskState: "lost" as never }),
+    ).rejects.toThrow();
   } finally {
     await client.close();
   }

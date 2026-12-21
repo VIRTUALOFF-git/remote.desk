@@ -24,9 +24,13 @@ test("ID компьютера уникален", async () => {
   await expect(t.db.insert(devices).values({ engineId: "100200300", name: "Дубль" })).rejects.toThrow();
 });
 
-test("сеанс по умолчанию — через агента и без конца", async () => {
+test("сеанс по умолчанию — через агента, без конца и без итога для деска", async () => {
   const [row] = await t.db.insert(remoteSessions).values({ deviceId, engineerId }).returning();
-  expect(row).toMatchObject({ kind: "agent", endedAt: null, billMinutes: null, quickCodeId: null });
+  expect(row).toMatchObject({ kind: "agent", endedAt: null, billMinutes: null, quickCodeId: null, deskState: "none", deskError: null, billCapped: false, deskAttemptId: null });
+});
+
+test("состояние итога — только из списка", async () => {
+  await expect(t.db.insert(remoteSessions).values({ deviceId, engineerId, deskState: "lost" as never })).rejects.toThrow();
 });
 
 test("минуты не меньше 0", async () => {

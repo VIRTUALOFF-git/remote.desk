@@ -6,6 +6,15 @@ import { devices } from "./devices";
 export const sessionKind = pgEnum("session_kind", ["agent", "one-time"]);
 
 /**
+ * Итог сеанса для Service Desk: none — не отправлялся (нет заявки), queued — в очереди,
+ * sent — время списано и комментарий в заявке, failed — деск отказал (причина в desk_error),
+ * own_account — учётка инженера не из деска, итог не отправляется.
+ */
+export const DESK_STATES = ["none", "queued", "sent", "failed", "own_account"] as const;
+export type DeskState = (typeof DESK_STATES)[number];
+export const sessionDeskState = pgEnum("session_desk_state", DESK_STATES);
+
+/**
  * Коды быстрого подключения: 6 цифр, 15 минут, один раз. Хранится только HMAC кода.
  * Двух неиспользованных кодов с одним хешем быть не может (уникальный частичный индекс);
  * истёкшие неиспользованные с тем же хешем сервис удаляет перед выдачей нового.
@@ -50,6 +59,16 @@ export const remoteSessions = pgTable(
     endedAt: timestamp("ended_at", { withTimezone: true }),
     billMinutes: integer("bill_minutes"),
     note: text("note"),
+    deskState: sessionDeskState("desk_state").notNull().default("none"),
+    /** Почему деск отказал (для failed), до 300 знаков. */
+    deskError: text("desk_error"),
+    /** Списано 240 минут из большего — «проверьте время». */
+    billCapped: boolean("bill_capped").notNull().default(false),
+    /**
+     * Текущая попытка отправки в деск (attemptId последнего элемента очереди). Итог от переходника
+     * с другим attemptId — по устаревшей попытке, он игнорируется. Наружу не отдаётся.
+     */
+    deskAttemptId: uuid("desk_attempt_id"),
   },
   (table) => [
     check("remote_sessions_bill_minutes_check", sql`${table.billMinutes} >= 0`),
