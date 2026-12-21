@@ -1,4 +1,5 @@
-import { readFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
@@ -46,6 +47,36 @@ test("миграции применяются и включают запрет �
     ).rejects.toThrow();
   } finally {
     await client.close();
+  }
+});
+
+test("0008: завершённые до связки сеансы получают состояние legacy, идущие — none", async () => {
+  const client = await newPglite();
+  const folder = path.resolve(__dirname, "../drizzle");
+  const before = await mkdtemp(path.join(tmpdir(), "migrations-0007-"));
+  try {
+    // Папка миграций «как до 0008»: тот же набор без последней записи журнала.
+    await cp(folder, before, { recursive: true });
+    const journalPath = path.join(before, "meta/_journal.json");
+    const journal = JSON.parse(await readFile(journalPath, "utf8")) as { entries: { idx: number }[] };
+    await writeFile(journalPath, JSON.stringify({ ...journal, entries: journal.entries.filter((e) => e.idx <= 7) }));
+    const db = drizzle(client, { schema });
+    await migrate(db, { migrationsFolder: before });
+    const [engineer] = await db.execute<{ id: string }>(
+      sql`INSERT INTO engineers (login, name, password_hash) VALUES ('old', 'Старый', 'x') RETURNING id`,
+    ).then((r) => r.rows);
+    await db.execute(sql`INSERT INTO remote_sessions (engineer_id, ended_at, bill_minutes) VALUES (${engineer.id}, now(), 15)`);
+    await db.execute(sql`INSERT INTO remote_sessions (engineer_id) VALUES (${engineer.id})`);
+
+    await migrate(db, { migrationsFolder: folder });
+    const rows = await db.select().from(schema.remoteSessions);
+    expect(rows.map((r) => [r.endedAt === null ? "идёт" : "закончен", r.deskState]).sort()).toEqual([
+      ["закончен", "legacy"],
+      ["идёт", "none"],
+    ]);
+  } finally {
+    await client.close();
+    await rm(before, { recursive: true, force: true });
   }
 });
 

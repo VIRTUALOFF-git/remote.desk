@@ -1,7 +1,8 @@
 import { pad2 } from "./time";
 
 /** Итог сеанса для Service Desk (как в сервисе). */
-export type DeskState = "none" | "queued" | "sent" | "failed" | "own_account";
+/** legacy — сеанс закончился до связки с деском: время списывается в деске вручную. */
+export type DeskState = "none" | "queued" | "sent" | "failed" | "own_account" | "legacy";
 
 /** Привязка к заявке: номер существующей или «создать новую». */
 export type TicketTarget = { readonly ticket: number } | { readonly create: true };
@@ -32,6 +33,8 @@ export function ticketLabel(session: SessionRecord): string {
       return `не удалось: ${session.deskError ?? "причина неизвестна"}`;
     case "own_account":
       return "время не списано: учётка не из Service Desk";
+    case "legacy":
+      return number ? `${number} · до связки с деском` : "до связки с деском";
     default:
       return number || "—";
   }

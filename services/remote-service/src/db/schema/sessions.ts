@@ -8,9 +8,10 @@ export const sessionKind = pgEnum("session_kind", ["agent", "one-time"]);
 /**
  * Итог сеанса для Service Desk: none — не отправлялся (нет заявки), queued — в очереди,
  * sent — время списано и комментарий в заявке, failed — деск отказал (причина в desk_error),
- * own_account — учётка инженера не из деска, итог не отправляется.
+ * own_account — учётка инженера не из деска, итог не отправляется; legacy — сеанс закончился
+ * до связки с деском (миграция 0008), время списывается в деске вручную.
  */
-export const DESK_STATES = ["none", "queued", "sent", "failed", "own_account"] as const;
+export const DESK_STATES = ["none", "queued", "sent", "failed", "own_account", "legacy"] as const;
 export type DeskState = (typeof DESK_STATES)[number];
 export const sessionDeskState = pgEnum("session_desk_state", DESK_STATES);
 

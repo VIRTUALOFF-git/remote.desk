@@ -124,6 +124,20 @@ describe("отказы", () => {
     expect(await outboxFor(id)).toEqual([]);
   });
 
+  test("сеанс до связки с деском (legacy) — 409, время списывать вручную", async () => {
+    const id = await session({ deskState: "legacy" });
+    await expect(service.bind(emp, id, { ticket: 1 }, null)).rejects.toThrow("Сеанс до связки с Service Desk — время списывайте в деске вручную");
+    expect(await outboxFor(id)).toEqual([]);
+  });
+
+  test("закрытый сеанс без минут (billMinutes null) — тот же 409, а не сбой", async () => {
+    const [row] = await t.db
+      .insert(remoteSessions)
+      .values({ engineerId: emp.id, deviceId: device, startedAt: STARTED, endedAt: ENDED })
+      .returning({ id: remoteSessions.id });
+    await expect(service.bind(emp, row.id, { create: true }, null)).rejects.toThrow("Сеанс до связки с Service Desk — время списывайте в деске вручную");
+  });
+
   test("учётка инженера сеанса не из деска — 409 с понятным текстом", async () => {
     const id = await session({ engineerId: own.id });
     await expect(service.bind(own, id, { ticket: 1 }, null)).rejects.toThrow(/не из Service Desk/);

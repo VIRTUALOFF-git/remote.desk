@@ -18,6 +18,8 @@ import { type SessionView, selectSession } from "./session-view";
 /** Номер существующей заявки или «создать новую». */
 export type TicketTarget = { readonly ticket: number } | { readonly create: true };
 
+export const LEGACY_SESSION = "Сеанс до связки с Service Desk — время списывайте в деске вручную";
+
 /** Привязать можно, пока итог не ушёл: не отправлялся (none) или деск отказал (failed). */
 const BINDABLE: readonly DeskState[] = ["none", "failed"];
 
@@ -27,6 +29,8 @@ export function assertCanBind(engineer: CurrentEngineer, facts: SessionFacts): v
     throw new ForbiddenException("Привязать сеанс к заявке может только тот, кто его вёл, или администратор");
   }
   if (facts.endedAt === null) throw new ConflictException("Сеанс ещё идёт — привязать его можно после завершения");
+  // Сеансы до связки (legacy) и закрытые без минут (до 0008 минуты не всегда записывались) — только вручную в деске.
+  if (facts.deskState === "legacy" || facts.billMinutes === null) throw new ConflictException(LEGACY_SESSION);
   // Отказ клиента закрывает сеанс с 0 минут: подключения не было, списывать нечего.
   if (facts.billMinutes === 0) throw new ConflictException("Сеанс не начался — привязывать к заявке нечего");
   if (!BINDABLE.includes(facts.deskState)) throw new ConflictException("Сеанс уже привязан к заявке");

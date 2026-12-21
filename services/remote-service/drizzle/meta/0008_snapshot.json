@@ -1,5 +1,5 @@
 {
-  "id": "572476cd-3cf9-4d82-b945-ad2e79a7d585",
+  "id": "76741cf4-2a94-4998-8203-fc82f54cd829",
   "prevId": "bc698ae5-d64c-458d-805b-5a4263dbd623",
   "version": "7",
   "dialect": "postgresql",
@@ -1313,7 +1313,8 @@
         "queued",
         "sent",
         "failed",
-        "own_account"
+        "own_account",
+        "legacy"
       ]
     },
     "public.session_kind": {

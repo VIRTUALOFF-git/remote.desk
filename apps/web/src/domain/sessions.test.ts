@@ -151,6 +151,14 @@ describe("заявка и итог для Service Desk", () => {
     expect(needsTicket({ ...base, ticket: undefined, billMinutes: 0 })).toBe(false);
   });
 
+  it("сеанс до связки с деском — не красный, мягкая подпись", () => {
+    const legacy = { ...base, deskState: "legacy" as const };
+    expect(needsTicket(legacy)).toBe(false);
+    expect(needsTicket({ ...legacy, ticket: undefined })).toBe(false);
+    expect(ticketLabel(legacy)).toBe("№10482 · до связки с деском");
+    expect(ticketLabel({ ...legacy, ticket: undefined })).toBe("до связки с деском");
+  });
+
   it("отметка «проверьте время» у урезанных до 240 минут", () => {
     expect(sessionFlags({ ...base, billCapped: true })).toContain("check-time");
     expect(FLAG_LABELS["check-time"]).toBe("проверьте время");
