@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { ConflictException } from "@nestjs/common";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { createTestDb, type TestDb } from "../../test/db";
 import { addDeskOrganization, addDevice, addEngineer, testClock } from "../../test/fixtures";
 import { cmdbItems, devices, journal, organizations } from "../db/schema";
+import { NOT_DESK_DEVICE, setDeviceCmdb } from "./cmdb-links";
 import { DevicesService } from "./devices.service";
 import { removeOrganization } from "./organization-removal";
 
@@ -71,4 +73,67 @@ test("удаление клиента из деска снимает привя�
   await t.db.transaction((tx) => removeOrganization(tx, row, NOW, { engineerId: null, ip: null }));
   expect(await cardOf(id)).toBeNull();
   expect(await lastUnlink(id)).toMatchObject({ engineerId: null, details: { reason: "device_moved", by: "service-desk" } });
+});
+
+describe("удаление клиента сверкой и привязка в консоли", () => {
+  test("после удаления клиента ни у одного его бывшего ПК нет карточки, а привязать такой ПК нельзя (409)", async () => {
+    const org = await addDeskOrganization(t.db, "Сверка", "44444444-2222-4333-8444-555555555555");
+    const linked = await linkedPc(org);
+    const free = await addDevice(t.db, "399999001", "Без карточки", org);
+    const [card] = await t.db.insert(cmdbItems).values({ id: randomUUID(), companyId: "44444444-2222-4333-8444-555555555555", name: "К-сверка", syncedAt: NOW }).returning();
+    const [row] = await t.db.select().from(organizations).where(eq(organizations.id, org));
+    await t.db.transaction((tx) => removeOrganization(tx, row, NOW, { engineerId: null, ip: null }));
+    const rows = await t.db.select({ id: devices.id, org: devices.organizationId, card: devices.cmdbItemId }).from(devices).where(inArray(devices.id, [linked, free]));
+    expect(rows).toEqual(expect.arrayContaining([{ id: linked, org: null, card: null }, { id: free, org: null, card: null }]));
+    await expect(
+      t.db.transaction((tx) => setDeviceCmdb(tx, free, card.id, { kind: "engineer", engineerId: actor.engineerId, ip: null })),
+    ).rejects.toThrow(new ConflictException(NOT_DESK_DEVICE));
+  });
+
+  test("удаление клиента сначала блокирует все его живые ПК, в том числе без карточки", async () => {
+    const org = await addDeskOrganization(t.db, "Блокировка", "55555555-2222-4333-8444-555555555555");
+    const free = await addDevice(t.db, "399999002", "Свободный", org);
+    const [row] = await t.db.select().from(organizations).where(eq(organizations.id, org));
+    const locked: string[][] = [];
+    await t.db.transaction(async (tx) => {
+      // Подсматриваем, какие ПК выбираются FOR UPDATE до переноса.
+      const spy: typeof tx = new Proxy(tx, {
+        get(target, prop, receiver) {
+          if (prop !== "select") return Reflect.get(target, prop, receiver);
+          return (...args: Parameters<typeof tx.select>) => {
+            const builder = target.select(...args);
+            return new Proxy(builder, {
+              get(b, p, r) {
+                if (p !== "from") return Reflect.get(b, p, r);
+                return (table: unknown) => {
+                  const query = b.from(table as never);
+                  if (table !== devices) return query;
+                  return new Proxy(query, {
+                    get(q, qp, qr) {
+                      if (qp !== "where") return Reflect.get(q, qp, qr);
+                      return (cond: never) => {
+                        const filtered = q.where(cond);
+                        return new Proxy(filtered, {
+                          get(f, fp, fr) {
+                            if (fp !== "for") return Reflect.get(f, fp, fr);
+                            return (mode: never) =>
+                              f.for(mode).then((list: { id: string }[]) => {
+                                locked.push(list.map((d) => d.id));
+                                return list;
+                              });
+                          },
+                        });
+                      };
+                    },
+                  });
+                };
+              },
+            });
+          };
+        },
+      });
+      await removeOrganization(spy, row, NOW, { engineerId: null, ip: null });
+    });
+    expect(locked[0]).toEqual([free]);
+  });
 });

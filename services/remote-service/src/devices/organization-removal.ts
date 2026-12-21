@@ -21,12 +21,17 @@ export async function removeOrganization(
   now: Date,
   actor: RemovalActor,
 ): Promise<number> {
+  const live = and(eq(devices.organizationId, org.id), isNull(devices.deletedAt)) as SQL;
+  // Порядок блокировок: клиент (у вызывающего) → все его живые ПК. Привязка в консоли блокирует ПК
+  // (FOR UPDATE) и ждёт нас; после переноса она увидит ПК без клиента и откажет (409). Иначе
+  // привязка, сделанная между снятием и переносом, ушла бы в «Неразобранные» вместе с ПК.
+  await tx.select({ id: devices.id }).from(devices).where(live).for("update");
   // ПК уходят в «Неразобранные» — без клиента карточки оборудования у них быть не может.
-  await unlinkDevices(tx, and(eq(devices.organizationId, org.id), isNull(devices.deletedAt)) as SQL, "device_moved", actor);
+  await unlinkDevices(tx, live, "device_moved", actor);
   const moved = await tx
     .update(devices)
     .set({ organizationId: null, groupId: null })
-    .where(and(eq(devices.organizationId, org.id), isNull(devices.deletedAt)))
+    .where(live)
     .returning({ id: devices.id });
   await tx.update(organizations).set({ deletedAt: now }).where(eq(organizations.id, org.id));
   await appendJournal(tx, {
