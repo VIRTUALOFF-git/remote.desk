@@ -24,7 +24,7 @@
 | `POST /auth/login` | `{ login, password }` | `Engineer` | открыт |
 | `POST /auth/logout` | — | `null` | вошёл |
 | `GET /auth/me` | — | `Engineer` | вошёл |
-| `POST /auth/desk` | `{ ticket }` — пропуск из Service Desk | `Engineer & { next: string \| null }`; `next` — куда перейти после входа: только `/from-ticket?ticket=N`, клиент `&company=<uuid>` необязателен (часть подписанного пропуска; неверный — `null`, вход на главную) | открыт |
+| `POST /auth/desk` | `{ ticket }` — пропуск из Service Desk | `Engineer & { next: string \| null }`; `next` — куда перейти после входа: только `/from-ticket?ticket=N` (клиент `&company=<uuid>` необязателен) или `/connect/<uuid ПК>` (номер заявки `?ticket=N` необязателен) — часть подписанного пропуска; неверный — `null`, вход на главную | открыт |
 | `GET /engineers` | — | `EngineerView[]` | manage-engineers |
 | `POST /engineers` | `{ login, name, role, password }` | `EngineerView` (201) | manage-engineers |
 | `PATCH /engineers/:id` | `{ name?, role?, active? }` | `EngineerView` | manage-engineers |
@@ -41,6 +41,7 @@
 | `PATCH /organizations/:id` | `{ name?, archived?, consentMode?, askConsent? }` | `Organization` | manage-devices; `consentMode` и `askConsent` — manage-policies |
 | `DELETE /organizations/:id` | — | `{ id, devices }` — сколько ПК ушло в «Неразобранные» | manage-devices |
 | `GET /organizations/:id/groups` | — | `Group[]` | view |
+| `GET /organizations/:id/cmdb-items` | — | `{ id, name, cardNo, serialNumber, model, typeName, contactName, linkedDevice: { id, name } \| null }[]` — карточки оборудования клиента из деска (по номеру карточки, без номера — в конце); у своей организации — `[]`; 404 — нет организации | view |
 | `POST /organizations/:id/groups` | `{ name }` | `Group` (201) | manage-devices |
 | `PATCH /groups/:id` | `{ name }` | `Group` | manage-devices |
 | `GET /devices` | `?organizationId=&unassigned=true&q=` | `Device[]` | view |
@@ -48,12 +49,14 @@
 | `POST /devices` | `{ engineId, name, organizationId, groupId?, kind? }` | `Device` (201); 409 если `engineId` занят | manage-devices |
 | `PATCH /devices/:id` | `{ name?, organizationId?, groupId?, kind?, consentOverride? }` | `Device` | manage-devices; `consentOverride` — manage-policies |
 | `DELETE /devices/:id` | — | `{ id }` | manage-devices |
+| `PUT /devices/:id/cmdb` | `{ cmdbItemId: uuid \| null }` | `Device`. Карточка уже у другого ПК — снимается с того (последнее побеждает); 404 — нет ПК или карточки; 409 — ПК не у клиента из деска («Сначала отнесите ПК к клиенту из Service Desk») или карточка другого клиента. Журнал `device.cmdb_linked` / `device.cmdb_unlinked` (`cmdbItemId`; при снятии с другого ПК — `reason: "moved_to_other_device"`, `toDeviceId`) | manage-devices |
 
 - `Organization = { id, name, source: "own"|"service-desk", externalId: string|null, consentMode: "always"|"unattended-servers", askConsent: boolean, archived, devices, online }` — `askConsent` (по умолчанию `false`): спрашивать разрешение у пользователя ПК при прямом подключении; `externalId` — uuid клиента в Service Desk (только у `source = service-desk`, иначе `null`).
 - `Group = { id, organizationId, name, devices }`
-- `Device = { id, engineId, name, userName, os, agentVersion, kind: "workstation"|"server", organizationId, organizationName, groupId, groupName, source: "agent"|"manual", online, lastSeenAt, consentOverride: "inherit"|"ask"|"skip", askConsent: boolean }` — `organizationId: null` значит «Неразобранные»; `askConsent` — вычисленный итог согласия (`ask` → да, `skip` → нет, `inherit` → как `askConsent` организации; без организации — нет); `online` = `lastSeenAt` не старше 2 минут. Смена организации сбрасывает группу.
+- `Device = { id, engineId, name, userName, os, agentVersion, kind: "workstation"|"server", organizationId, organizationName, groupId, groupName, source: "agent"|"manual", online, lastSeenAt, consentOverride: "inherit"|"ask"|"skip", askConsent: boolean, cmdb: { id, name, cardNo: number|null, serialNumber: string|null } | null }` — `organizationId: null` значит «Неразобранные»; `askConsent` — вычисленный итог согласия (`ask` → да, `skip` → нет, `inherit` → как `askConsent` организации; без организации — нет); `online` = `lastSeenAt` не старше 2 минут. Смена организации сбрасывает группу.
 - Настройки согласия (`2026-12-16-connect-consent.md`): журнал `organization.consent_changed` / `device.consent_changed` с `{ from, to }` — только если значение действительно поменялось; правка одного согласия не пишет `organization.updated` / `device.updated`.
 - Удаление мягкое (`deleted_at`): запись пропадает из всех списков и отвечает 404, но остаётся в базе — история сеансов сохраняет имена. Удалённый ПК синхронизация не возвращает; `POST /devices` с тем же `engineId` возвращает прежнюю запись (журнал `device.restored`). Удаление организации переносит её ПК в «Неразобранные» без группы. Журнал: `device.deleted`, `organization.deleted`.
+- Привязка ПК к карточке оборудования (`cmdb`) снимается сама, когда ПК перенесли к другому клиенту или в «Неразобранные», удалили ПК или его клиента: журнал `device.cmdb_unlinked` с `reason: device_moved | device_deleted` (при удалении клиента из деска — `by: "service-desk"`).
 - Раз в минуту сервис читает список ПК у сервера соединения (служебный API на `127.0.0.1`, вход логином/паролем администратора сервера соединения из `.env`): новые ID → «Неразобранные», у известных обновляются `lastSeenAt`, версия, система. Сбой чтения — запись в лог, без падения.
 
 ## Сеансы, коды, журнал
@@ -88,6 +91,16 @@
 | Метод и путь | Тело | Ответ `data` |
 |---|---|---|
 | `POST /integration/desk/sessions/:id/result` | `{ attemptId, ok: true, ticketNumber }` или `{ attemptId, ok: false, error }` (`error` обрезается до 300 знаков) | `{ deskState }`. Итог устаревшей попытки — 200 без изменений. Для текущей попытки: `queued` → `sent` (номер заявки записывается в `ticket`) или `failed` (`deskError`); повтор того же итога — 200; противоположный или сеанс не ждёт итога — 409; для попытки `session.finished` номер в `ok: true` должен совпасть с привязанным, иначе 409, ждущий сеанс переводится в `failed` с `deskError` «Service Desk ответил номером другой заявки — привяжите заново» (привязать можно заново) и запись `session.desk_result` с `rejected: "ticket_mismatch"`; для `session.create_ticket` записывается номер новой заявки; нет сеанса — 404. Журнал `session.desk_result` |
+
+### Оборудование (CMDB)
+
+Спецификация — `2026-12-21-desk-cmdb.md`. Обмен переходника раз в минуту: карточки → привязки, сделанные в деске → список ПК.
+
+| Метод и путь | Тело | Ответ `data` |
+|---|---|---|
+| `PUT /integration/desk/cmdb/snapshot` | `{ items: [{ id, companyId, name, cardNo, serialNumber?, model?, typeName?, contactName? }] }` — до 20 000, тело до 8 МБ (сервис и nginx); имя до 300 знаков; пустые необязательные поля — `null` | `{ created, updated, removed, unlinked }`. Заменяет копию: новые добавляются, изменённые обновляются, отсутствующие удаляются; привязки к исчезнувшим карточкам и к карточкам, перешедшим к другому клиенту, снимаются (`reason: card_removed \| card_other_client`, `by: "service-desk"`). Пустой список при непустой копии — 400; связка выключена — 409 |
+| `GET /integration/desk/devices` | — | `[{ id, name, companyId, online, lastSeenAt, os, cmdbItemId }]` — живые ПК клиентов из деска |
+| `POST /integration/desk/devices/:id/cmdb` | `{ cmdbItemId: uuid \| null, requestId: uuid, by: uuid сотрудника деска }` | `{ ok: true }`. Те же проверки и правило «последнее побеждает»; повтор с тем же `requestId` после успеха — 200 без изменений; 404 / 409 с текстом (отказ не запоминается). Журнал с `by: "service-desk"`, `deskEngineerId`, `requestId` |
 
 ## Консоль
 
