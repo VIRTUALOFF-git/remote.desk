@@ -14,6 +14,8 @@ export function parseTicketInput(value: string): number | null {
   return match ? Number(match[1]) : null;
 }
 
+export const BAD_TICKET_NUMBER = "Введите номер заявки — только цифры, например 1024";
+
 /** Сеанс надо привязать к заявке: закончен, подключение было, итог не ушёл и номера нет (или деск отказал). */
 export function needsTicket(session: SessionRecord): boolean {
   if (session.live || session.billMinutes === 0) return false;
@@ -72,21 +74,25 @@ export interface SessionRecord {
   readonly billMinutes?: number;
   /** Списано 240 минут из большего — «проверьте время». */
   readonly billCapped?: boolean;
+  /** Начат вне рабочих часов по правилам клиента (решает сервис); нет — старый сеанс, считаем сами. */
+  readonly outsideHours?: boolean;
 }
 
 /** Отметки, которые журнал подсвечивает красным. */
 export type SessionFlag = "no-ticket" | "outside-hours" | "night-unattended" | "check-time";
 
+/** Прежний расчёт 08:00–20:00 — для сеансов, о которых сервис не сохранил пометку. */
 const WORK_START_HOUR = 8;
 const WORK_END_HOUR = 20;
 
 export function sessionFlags(session: SessionRecord): SessionFlag[] {
   const hour = new Date(session.startedAt).getHours();
-  const outsideHours = hour < WORK_START_HOUR || hour >= WORK_END_HOUR;
+  const night = hour < WORK_START_HOUR || hour >= WORK_END_HOUR;
+  const outsideHours = session.outsideHours ?? night;
   const flags: SessionFlag[] = [];
   if (needsTicket(session)) flags.push("no-ticket");
   if (outsideHours) flags.push("outside-hours");
-  if (outsideHours && session.unattended) flags.push("night-unattended");
+  if (outsideHours && night && session.unattended) flags.push("night-unattended");
   if (session.billCapped) flags.push("check-time");
   return flags;
 }

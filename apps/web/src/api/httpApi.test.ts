@@ -481,6 +481,33 @@ describe("httpApi: прямое подключение к привязанном
     expect(posts(calls)).toEqual(["/api/devices/d1/connect"]);
   });
 
+  it("нужен номер заявки — сеанс мимо правила не заводим; с номером открывается", async () => {
+    const refusal = { status: 409, error: "К серверам этого клиента подключаются только с номером заявки", code: "ticket-required" };
+    const { api, calls } = fakeServer({
+      ...BASE,
+      "GET /sessions": [],
+      "POST /devices/d2/connect": (call: Call) => ((call.body as { ticket?: string }).ticket ? issued({ ...LIVE, ticket: "1024" }) : refusal),
+    });
+    await expect(api.getSessionWindow("730 118 442")).rejects.toMatchObject({ status: 409, code: "ticket-required" });
+    expect(posts(calls)).toEqual(["/api/devices/d2/connect"]);
+    await expect(api.getSessionWindow("730 118 442", { ticket: 1024 })).resolves.toMatchObject({ directPass: PASS, ticket: { id: "1024" } });
+  });
+
+  it("пропуск не выдан, а обычный сеанс без присмотра требует заявку — тоже ticket-required", async () => {
+    const { api } = fakeServer({
+      ...BASE,
+      "GET /sessions": [],
+      "POST /devices/d2/connect": () => ({ status: 503, error: "выключено", code: "disabled" }),
+      "POST /sessions": () => ({ status: 409, error: "нужен номер", code: "ticket-required" }),
+    });
+    await expect(api.getSessionWindow("730 118 442")).rejects.toMatchObject({ code: "ticket-required" });
+  });
+
+  it("номер, дописанный сервисом в свой открытый сеанс, виден в окне", async () => {
+    const { api } = fakeServer({ ...BASE, "GET /sessions": [LIVE], "POST /devices/d2/connect": () => issued({ ...LIVE, ticket: "77" }) });
+    await expect(api.getSessionWindow("730 118 442", { ticket: 77 })).resolves.toMatchObject({ ticket: { id: "77" } });
+  });
+
   it("неразобранный ПК — сразу обычный сеанс, пропуск не просим", async () => {
     const { api, calls } = fakeServer({ ...BASE, "GET /devices": [LOOSE], "GET /sessions": [], "POST /sessions": () => ({ status: 201, data: LIVE }) });
     await api.getSessionWindow("999 000 111");

@@ -1,4 +1,4 @@
-import { describeDirectFailure, isDirectPass, isLinkedDevice, takeDirectPass } from "./directConnect";
+import { describeDirectFailure, isDirectPass, isLinkedDevice, isTicketRequired, takeDirectPass } from "./directConnect";
 
 const failure = (status: number, message: string, code?: string) => Object.assign(new Error(message), { status, code });
 
@@ -45,6 +45,14 @@ describe("прямое подключение: понятные ошибки", (
     expect(describeDirectFailure(failure(409, "Конфликт: данные уже изменились или такая запись есть")).message).toMatch(/не в сети или занят/);
     expect(describeDirectFailure(failure(429, "что угодно")).message).toMatch(/Подождите минуту/);
     expect(describeDirectFailure(failure(429, "что угодно", "rate-limited-device")).askPassword).toBe(false);
+  });
+
+  it("нужен номер заявки — пароль не предлагаем", () => {
+    const refusal = failure(409, "К серверам этого клиента подключаются только с номером заявки", "ticket-required");
+    expect(describeDirectFailure(refusal)).toEqual({ message: "К серверам этого клиента подключаются только с номером заявки.", askPassword: false });
+    expect(isTicketRequired(refusal)).toBe(true);
+    expect(isTicketRequired(failure(409, "не в сети", "offline"))).toBe(false);
+    expect(isTicketRequired("ticket-required")).toBe(false);
   });
 
   it("сервер соединения не знает ПК (409 с причиной) — предлагает пароль", () => {

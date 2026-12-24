@@ -103,6 +103,8 @@ export interface ServerSession {
   readonly deskState: DeskState;
   readonly deskError: string | null;
   readonly billCapped: boolean;
+  /** Начат вне рабочих часов по правилам клиента; null — сеанс до правил, у старого сервиса поля нет. */
+  readonly outsideHours?: boolean | null;
 }
 
 /** Ответ POST /devices/:id/connect: служебный пропуск и открытый вместе с ним сеанс. */

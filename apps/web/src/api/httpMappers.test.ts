@@ -82,6 +82,12 @@ describe("sessions", () => {
     expect(toSessionRecord({ ...SESSION, deskState: "failed", deskError: "Заявка закрыта" }, NOW)).toMatchObject({ deskState: "failed", deskError: "Заявка закрыта" });
   });
 
+  it("пометка «вне рабочих часов» — от сервиса; у старых сеансов (null) её нет", () => {
+    expect(toSessionRecord({ ...SESSION, outsideHours: true }, NOW).outsideHours).toBe(true);
+    expect(toSessionRecord({ ...SESSION, outsideHours: false }, NOW).outsideHours).toBe(false);
+    expect(toSessionRecord({ ...SESSION, outsideHours: null }, NOW)).not.toHaveProperty("outsideHours");
+  });
+
   it("counts a running session up to now and names a one-time PC", () => {
     expect(toSessionRecord(LIVE, NOW)).toMatchObject({ durationMin: 5, ticket: undefined, note: undefined });
     expect(toSessionRecord(GUEST, NOW)).toMatchObject({ device: "Разовый ПК", org: "" });

@@ -29,6 +29,19 @@ describe("session flags", () => {
   });
 });
 
+describe("пометка «вне рабочих часов» от сервиса", () => {
+  const night = new Date(2026, 11, 14, 2, 30).getTime();
+
+  it("сервис решил — его ответ сильнее часов на этом компьютере", () => {
+    expect(sessionFlags({ ...base, outsideHours: true })).toEqual(["outside-hours"]);
+    expect(sessionFlags({ ...base, startedAt: night, outsideHours: false })).toEqual([]);
+  });
+
+  it("днём в выходной без присмотра — «вне рабочих часов», но не «ночью»", () => {
+    expect(sessionFlags({ ...base, outsideHours: true, unattended: true })).toEqual(["outside-hours"]);
+  });
+});
+
 describe("duration", () => {
   it("formats minutes as hours and minutes", () => {
     expect(formatDuration(25)).toBe("25 мин");

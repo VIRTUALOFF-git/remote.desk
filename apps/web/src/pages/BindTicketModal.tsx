@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent } from "react";
 import { useApi } from "../api/ApiContext";
-import { parseTicketInput, type TicketTarget } from "../domain/sessions";
+import { BAD_TICKET_NUMBER, parseTicketInput, type TicketTarget } from "../domain/sessions";
 import { Button } from "../ui/Button";
 import { ErrorText, TextField, errorMessage } from "../ui/Field";
 import { Modal } from "../ui/Modal";
@@ -14,8 +14,6 @@ interface BindTicketModalProps {
   /** «Позже» или закрытие: сеанс останется красным в журнале, привязать можно оттуда. */
   readonly onLater: () => void;
 }
-
-const BAD_NUMBER = "Введите номер заявки — только цифры, например 1024";
 
 /** Окно «Привязать к заявке»: номер существующей заявки или «Создать заявку» в Service Desk. */
 export function BindTicketModal({ sessionId, device, onDone, onLater }: BindTicketModalProps) {
@@ -40,7 +38,7 @@ export function BindTicketModal({ sessionId, device, onDone, onLater }: BindTick
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const ticket = parseTicketInput(value);
-    if (ticket === null) return setError(BAD_NUMBER);
+    if (ticket === null) return setError(BAD_TICKET_NUMBER);
     void send({ ticket });
   };
 

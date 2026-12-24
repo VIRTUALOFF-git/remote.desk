@@ -38,13 +38,20 @@ const NO_PASS_TEXT = "Сервер соединения не пускает к �
 /** Причина отказа сервиса «ПК не в сети» — тут пароль не поможет. */
 const OFFLINE = "offline";
 
+/** Сервис пускает к серверу этого клиента только с номером заявки: нужен номер, а не пароль. */
+const TICKET_REQUIRED = "ticket-required";
+
+export function isTicketRequired(error: unknown): boolean {
+  return error instanceof Error && (error as { code?: unknown }).code === TICKET_REQUIRED;
+}
+
 /**
  * Когда предложить пароль: 403 (нет права или не привязан), 503 (сервер соединения не готов)
- * и 409 с причиной, кроме «не в сети». 409 без причины (старый сервис) и 429 — нет.
+ * и 409 с причиной, кроме «не в сети» и «нужен номер заявки». 409 без причины (старый сервис) и 429 — нет.
  */
 function shouldAskPassword(status: number, code: unknown): boolean {
   if (status === 403 || status === 503) return true;
-  return status === 409 && typeof code === "string" && code !== "" && code !== OFFLINE;
+  return status === 409 && typeof code === "string" && code !== "" && code !== OFFLINE && code !== TICKET_REQUIRED;
 }
 
 function withAskPassword(status: number, own: string | null): string {

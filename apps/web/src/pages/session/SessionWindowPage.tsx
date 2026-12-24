@@ -5,7 +5,7 @@ import { useOptionalAuth } from "../../auth/AuthContext";
 import { ApiError } from "../../api/http";
 import type { ChatMessage, SessionWindow } from "../../api/types";
 import { deviceIdFrom, hasHandoffFor, ticketFromSearch, writeHandoff } from "../../domain/connect";
-import { takeDirectPass } from "../../domain/directConnect";
+import { isTicketRequired, takeDirectPass } from "../../domain/directConnect";
 import { describeTools } from "../../domain/viewerBridge";
 import { billableMinutes } from "../../domain/liveSession";
 import { Modal } from "../../ui/Modal";
@@ -16,6 +16,7 @@ import { unreadCount } from "../../domain/chat";
 import { SessionToolbar } from "./SessionToolbar";
 import { SidePanel, type SideTab } from "./SidePanel";
 import { BindTicketModal } from "../BindTicketModal";
+import { TicketNumberModal } from "../TicketNumberModal";
 
 interface EndDialogProps {
   readonly data: SessionWindow;
@@ -249,9 +250,16 @@ type WindowLoad =
   | { readonly status: "ready"; readonly data: SessionWindow }
   /** ПК нет в системе — подключаемся по ID и паролю, без журнала. */
   | { readonly status: "unknown"; readonly message: string }
+  /** К серверу этого клиента пускают только с номером заявки — спрашиваем его. */
+  | { readonly status: "ticket-required" }
   | { readonly status: "error"; readonly message: string };
 
 const errorText = (failure: unknown) => (failure instanceof Error ? failure.message : String(failure));
+
+function failedLoad(failure: unknown): WindowLoad {
+  if (isTicketRequired(failure)) return { status: "ticket-required" };
+  return { status: failure instanceof ApiError && failure.status === 404 ? "unknown" : "error", message: errorText(failure) };
+}
 
 /** Пропуск прямого подключения — встроенному просмотрщику этой вкладки (engine/web/prefill.js). */
 function handOverToViewer(target: { id: string; password: string }): void {
@@ -284,8 +292,7 @@ function useSessionWindow(deviceId: string, isValid: boolean, ticket: number | n
     setState({ status: "loading" });
     api.getSessionWindow(deviceId, { requestPass: !viewerHasHandoff(deviceId), ...(ticket ? { ticket } : {}) }).then(
       (data) => active && setState({ status: "ready", data: takeDirectPass(data, handOverToViewer) }),
-      (failure: unknown) =>
-        active && setState({ status: failure instanceof ApiError && failure.status === 404 ? "unknown" : "error", message: errorText(failure) }),
+      (failure: unknown) => active && setState(failedLoad(failure)),
     );
     return () => {
       active = false;
@@ -312,7 +319,8 @@ function SessionProblem({ message }: { message: string }) {
 /** Экран 2: окно сеанса — живой экран ПК (встроенный просмотрщик ядра), панель, заявка и чат. */
 export function SessionWindowPage({ clock = Date.now }: { clock?: () => number }) {
   const { deviceId: raw = "" } = useParams();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const deviceId = deviceIdFrom(raw);
   const ticket = ticketFromSearch(params.get("ticket"));
   const state = useSessionWindow(raw, deviceId !== null, ticket);
@@ -325,7 +333,14 @@ export function SessionWindowPage({ clock = Date.now }: { clock?: () => number }
   if (state.status === "error") return <SessionProblem message={state.message} />;
   return (
     <div className="grid min-h-screen place-items-center bg-[#0B0F17] p-6 font-sans text-gray-200">
-      <p>Открываем сеанс…</p>
+      <p>{state.status === "ticket-required" ? "Нужен номер заявки" : "Открываем сеанс…"}</p>
+      {state.status === "ticket-required" && (
+        <TicketNumberModal
+          onCancel={() => navigate("/devices")}
+          // Номер — в адрес: подключение повторится с ним, и обновление страницы его не потеряет.
+          onSubmit={(value) => setParams((current) => new URLSearchParams([...[...current].filter(([key]) => key !== "ticket"), ["ticket", String(value)]]), { replace: true })}
+        />
+      )}
     </div>
   );
 }

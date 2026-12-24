@@ -113,6 +113,7 @@ export function HomeConnect({ devices, recent, openViewer = openInNewTab }: Home
           {id.hint}
         </p>
       )}
+      {id.ticketModal}
       {matches.length > 0 && (
         <ul aria-label="Подходящие компьютеры" className="flex flex-col divide-y divide-line-soft rounded-xl border border-line">
           {matches.map((device) => {

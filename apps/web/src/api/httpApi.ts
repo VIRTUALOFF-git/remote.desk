@@ -136,7 +136,8 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
   /**
    * Привязанный ПК открываем по пропуску (он же открывает сеанс). Отказ 403, 503 или 409 по причине
    * не «не в сети» — обычный сеанс с плашкой «введите пароль»; старый сервис без прямого
-   * подключения (404) — обычный сеанс без плашки. «Не в сети» и 429 — окно ошибки.
+   * подключения (404) — обычный сеанс без плашки. «Не в сети» и 429 — окно ошибки,
+   * «нужен номер заявки» — окно «Номер заявки».
    */
   const startDirect = async (
     device: ServerDevice,
@@ -167,7 +168,8 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
     // Пропуск уже у просмотрщика и сеанс открыт (карточка «Подключиться») — второй не просим.
     const wantsPass = isLinkedDevice(device) && (requestPass || !existing);
     const direct = wantsPass ? await startDirect(device, unattended, existing, ticket) : null;
-    const session = existing ?? direct?.session ?? (await startSession(device.id, unattended, ticket));
+    // Сеанс из ответа свежее: сервис мог дописать в него номер заявки.
+    const session = direct?.session ?? existing ?? (await startSession(device.id, unattended, ticket));
     openSessions.set(engineId, session.id);
     const window = sessionWindowOf({ device, organization, session, engineer: engineer.name });
     return { ...window, ...(direct?.directPass ? { directPass: direct.directPass } : {}), ...(direct?.notice ? { notice: direct.notice } : {}) };

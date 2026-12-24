@@ -3,9 +3,10 @@ import { useNavigate } from "react-router-dom";
 import { useApi } from "../api/ApiContext";
 import type { RemoteApi } from "../api/types";
 import { isDevicePassword, launchViewer, parseConnectTarget, type ConnectTarget } from "../domain/connect";
-import { describeDirectFailure } from "../domain/directConnect";
+import { describeDirectFailure, isTicketRequired } from "../domain/directConnect";
 import { Button } from "../ui/Button";
 import { NEEDS_SERVICE } from "./common";
+import { TicketNumberModal } from "./TicketNumberModal";
 
 /** Открывает удалённый рабочий стол в новой вкладке, чтобы консоль оставалась под рукой. */
 export type OpenViewer = (target: { id: string; password: string }) => void;
@@ -26,10 +27,10 @@ export const PASSWORD_HINT = {
   lookupFailed: "Не удалось проверить компьютер в системе — введите пароль, он показан в программе на компьютере клиента.",
 };
 
-type DirectResult = { readonly pass: string } | { readonly hint: string; readonly askPassword: boolean };
+type DirectResult = { readonly pass: string } | { readonly ticketRequired: true } | { readonly hint: string; readonly askPassword: boolean };
 
 /** Привязанный ПК — пропуск от сервиса вместо пароля; иначе — подсказка, что делать. */
-async function tryDirect(api: RemoteApi, engineId: string): Promise<DirectResult> {
+async function tryDirect(api: RemoteApi, engineId: string, ticket?: number): Promise<DirectResult> {
   let deviceId: string | null;
   try {
     deviceId = await api.findLinkedDevice(engineId);
@@ -38,8 +39,9 @@ async function tryDirect(api: RemoteApi, engineId: string): Promise<DirectResult
   }
   if (!deviceId) return { hint: PASSWORD_HINT.notLinked, askPassword: true };
   try {
-    return { pass: (await api.connectDirect(deviceId)).pass };
+    return { pass: (await api.connectDirect(deviceId, ticket ? { ticket: String(ticket) } : undefined)).pass };
   } catch (error) {
+    if (isTicketRequired(error)) return { ticketRequired: true };
     const failure = describeDirectFailure(error);
     return { hint: failure.message, askPassword: failure.askPassword };
   }
@@ -65,13 +67,16 @@ export function useIdConnect(openViewer: OpenViewer) {
   /** Для этого ID без пароля не выйдет: ПК не привязан или сервис отказал. */
   const [askPassword, setAskPassword] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** ID сервера, к которому пускают только с номером заявки, — открыто окно «Номер заявки». */
+  const [ticketFor, setTicketFor] = useState<string | null>(null);
 
-  const connectDirect = async (id: string) => {
+  const connectDirect = async (id: string, ticket?: number) => {
     setBusy(true);
     setHint(null);
-    const result = await tryDirect(api, id);
+    const result = await tryDirect(api, id, ticket);
     setBusy(false);
     if ("pass" in result) return openViewer({ id, password: result.pass });
+    if ("ticketRequired" in result) return setTicketFor(id);
     setHint(result.hint);
     setAskPassword(result.askPassword);
   };
@@ -97,6 +102,16 @@ export function useIdConnect(openViewer: OpenViewer) {
     askPassword,
     busy,
     connect,
+    /** Окно «Номер заявки», когда сервис его требует; карточка просто выводит его у себя. */
+    ticketModal: ticketFor !== null && (
+      <TicketNumberModal
+        onCancel={() => setTicketFor(null)}
+        onSubmit={(ticket) => {
+          setTicketFor(null);
+          void connectDirect(ticketFor, ticket);
+        }}
+      />
+    ),
     /** Сменили способ подключения — скрытый пароль не должен уйти вместе с новым ID. */
     clearPassword: () => setPasswordValue(""),
     /** Поменялся ID — прежний отказ к нему не относится. */
@@ -113,7 +128,7 @@ export function useIdConnect(openViewer: OpenViewer) {
 export function ConnectCard({ openViewer = openInNewTab }: { openViewer?: OpenViewer }) {
   const navigate = useNavigate();
   const [value, setValue] = useState("");
-  const { password, setPassword, hint, setHint, askPassword, busy, connect, reset } = useIdConnect(openViewer);
+  const { password, setPassword, hint, setHint, askPassword, busy, connect, reset, ticketModal } = useIdConnect(openViewer);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -162,6 +177,7 @@ export function ConnectCard({ openViewer = openInNewTab }: { openViewer?: OpenVi
           {hint}
         </p>
       )}
+      {ticketModal}
       <div className="flex flex-wrap gap-4 text-[13px]">
         <button type="button" className="text-emerald-300 hover:text-emerald-200" onClick={() => navigate("/quick")}>
           Пригласить клиента по ссылке

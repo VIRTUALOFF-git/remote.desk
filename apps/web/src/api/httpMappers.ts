@@ -113,6 +113,7 @@ export function toSessionRecord(session: ServerSession, now: number): SessionRec
     ...(session.deskError ? { deskError: session.deskError } : {}),
     ...(session.billMinutes !== null ? { billMinutes: session.billMinutes } : {}),
     billCapped: session.billCapped,
+    ...(typeof session.outsideHours === "boolean" ? { outsideHours: session.outsideHours } : {}),
   };
 }
 
