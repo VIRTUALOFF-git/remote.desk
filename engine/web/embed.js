@@ -165,6 +165,16 @@
     return { supported: true, preset: qualityPreset(video.selection), status: String(video.status || 'idle') };
   }
 
+  /** Плашка на ПК и запрет файлов: сервер соединения сообщает их после допуска. */
+  function noticeState(notice) {
+    const known = typeof notice?.files === 'boolean' && typeof notice?.enforced === 'boolean';
+    return {
+      files: !known || notice.files ? 'allowed' : notice.enforced ? 'denied' : 'not-enforced',
+      plaque: known ? notice.enforced : null,
+      interrupted: notice?.interrupted === true,
+    };
+  }
+
   function buildSnapshot(view) {
     const phase = view.mediaVisible ? (view.connected ? 'connected' : 'connecting') : 'form';
     const displays = (view.displays || [])
@@ -180,6 +190,7 @@
       display: Number.isInteger(display) && display >= 0 ? display : 0,
       viewOnly: Boolean(view.viewOnly),
       ...toolsState(view.tools),
+      ...noticeState(view.notice),
       scale: has(FIT_SCALE, view.fit) ? FIT_SCALE[view.fit] : has(SCALE_FIT, view.scale) ? view.scale : 'fit',
       video: videoState(view.video),
     };
@@ -292,6 +303,7 @@
       display: select?.value,
       viewOnly: root.VirtualoffControl?.viewOnly,
       tools: root.VirtualoffSessionTools?.snapshot(),
+      notice: root.VirtualoffSessionNotice,
       fit: byId('video')?.style.objectFit,
       video: root.VirtualoffVideoSettings,
     });

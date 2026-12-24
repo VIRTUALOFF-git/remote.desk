@@ -289,3 +289,31 @@ test("неизвестная причина отказа даёт общий т�
                      request_id: c.requestId });
   assert.match(c.elements["connection-feedback"].textContent, /Не удалось подключиться/);
 });
+
+test("session policy is remembered only for the current session", () => {
+  const c = createClient();
+  assert.equal(c.window.VirtualoffSessionNotice, null);
+  const policy = { type: "session_policy", transmission_id: "host-123", files: false, enforced: true };
+  c.socket.receive({ ...policy, transmission_id: "host-999" });
+  c.socket.receive({ ...policy, files: "no" });
+  assert.equal(c.window.VirtualoffSessionNotice, null);
+  c.socket.receive(policy);
+  assert.equal(c.window.VirtualoffSessionNotice.files, false);
+  assert.equal(c.window.VirtualoffSessionNotice.enforced, true);
+  c.window.disconnect();
+  c.window.connect();
+  assert.equal(c.window.VirtualoffSessionNotice, null);
+});
+
+test("interruption by the PC user closes the session with an explanation and no rejoin", () => {
+  const c = createClient();
+  const joins = () => c.messages.filter(({ type }) => type === "join_transmission").length;
+  c.socket.receive({ type: "session_interrupted", transmission_id: "host-999" });
+  assert.equal(c.elements.media.style.display, "flex");
+  c.socket.receive({ type: "session_interrupted", transmission_id: "host-123" });
+  assert.equal(c.elements.media.style.display, "none");
+  assert.equal(c.elements["connection-feedback"].textContent, "Клиент прервал подключение");
+  assert.equal(c.window.VirtualoffSessionNotice.interrupted, true);
+  c.advance(60000);
+  assert.equal(joins(), 1);
+});

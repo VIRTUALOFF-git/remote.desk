@@ -262,3 +262,16 @@ test('сводка сообщает масштаб и качество; без �
   assert.equal(empty.scale, 'fit');
   assert.deepEqual(empty.video, { supported: false, preset: null, status: 'unsupported' });
 });
+
+test('сводка сообщает про плашку, запрет файлов и прерывание клиентом', () => {
+  const of = (notice) => {
+    const { files, plaque, interrupted } = buildSnapshot({ mediaVisible: true, connected: true, notice });
+    return [files, plaque, interrupted];
+  };
+  assert.deepEqual(of(undefined), ['allowed', null, false]);
+  assert.deepEqual(of({ files: true, enforced: true, interrupted: false }), ['allowed', true, false]);
+  assert.deepEqual(of({ files: false, enforced: true, interrupted: false }), ['denied', true, false]);
+  assert.deepEqual(of({ files: false, enforced: false, interrupted: false }), ['not-enforced', false, false]);
+  assert.deepEqual(of({ files: true, enforced: true, interrupted: true }), ['allowed', true, true]);
+  assert.deepEqual(of({ interrupted: true }), ['allowed', null, true]);
+});

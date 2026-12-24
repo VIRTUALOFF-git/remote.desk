@@ -1265,6 +1265,18 @@ function handleSignalingMessage(message) {
           ? uiText("feedback.peerConfirming")
           : message.status === "waiting_consent" ? uiText("feedback.waitingConsent") : uiText("feedback.peerAccepted");
       break;
+    // Правила сеанса от сервера соединения (docs/specs/2026-12-24-session-plaque.md).
+    case "session_policy":
+      if (!isConnectionSessionActive || !isCurrentSessionMessage(message) ||
+          typeof message.files !== "boolean" || typeof message.enforced !== "boolean") break;
+      window.VirtualoffSessionNotice = {
+        files: message.files, enforced: message.enforced, interrupted: false };
+      break;
+    case "session_interrupted":
+      if (!isConnectionSessionActive || !isCurrentSessionMessage(message)) break;
+      failConnection(uiText("feedback.interrupted"));
+      window.VirtualoffSessionNotice = { ...window.VirtualoffSessionNotice, interrupted: true };
+      break;
     case "user_join_transmission":
       if (message.request_id !== undefined && message.request_id !== String(connectionSession?.id)) break;
       // Handle join transmission response
@@ -1775,6 +1787,7 @@ function connect() {
     generation: 0, pendingCandidates: [], retiredUfrags: new Set(), rejectedCandidates: 0,
   };
   window.VirtualoffIceDiagnostics = null;
+  window.VirtualoffSessionNotice = null;
   isConnectionSessionActive = true;
   elements.connectBtn.style.display = "none";
   elements.disconnectBtn.style.display = "inline-block";
