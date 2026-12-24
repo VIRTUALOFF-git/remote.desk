@@ -93,6 +93,8 @@ class SignalNegotiation {
   bool client_info(websocketpp::connection_hdl hdl, const json& j);
   // Ответ пользователя ПК на запрос согласия (только reply от этого ПК).
   bool connect_consent(websocketpp::connection_hdl hdl, const json& j);
+  // Пользователь ПК нажал «Прервать» (session_policy.cpp).
+  bool session_interrupt(websocketpp::connection_hdl hdl);
   // Истёкшие ожидания согласия: отказ consent_timeout и cancel ПК.
   void TickConsents(std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now());
   bool revoke_reconnect_credential(websocketpp::connection_hdl hdl);
@@ -200,7 +202,7 @@ class SignalNegotiation {
   // Согласие пользователя ПК на вход по служебному пропуску (connect_consent.cpp).
   // Всё — только на рабочем потоке приложения.
   struct ConsentRequest {
-    std::string device, pass_id, guest_id, join_request_id;
+    std::string device, pass_id, guest_id, join_request_id, engineer;
     websocketpp::connection_hdl guest, host;
     json failure;  // Заготовка отказа user_join_transmission для инженера.
     std::chrono::steady_clock::time_point deadline;
@@ -208,6 +210,13 @@ class SignalNegotiation {
   std::map<std::string, ConsentRequest> consent_requests_;  // request_id → ожидание.
   // Соединения ПК, сообщившие при входе capabilities: ["connect_consent"].
   std::set<websocketpp::connection_hdl, std::owner_less<websocketpp::connection_hdl>> consent_hosts_;
+  // Соединения ПК с capabilities: ["session_policy"] (session_policy.cpp).
+  std::set<websocketpp::connection_hdl, std::owner_less<websocketpp::connection_hdl>> policy_hosts_;
+  void StartHostPolicy(websocketpp::connection_hdl hdl, const std::string& device);
+  void IntroduceGuest(websocketpp::connection_hdl host, const std::string& user_id,
+                      const std::string& engineer);
+  void SendGuestPolicy(websocketpp::connection_hdl guest, websocketpp::connection_hdl host,
+                       const std::string& device);
   void RememberCapabilities(websocketpp::connection_hdl hdl, const json& request);
   bool ResumeConsentWait(websocketpp::connection_hdl guest, const std::string& device,
                          const std::string& join_request_id);

@@ -399,6 +399,15 @@ void DeviceDBManager::InitDB() {
       "DELETE FROM service_passes WHERE "
       "max(expires_at,COALESCE(used_at,0),decided_at)+900<=unixepoch();",
       "update service pass states");
+  // Правила сеанса: запрет файлов, умение программы, прерывания.
+  ExecuteSchemaStatement(db_,
+      "CREATE TABLE IF NOT EXISTS device_file_bans(device_id TEXT PRIMARY KEY);"
+      "CREATE TABLE IF NOT EXISTS device_policy_programs(device_id TEXT PRIMARY KEY);"
+      "CREATE TRIGGER IF NOT EXISTS delete_policy_program AFTER DELETE ON devices "
+      "BEGIN DELETE FROM device_policy_programs WHERE device_id=OLD.device_id; END;"
+      "CREATE TABLE IF NOT EXISTS session_interrupts("
+      "device_id TEXT PRIMARY KEY, id TEXT NOT NULL, at_ms INTEGER NOT NULL);",
+      "initialize session policies");
   ExecuteSchemaStatement(db_,
       "CREATE TRIGGER IF NOT EXISTS exhaust_device_invite AFTER UPDATE OF remaining_uses "
       "ON device_invites WHEN NEW.mode='once' AND NEW.remaining_uses=0 "

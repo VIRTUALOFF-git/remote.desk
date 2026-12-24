@@ -111,6 +111,9 @@ class AdminController {
   AdminHttpResponse HandleService(const AdminHttpRequest& request);
   AdminHttpResponse HandleServicePass(const AdminHttpRequest& request);
   AdminHttpResponse HandleServicePassState(const AdminHttpRequest& request);
+  AdminHttpResponse HandleServicePolicies(const AdminHttpRequest& request);
+  AdminHttpResponse HandleServiceInterrupts(const AdminHttpRequest& request);
+  void AnnounceFilePolicy(const std::string& device, bool files);
   bool IsServiceAuthorized(const AdminHttpRequest& request) const;
   int AdmitServicePass();  // 0 — можно, иначе через сколько секунд повторить.
   // 0 — токен верный; -1 — неверный (неудача учтена); >0 — предел неудач

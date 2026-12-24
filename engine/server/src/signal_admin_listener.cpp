@@ -52,7 +52,8 @@ void SignalServer::PrepareAdminListener() {
   endpoint.set_error_channels(websocketpp::log::elevel::none);
   endpoint.set_access_channels(websocketpp::log::alevel::none);
   endpoint.init_asio();
-  endpoint.set_max_http_body_size(16 * 1024);
+  // Список ПК с запретом файлов от remote-service длиннее обычных запросов.
+  endpoint.set_max_http_body_size(256 * 1024);
   endpoint.set_open_handshake_timeout(10000);
   endpoint.set_tls_init_handler([this](Hdl hdl) { return OnTlsInit(hdl); });
   endpoint.set_validate_handler([](Hdl) { return false; });  // HTTPS only.

@@ -553,6 +553,7 @@ bool SignalNegotiation::CompleteLogin(websocketpp::connection_hdl hdl,
     AddLoginCapabilities(hdl, j, message);
     AddLoginIceConfig(message, j, ret_host_id);
     send_msg_(hdl, message);
+    if (!IsTemporaryControllerId(ret_host_id)) StartHostPolicy(hdl, ret_host_id);
   } else {
     const auto device_id = host_id.substr(2);
     const auto key = device_db_manager_->ReadLoginPublicKey(device_id);
@@ -923,7 +924,11 @@ void SignalNegotiation::AdmitGuest(websocketpp::connection_hdl hdl,
   if (remaining && *remaining >= 0)
     send_msg_(host_hdl, {{"type", "device_invite"}, {"action", *remaining == 0 ? "used" : "usage"},
                          {"remaining_uses", *remaining}, {"invite_id", invite->id}, {"user_id", transmission_id}});
+  // Имя для плашки — до самого допуска; оно есть только у служебного пропуска.
+  IntroduceGuest(host_hdl, user_id,
+                 invite && invite->mode == kServicePassMode ? invite->engineer : "");
   send_msg_(host_hdl, message);
+  SendGuestPolicy(hdl, host_hdl, transmission_id);
 }
 
 bool SignalNegotiation::AlreadyDelivered(const DeliveryKey& key,

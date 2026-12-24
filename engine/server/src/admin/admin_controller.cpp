@@ -1,5 +1,6 @@
 #include "admin_controller.h"
 #include "session_recovery.h"
+#include "session_policy.h"
 #include "notification_service.h"
 #include "log.h"
 #include "controller_identity.h"
@@ -45,6 +46,10 @@ constexpr int kServicePassMinTtl = 30;
 constexpr int kServicePassMaxTtl = 300;
 constexpr char kServicePassesPrefix[] = "/api/service/passes/";
 constexpr size_t kMaxPassIdLength = 64;
+constexpr char kServicePoliciesPath[] = "/api/service/policies";
+constexpr char kServiceInterruptsPath[] = "/api/service/interrupts";
+constexpr size_t kMaxFileBans = 20000;
+constexpr std::chrono::hours kInterruptsKept{24};
 
 std::string ResourcePath(const std::string& resource) {
   size_t query_pos = resource.find('?');
@@ -340,6 +345,13 @@ std::string AdminDisabledHtml() {
 
 std::string JsonContentType() { return "application/json; charset=utf-8"; }
 
+bool ValidServiceDeviceId(const std::string& id) {
+  if (id.empty() || id.size() > 128) return false;
+  for (unsigned char ch : id)
+    if (!std::isalnum(ch) && ch != '-' && ch != '_') return false;
+  return true;
+}
+
 // ID устройства из /api/service/devices/{id}/pass; пусто — путь не наш.
 std::string ServicePassDeviceId(const std::string& path) {
   const std::string prefix = kServiceDevicesPrefix, suffix = kServicePassSuffix;
@@ -347,10 +359,7 @@ std::string ServicePassDeviceId(const std::string& path) {
       path.compare(path.size() - suffix.size(), suffix.size(), suffix) != 0)
     return "";
   auto id = path.substr(prefix.size(), path.size() - prefix.size() - suffix.size());
-  if (id.size() > 128) return "";
-  for (unsigned char ch : id)
-    if (!std::isalnum(ch) && ch != '-' && ch != '_') return "";
-  return id;
+  return ValidServiceDeviceId(id) ? id : "";
 }
 
 // ID пропуска из /api/service/passes/{pass_id}; пусто — путь не наш.
@@ -1236,7 +1245,62 @@ AdminHttpResponse AdminController::HandleService(const AdminHttpRequest& request
     return token > 0 ? RateLimitedResponse(token) : ErrorResponse(401, "unauthorized");
   const auto path = ResourcePath(request.resource);
   if (path.rfind(kServicePassesPrefix, 0) == 0) return HandleServicePassState(request);
+  if (path == kServicePoliciesPath) return HandleServicePolicies(request);
+  if (path == kServiceInterruptsPath) return HandleServiceInterrupts(request);
   return HandleServicePass(request);
+}
+
+// Программе на ПК и подключённым к нему инженерам: можно ли передавать файлы.
+void AdminController::AnnounceFilePolicy(const std::string& device, bool files) {
+  if (!send_to_user_ || !transmission_) return;
+  if (transmission_->GetWsHandle(device).expired()) return;
+  // Адресата боевая отправка ищет по комнате: у ПК она названа его же ID.
+  auto host_message = session_policy::HostMessage(files);
+  host_message["transmission_id"] = device;
+  send_to_user_(device, std::move(host_message));
+  const auto message =
+      session_policy::GuestMessage(device, files, db_->HasPolicyProgram(device));
+  for (const auto& user : transmission_->GetAllUserIdOfTransmission(device))
+    if (user != device) send_to_user_(user, message);
+}
+
+// POST /api/service/policies {"files_denied": [id, …]} — полный список ПК с
+// запретом файлов; ответ: умеет ли программа на каждом из них запрещать.
+AdminHttpResponse AdminController::HandleServicePolicies(const AdminHttpRequest& request) {
+  if (request.method != "POST") return ErrorResponse(405, "method_not_allowed");
+  const auto body = json::parse(request.body, nullptr, false);
+  if (!body.is_object() || !body.contains("files_denied") || !body.at("files_denied").is_array())
+    return ErrorResponse(400, "invalid_body");
+  const auto& list = body.at("files_denied");
+  if (list.size() > kMaxFileBans) return ErrorResponse(400, "too_many_devices");
+  std::set<std::string> denied;
+  for (const auto& item : list) {
+    if (!item.is_string() || !ValidServiceDeviceId(item.get_ref<const std::string&>()))
+      return ErrorResponse(400, "invalid_device_id");
+    denied.insert(item.get<std::string>());
+  }
+  if (!db_) return ErrorResponse(503, "service_unavailable");
+  const auto changed = db_->ReplaceFileBans(denied);
+  if (!changed) return ErrorResponse(503, "service_unavailable");
+  for (const auto& device : *changed) AnnounceFilePolicy(device, !denied.count(device));
+  if (!changed->empty())
+    LOG_INFO("File transfer policy: {} device(s) denied, {} changed", denied.size(),
+             changed->size());
+  json programs = json::object();
+  for (const auto& device : denied) programs[device] = db_->HasPolicyProgram(device);
+  return JsonResponse(200, {{"programs", std::move(programs)}});
+}
+
+// GET /api/service/interrupts — где пользователь ПК прервал сеансы (за сутки).
+AdminHttpResponse AdminController::HandleServiceInterrupts(const AdminHttpRequest& request) {
+  if (request.method != "GET") return ErrorResponse(405, "method_not_allowed");
+  if (!db_) return ErrorResponse(503, "service_unavailable");
+  const auto since = std::chrono::duration_cast<std::chrono::milliseconds>(
+      (std::chrono::system_clock::now() - kInterruptsKept).time_since_epoch()).count();
+  json interrupts = json::array();
+  for (const auto& item : db_->ReadInterrupts(since))
+    interrupts.push_back({{"id", item.id}, {"device_id", item.device_id}, {"at_ms", item.at_ms}});
+  return JsonResponse(200, {{"interrupts", std::move(interrupts)}});
 }
 
 // GET /api/service/passes/{pass_id} — состояние пропуска (итог согласия):

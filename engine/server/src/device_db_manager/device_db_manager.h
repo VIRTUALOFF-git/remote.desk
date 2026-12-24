@@ -15,6 +15,8 @@
 #include <memory>
 #include <mutex>
 #include <nlohmann/json.hpp>
+#include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -171,6 +173,22 @@ class DeviceDBManager {
   // Удаляет пропуска, чьи срок и итог старше kServicePassResultSeconds;
   // возвращает число удалённых или -1.
   int CleanupServicePasses();
+  // Правила сеанса (session_policy_store.cpp). Полный список ПК с запретом
+  // файлов заменяется целиком; возвращает ПК, у которых запрет изменился.
+  std::optional<std::set<std::string>> ReplaceFileBans(const std::set<std::string>& devices);
+  bool FilesDenied(const std::string& device);
+  // Умеет ли программа на ПК исполнять запрет — по её последнему входу.
+  bool SetPolicyProgram(const std::string& device, bool supported);
+  bool HasPolicyProgram(const std::string& device);
+  // Последнее прерывание сеансов пользователем ПК.
+  struct SessionInterrupt {
+    std::string id, device_id;
+    int64_t at_ms = 0;
+  };
+  bool RecordInterrupt(const std::string& device, const std::string& id, int64_t at_ms);
+  static constexpr int64_t kInterruptKeptMs = 2LL * 24 * 3600 * 1000;
+  // Не старше since_ms, новые первыми.
+  std::vector<SessionInterrupt> ReadInterrupts(int64_t since_ms);
   std::optional<DevicePasswordRecord> ReadPassword(
       const std::string& device_id);
   bool CommitPassword(const std::string& device_id,

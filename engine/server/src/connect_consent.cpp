@@ -12,6 +12,7 @@
 
 namespace {
 constexpr char kConsentCapability[] = "connect_consent";
+constexpr char kPolicyCapability[] = "session_policy";
 constexpr char kConsentCompany[] = "VIRTUAL OFFICE";
 constexpr int kConsentTimeoutSeconds = 30;
 
@@ -41,10 +42,10 @@ void SignalNegotiation::RememberCapabilities(websocketpp::connection_hdl hdl,
   const auto capabilities = request.find("capabilities");
   if (capabilities == request.end() || !capabilities->is_array()) return;
   for (const auto& capability : *capabilities) {
-    if (capability.is_string() && capability.get_ref<const std::string&>() == kConsentCapability) {
-      consent_hosts_.insert(hdl);
-      return;
-    }
+    if (!capability.is_string()) continue;
+    const auto& name = capability.get_ref<const std::string&>();
+    if (name == kConsentCapability) consent_hosts_.insert(hdl);
+    if (name == kPolicyCapability) policy_hosts_.insert(hdl);
   }
 }
 
@@ -95,7 +96,7 @@ void SignalNegotiation::AskConsent(websocketpp::connection_hdl guest, const std:
   if (request_id.empty() || !device_db_manager_->ClaimServicePassForConsent(device, pass.id))
     return reject();
   consent_requests_[request_id] = ConsentRequest{
-      device, pass.id, guest_id, join_request_id, guest, host, failure,
+      device, pass.id, guest_id, join_request_id, pass.engineer, guest, host, failure,
       std::chrono::steady_clock::now() + std::chrono::seconds(kConsentTimeoutSeconds)};
   LOG_INFO("Service pass [{}] for device [{}]: asking PC user to allow [{}]", pass.id, device,
            guest_id);
@@ -151,7 +152,8 @@ bool SignalNegotiation::connect_consent(websocketpp::connection_hdl hdl, const j
     return true;
   }
   // Разрешено: обычное продолжение входа; пропуск уже погашен решением.
-  DeviceDBManager::Invite pass{request.pass_id, kServicePassMode, 0, {}, -1};
+  DeviceDBManager::Invite pass{request.pass_id, kServicePassMode, 0, {}, -1, true,
+                               request.engineer};
   AdmitGuest(request.guest, request.device, request.guest_id, request.join_request_id, true,
              request.failure, pass, true);
   return true;
@@ -177,6 +179,7 @@ void SignalNegotiation::TickConsents(std::chrono::steady_clock::time_point now) 
 // ухода. Ушёл ПК — ждём срока (consent_timeout).
 void SignalNegotiation::ForgetConsents(websocketpp::connection_hdl hdl) {
   consent_hosts_.erase(hdl);
+  policy_hosts_.erase(hdl);
   for (auto it = consent_requests_.begin(); it != consent_requests_.end();) {
     if (!SameConnection(it->second.guest, hdl)) {
       ++it;

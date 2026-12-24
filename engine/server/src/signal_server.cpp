@@ -2003,6 +2003,9 @@ void SignalServer::ProcessMessage(
       case "connect_consent"_H:
         valid = signal_negotiation_->connect_consent(hdl, j);
         break;
+      case "session_interrupt"_H:
+        valid = signal_negotiation_->session_interrupt(hdl);
+        break;
       case "recent_connections_presence"_H: {
         const std::string user_id = transmission_manager_->GetUserId(hdl);
         if (user_id.empty() ||
