@@ -298,6 +298,9 @@ int GuiRuntime::WithController(
 }
 int GuiRuntime::SendControllerData(const std::string& id, const char* data,
                                    size_t size, const char* label) {
+  // Запрет файлов: наружу они не уходят, даже если их отдаёт программа в сеансе.
+  if (session_notice::IsFileStream(label) && !IsFileRefusal(label, data, size) && FilesDeniedFor(id))
+    return -1;
   return WithController(id, [&](MiniRtcPeerPtr* peer, const std::string& wire) {
     return PeerSendReliableDataFrameToPeer(peer, data, size, label, wire.data(),
                                        wire.size());

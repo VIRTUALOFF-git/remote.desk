@@ -205,7 +205,7 @@ void ClipboardController::SendLocalFiles(bool changed, uint64_t copy_sequence) {
       if (!changed && deferred_file_session_.lock() != viewer) continue;
       session->transfer->Copy(last_files_);
       deferred_file_session_.reset();
-    } else if (changed) session->transfer->Copy(last_files_);
+    } else if (changed && owner_.session_notice_.FilesAllowed()) session->transfer->Copy(last_files_);
   }
 }
 

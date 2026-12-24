@@ -40,6 +40,8 @@ class FileTransferManager {
   void HandleAck(const char* data, size_t size, PeerEventHandler* handler, const std::string& remote);
   void Receive(const char* data, size_t size, PeerEventHandler* handler, const std::string& remote);
   void Connected(PeerEventHandler* handler, const std::string& remote);
+  // Обрывает передачи этого инженера в обе стороны, не разрывая его сеанс (запрет файлов).
+  void AbortPeer(PeerEventHandler* handler, const std::string& remote);
   void Cancel(PeerEventHandler* handler, const std::string& remote = "");
   bool CancelSend(uint32_t file_id);
   void ArchiveSession(const std::shared_ptr<RemoteSession>& session);

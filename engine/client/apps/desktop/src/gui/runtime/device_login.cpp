@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "runtime/connect_consent.h"
+#include "runtime/session_notice.h"
 #include "runtime/trusted_devices.h"
 
 namespace virtualoff {
@@ -33,6 +34,8 @@ int DeviceLogin::Exchange(MiniRtcSignalExchangeStage stage, const nlohmann::json
 #ifdef _WIN32
     // VIRTUALOFF: окно «Разрешить / Отклонить» есть пока только в Windows-сборке.
     connect_consent::AdvertiseCapability(request_);
+    // Плашка «Прервать» и запрет файлов — тоже.
+    session_notice::AdvertiseCapability(request_);
 #endif
     phase_ = Phase::AwaitingChallenge;
     return output(request_);

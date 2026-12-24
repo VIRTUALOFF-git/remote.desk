@@ -217,6 +217,8 @@ void PeerEventHandler::OnSignalMessage(const char* message, size_t size,
     if (handler->viewer_target_.empty()) runtime->ReceiveConnectConsent(j);
     return;
   }
+  // Правила сеанса и имена инженеров — тоже только по соединению самого ПК.
+  if (handler->viewer_target_.empty() && runtime->session_notice_.Receive(j)) return;
 #ifdef _WIN32
   if (runtime->unattended_host_ && runtime->local_host_ &&
       (type == "presence" || type == "presence_update" ||
@@ -854,13 +856,15 @@ nlohmann::json GuiRuntime::BuildHostInformation(bool advertise_trust,
   action.i.supports_deskhub_resolution = true;
   action.i.supports_deskhub_fps15 = true;
   action.i.supports_deskhub_bandwidth = true;
-  action.i.supports_file_browser = UserSessionFeaturesAvailable();
+  // advertise_trust — рассказываем о себе чужому ПК, который смотрим: запрет на этот ПК там ни при чём.
+  const bool files = UserSessionFeaturesAvailable() && (advertise_trust || session_notice_.FilesAllowed());
+  action.i.supports_file_browser = files;
   action.i.supports_chunked_clipboard_text = UserSessionFeaturesAvailable();
   action.i.supports_clipboard_write_ack = SupportsClipboardWriteAck();
 #ifndef __OHOS__
-  action.i.supports_file_drag_out = UserSessionFeaturesAvailable() && !action.i.uses_wayland_pointer &&
+  action.i.supports_file_drag_out = files && !action.i.uses_wayland_pointer &&
                                    SupportsFolderHitTesting();
-  action.i.supports_file_clipboard = UserSessionFeaturesAvailable();
+  action.i.supports_file_clipboard = files;
   action.i.supports_clipboard_folders = action.i.supports_file_clipboard;
   action.i.file_clipboard_version = action.i.supports_file_clipboard ? 2 : 0;
 #endif
@@ -872,7 +876,7 @@ nlohmann::json GuiRuntime::BuildHostInformation(bool advertise_trust,
   auto information = nlohmann::json::parse(message);
   // Older desktop builds advertise native directory RPC, but their Web
   // control router cannot carry it. Negotiate the Web route independently.
-  information["host_info"]["supports_web_file_browser"] = UserSessionFeaturesAvailable();
+  information["host_info"]["supports_web_file_browser"] = files;
   if (advertise_trust) information["device_trust_version"] = 1;
   return information;
 }

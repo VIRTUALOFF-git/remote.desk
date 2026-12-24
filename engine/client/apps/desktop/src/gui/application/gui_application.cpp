@@ -45,6 +45,7 @@
 #include "features/about/about_catalog.h"
 #ifdef _WIN32
 #include "features/consent/connect_consent_window.h"
+#include "features/session_notice/session_notice_window.h"
 #endif
 #if _WIN32 && VIRTUALOFF_PORTABLE
 #include "features/one_time/one_time_program.h"
@@ -3950,6 +3951,7 @@ void GuiApplication::Tick() {
 #endif
   TickLan();
   TickControllerTrust();
+  TickFilePolicy();
   TickMicrophone();
   auto& lan_dialog = ui_->Window(ui_->wall->get_lan_open());
   if (LanAvailable()) {
@@ -4327,6 +4329,7 @@ void GuiApplication::Tick() {
   }
   SyncClipboardNotification();
   SyncConnectConsent();
+  SyncSessionNotice();
 #if _WIN32 && VIRTUALOFF_PORTABLE
   if (one_time_) {
     // Свой ID отдаём только после входа на сервер соединения: до этого
@@ -7331,6 +7334,28 @@ void GuiApplication::SyncConnectConsent() {
   const bool english = localization::RestrictLanguage(localization_language_index_) ==
                        localization::kEnglishLanguage;
   consent_window_->Sync(view, english);
+#endif
+}
+
+void GuiApplication::SyncSessionNotice() {
+#ifdef _WIN32
+  using Clock = session_notice::Plaque::Clock;
+  std::vector<session_notice::Guest> guests;
+  for (auto& id : ConnectedControllers()) {
+    auto engineer = session_notice_.Engineer(id);
+    guests.push_back({std::move(id), std::move(engineer)});
+  }
+  const auto view = session_plaque_.Update(std::move(guests), session_notice_.FilesAllowed(), Clock::now());
+  if (view.phase == session_notice::Phase::hidden && !session_notice_window_) return;
+  if (!session_notice_window_) {
+    session_notice_window_ = std::make_unique<SessionNoticeWindow>(SessionNoticeWindow::Actions{
+        [this] { session_plaque_.ToggleCompact(); }, [this] { session_plaque_.AskInterrupt(); },
+        [this] { session_plaque_.CancelInterrupt(); },
+        [this] { InterruptControllers(session_plaque_.ConfirmInterrupt(Clock::now())); }});
+  }
+  const bool english = localization::RestrictLanguage(localization_language_index_) ==
+                       localization::kEnglishLanguage;
+  session_notice_window_->Sync(view, english);
 #endif
 }
 
@@ -10978,6 +11003,7 @@ void GuiApplication::Cleanup() {
   ui_->clipboard_notification.reset();
 #ifdef _WIN32
   consent_window_.reset();
+  session_notice_window_.reset();
 #endif
 #if _WIN32 && VIRTUALOFF_PORTABLE
   one_time_.reset();

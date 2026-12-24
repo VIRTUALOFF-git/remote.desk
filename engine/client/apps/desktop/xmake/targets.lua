@@ -233,6 +233,18 @@ function setup_targets()
         add_files("apps/desktop/src/gui/runtime/connect_consent.cpp",
             "apps/desktop/tests/connect_consent_test.cpp")
 
+    -- VIRTUALOFF: плашка «Идёт подключение» и запрет файлов — сообщения, состояние, тексты.
+    target("session_notice_test")
+        set_kind("binary")
+        set_languages("c++20")
+        set_default(false)
+        add_packages("nlohmann_json")
+        add_deps("virtualoff_wire")
+        add_includedirs("apps/desktop/src/gui")
+        add_files("apps/desktop/src/gui/runtime/connect_consent.cpp",
+            "apps/desktop/src/gui/runtime/session_notice.cpp",
+            "apps/desktop/tests/session_notice_test.cpp")
+
     -- VIRTUALOFF: разовая программа по коду — проверка ввода кода, тело запроса
     -- redeem и разбор ответа в текст для пользователя (без окон и сети).
     target("one_time_code_test")
@@ -858,7 +870,8 @@ function setup_targets()
                 "apps/desktop/src/platform/windows/service/local_host_channel.cpp")
             add_files("apps/desktop/src/platform/windows/unlock/windows_unlock.cpp")
             -- VIRTUALOFF: окно согласия на подключение (пока только Windows).
-            add_files("apps/desktop/src/gui/features/consent/*.cpp")
+            add_files("apps/desktop/src/gui/features/consent/*.cpp",
+                "apps/desktop/src/gui/features/session_notice/*.cpp")
             if is_config("VIRTUALOFF_PORTABLE", true) then
                 -- VIRTUALOFF: разовая программа — окно ввода кода вместо главного окна.
                 add_deps("one_time_redeem")

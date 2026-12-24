@@ -56,6 +56,8 @@ function Build-Variant {
     Invoke-Test "virtualoff_wire_test"
     # Окно согласия на подключение: разбор сообщений, очередь и отсчёт.
     Invoke-Test "connect_consent_test"
+    # Плашка «Идёт подключение» и запрет файлов.
+    Invoke-Test "session_notice_test"
     # Разовая программа: ввод кода, запрос и ответ сервиса, временная папка данных.
     Invoke-Test "one_time_code_test"
     Invoke-Test "path_manager_portable_test"

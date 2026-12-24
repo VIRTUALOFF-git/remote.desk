@@ -61,6 +61,23 @@ std::optional<std::pair<std::string, std::string>> RelayFailure(
 }
 }  // namespace
 
+bool GuiRuntime::DropDeniedFiles(const std::string& id, const std::string& stream,
+                                 const char* data, size_t size) {
+  if (session_notice_.FilesAllowed() || !data ||
+      !session_notice::IsFilePacket(stream, {data, size}) || !FilesDeniedFor(id))
+    return false;
+  // Явный отказ: иначе окно файлов у инженера ждёт ответа до истечения срока.
+  if (auto failure = RelayFailure(session_notice::IsFileStream(stream) ? stream : kControlStream,
+                                  data, size)) {
+    const auto& [label, response] = *failure;
+    WithController(id, [&](MiniRtcPeerPtr* peer, const std::string& wire) {
+      return PeerSendReliableDataFrameToPeer(peer, response.data(), response.size(), label.c_str(),
+                                             wire.data(), wire.size());
+    });
+  }
+  return true;
+}
+
 bool GuiRuntime::SendLocalHostCommand(Json message) {
   return local_host_ && local_host_->Send(message);
 }
@@ -187,6 +204,7 @@ void GuiRuntime::PublishLocalHostStatus() {
       : IdConnectionsStopped() ? Json(true) : Json(nullptr);
   status["ip_direct_enabled"] = config_center_->IsIpDirectEnabled();
   status["ip_cleanup_failed"] = IdPeerCleanupFailed();
+  status["session_notice"] = session_notice_.Export();
   const bool refresh_profile = local_host_profile_dirty_.exchange(false);
   if (refresh_profile) {
     // The GUI reads these fixed log files under its own Windows token.
@@ -510,7 +528,7 @@ void GuiApplication::TickLocalHost() {
           if (consent_reply) FinishForwardedConnectConsent(request);
           if (IdConnectionsAllowed() && HasRegistration() &&
               (type == "recent_connections_presence" || type == "announcements_list" ||
-               type == "device_invite" || consent_reply))
+               type == "device_invite" || type == session_notice::kInterruptType || consent_reply))
             SendRegistrationMessage(text.data(), text.size());
         } else if (op == "password") {
           if (!IdConnectionsAllowed()) continue;
@@ -693,6 +711,7 @@ void GuiApplication::TickLocalHost() {
             local_host_status_.values.value("registration", uint64_t{})) continue;
         local_host_status_.Merge(message);
         const auto& status = local_host_status_.values;
+        if (message.contains("session_notice")) session_notice_.Import(message.at("session_notice"));
         privacy_.NoteHostDisplayOffFrame(status.value("privacy_virtual_frame", uint64_t{0}));
         // Apply before mirroring Connected/resuming privacy. The GUI then
         // reuses this owner instead of launching another cursor hider.

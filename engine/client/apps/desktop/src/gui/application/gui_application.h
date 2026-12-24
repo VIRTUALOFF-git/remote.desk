@@ -28,6 +28,7 @@ namespace virtualoff {
 
 class UpdateChecker;
 class ConnectConsentWindow;
+class SessionNoticeWindow;
 class OneTimeProgram;
 class UnattendedPower;
 namespace updater { class Controller; }
@@ -177,6 +178,7 @@ private:
   void SyncClipboardNotification();
   // VIRTUALOFF: окно «Разрешить / Отклонить» для запроса согласия на подключение.
   void SyncConnectConsent();
+  void SyncSessionNotice();
   void OpenFileManager(const std::string& remote, bool expand_tasks = false);
   std::string SessionDisplayName(const std::string& remote);
   void CancelFileTransfer(uint32_t file_id);
@@ -272,6 +274,9 @@ private:
   std::unique_ptr<SlintUi> ui_;
 #ifdef _WIN32
   std::unique_ptr<ConnectConsentWindow> consent_window_;
+  // VIRTUALOFF: плашка «Идёт подключение» с кнопкой «Прервать».
+  session_notice::Plaque session_plaque_;
+  std::unique_ptr<SessionNoticeWindow> session_notice_window_;
 #endif
 #if _WIN32 && VIRTUALOFF_PORTABLE
   // VIRTUALOFF: разовая программа — окно ввода кода вместо главного окна.

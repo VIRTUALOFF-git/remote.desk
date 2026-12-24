@@ -1,0 +1,172 @@
+// VIRTUALOFF: плашка «Идёт подключение» на ПК клиента с кнопкой «Прервать».
+// Цвета и шрифт — как в Service Desk (AGENTS.md), не зависят от темы программы.
+
+global NoticeColors {
+    out property <color> green: #00A35E;
+    out property <color> green-dark: #00854D;
+    out property <color> red: #C93636;
+    out property <color> red-dark: #A82A2A;
+    out property <color> red-text: #B42323;
+    out property <color> page: #F6F7F9;
+    out property <color> card: #FFFFFF;
+    out property <color> edge: #E8ECF2;
+    out property <color> text: #111827;
+    out property <color> muted: #525A68;
+}
+
+component NoticeButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> danger;
+    in property <bool> filled;
+    callback clicked;
+
+    height: 32px;
+    border-radius: 10px;
+    border-width: root.filled ? 0px : 1px;
+    border-color: root.danger ? NoticeColors.red : NoticeColors.edge;
+    background: root.filled
+        ? (touch.pressed || touch.has-hover ? NoticeColors.red-dark : NoticeColors.red)
+        : (touch.pressed ? NoticeColors.edge : touch.has-hover ? NoticeColors.page : NoticeColors.card);
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+
+    Text {
+        width: 100%; height: 100%;
+        text: root.text;
+        color: root.filled ? #FFFFFF : root.danger ? NoticeColors.red-text : NoticeColors.text;
+        font-size: 13px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component NoticeChevron inherits Rectangle {
+    in property <bool> up;
+    in property <string> label;
+    callback clicked;
+
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: touch.has-hover ? NoticeColors.page : NoticeColors.card;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+
+    Path {
+        x: 9px; y: 11px; width: 10px; height: 6px;
+        viewbox-width: 10; viewbox-height: 6;
+        commands: root.up ? "M 0 5 L 5 0 L 10 5" : "M 0 0 L 5 5 L 10 0";
+        stroke: NoticeColors.muted;
+        stroke-width: 1.6px;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component SessionNotice inherits Window {
+    default-font-family: "Inter";
+    title: "VIRTUALOFF Remote";
+    icon: @image-url("../../../resources/linux/virtualoff_256x256.png");
+    preferred-width: 480px;
+    preferred-height: 60px;
+    no-frame: true;
+    always-on-top: true;
+    background: NoticeColors.card;
+
+    // 0 — идёт сеанс, 1 — свёрнута, 2 — подтверждение, 3 — прервано.
+    in property <int> mode;
+    in property <string> heading;
+    in property <string> detail;
+    in property <string> interrupt-label;
+    in property <string> confirm-label;
+    in property <string> cancel-label;
+    in property <string> collapse-label;
+    in property <string> expand-label;
+    callback toggle;
+    callback ask;
+    callback cancel;
+    callback confirm;
+    callback drag-started;
+    callback dragged;
+
+    property <length> text-left: root.mode == 2 ? 16px : 32px;
+    property <length> text-right: root.mode == 0 ? 156px : root.mode == 1 ? 40px : root.mode == 2 ? 212px : 16px;
+
+    // Перетаскивание за любое место, кроме кнопок: они лежат выше.
+    TouchArea {
+        width: 100%; height: 100%;
+        mouse-cursor: move;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                root.drag-started();
+            }
+        }
+        moved => { if (self.pressed) { root.dragged(); } }
+    }
+
+    if root.mode != 2: Rectangle {
+        x: 14px; y: (parent.height - self.height) / 2;
+        width: 8px; height: 8px;
+        border-radius: 4px;
+        background: root.mode == 3 ? NoticeColors.muted : NoticeColors.green;
+    }
+    Text {
+        x: root.text-left;
+        y: root.mode == 1 ? 0px : 11px;
+        width: parent.width - root.text-left - root.text-right;
+        height: root.mode == 1 ? parent.height : 20px;
+        text: root.heading;
+        color: NoticeColors.text;
+        font-size: 13px; font-weight: 600;
+        overflow: elide; vertical-alignment: center;
+        accessible-role: text;
+    }
+    if root.mode != 1: Text {
+        x: root.text-left; y: 31px;
+        width: parent.width - root.text-left - root.text-right; height: 18px;
+        text: root.detail;
+        color: NoticeColors.muted;
+        font-size: 12px;
+        overflow: elide; vertical-alignment: center;
+    }
+
+    if root.mode == 0: NoticeButton {
+        x: parent.width - 48px - 96px; y: 14px; width: 96px;
+        text: root.interrupt-label;
+        danger: true;
+        clicked => { root.ask(); }
+    }
+    if root.mode == 0 || root.mode == 1: NoticeChevron {
+        x: parent.width - 36px; y: (parent.height - self.height) / 2;
+        up: root.mode == 0;
+        label: root.mode == 0 ? root.collapse-label : root.expand-label;
+        clicked => { root.toggle(); }
+    }
+    if root.mode == 2: NoticeButton {
+        x: parent.width - 16px - 120px - 8px - 60px; y: 14px; width: 60px;
+        text: root.cancel-label;
+        clicked => { root.cancel(); }
+    }
+    if root.mode == 2: NoticeButton {
+        x: parent.width - 16px - 120px; y: 14px; width: 120px;
+        text: root.confirm-label;
+        danger: true; filled: true;
+        clicked => { root.confirm(); }
+    }
+
+    // Тонкая рамка вокруг окна без системной рамки.
+    Rectangle {
+        width: parent.width; height: parent.height;
+        border-width: 1px;
+        border-color: NoticeColors.edge;
+    }
+}

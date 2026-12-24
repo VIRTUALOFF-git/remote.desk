@@ -151,6 +151,7 @@ void PeerEventHandler::OnReceiveDataBuffer(
 #endif
   if (!viewer) {
     const bool trusted = runtime->TrustedControllerAllowed(remote_id);
+    if (runtime->DropDeniedFiles(remote_id, source_id, data, size)) return;
 #ifdef _WIN32
     if (runtime->unattended_host_ &&
         runtime->ForwardUserSessionData(remote_id, source_id, data, size, trusted)) return;

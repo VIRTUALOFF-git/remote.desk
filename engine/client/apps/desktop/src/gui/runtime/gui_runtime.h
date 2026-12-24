@@ -41,6 +41,7 @@ namespace virtualoff::unlock { struct HostExchange; }
 #include "runtime/display_resolution_restoration.h"
 #include "runtime/announcement_inbox.h"
 #include "runtime/connect_consent.h"
+#include "runtime/session_notice.h"
 #include "runtime/peer_event_handler.h"
 #include "runtime/peer_transport.h"
 #include "runtime/privacy_session_policy.h"
@@ -123,6 +124,18 @@ class GuiRuntime : protected gui_detail::GuiState {
   bool ConsentBlocksRemoteInput(const std::string& remote_id);
   void TrackForwardedConnectConsent(const connect_consent::Message& message);
   void FinishForwardedConnectConsent(const nlohmann::json& reply);
+  // VIRTUALOFF: имена инженеров для плашки и запрет передачи файлов на этом ПК.
+  session_notice::State session_notice_;
+  bool applied_files_allowed_ = true;  // Главный поток: что уже исполнено.
+  // Запрет действует, и remote_id управляет этим ПК (а не мы смотрим его экран).
+  bool FilesDeniedFor(const std::string& remote_id);
+  // true — это файлы, они запрещены: пакет отброшен, отправителю отправлен отказ.
+  bool DropDeniedFiles(const std::string& remote_id, const std::string& stream,
+                       const char* data, size_t size);
+  // Отмена или отказ по файлу: такие пакеты уходят и при запрете, иначе передача у инженера зависнет.
+  static bool IsFileRefusal(std::string_view stream, const char* data, size_t size);
+  void TickFilePolicy();
+  void InterruptControllers(const std::vector<std::string>& ids);
   std::shared_ptr<lan::Session> lan_connecting_;
   bool lan_stopping_ = false;
   bool stopping_ = false;

@@ -100,6 +100,7 @@ int GuiApplication::RunUnattended(void* stop_event, UnattendedPower& power) {
     }
     TickSignalReconnect();
     TickControllerTrust();
+    TickFilePolicy();
     // The GUI owns presence/announcement subscriptions on this transport.
     // Publishing an empty headless subscription would replace its device list.
     HandleScreenLock();

@@ -290,6 +290,16 @@ class Session {
     const auto packet = EncodeFileCancel(id, total);
     Receive(packet.data(), packet.size());
   }
+  // Отменяет все принимаемые файлы с отказом отправителю; соединение остаётся рабочим.
+  void CancelAllReceives() {
+    std::vector<uint32_t> ids;
+    {
+      std::lock_guard lock(mutex_);
+      for (const auto& entry : incoming_) ids.push_back(entry.first);
+      for (const auto& entry : destinations_) ids.push_back(entry.first);
+    }
+    for (const auto id : ids) CancelReceive(id);
+  }
   // A cancelled connection cannot be restarted by a late data callback.
   void Cancel() {
     std::lock_guard<std::mutex> lock(mutex_);

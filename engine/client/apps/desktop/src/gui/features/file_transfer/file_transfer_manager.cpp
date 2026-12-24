@@ -164,7 +164,9 @@ void FileTransferManager::ProcessQueue(std::shared_ptr<RemoteSession> props) {
     auto session = std::make_shared<file_transfer::Session>(
         [this, peer, events, file, props](const char*, const char* data, size_t size) {
           if (!peer || !events || (props && (props->closing_ || props->view_only_)) ||
-              (!props && !owner_.IsAuthorizedController(file.remote_id))) return -1;
+              (!props && (!owner_.IsAuthorizedController(file.remote_id) ||
+                          (owner_.FilesDeniedFor(file.remote_id) &&
+                           !owner_.IsFileRefusal(kFileStream, data, size))))) return -1;
           auto callback = events->EnterCallback();
           if (!callback || !events->DataAllowed()) return -1;
           const auto wire_id = events->WireId(file.remote_id);
@@ -547,6 +549,23 @@ void FileTransferManager::Cancel(PeerEventHandler* handler, const std::string& r
   wake_.notify_all();
 }
 
+void FileTransferManager::AbortPeer(PeerEventHandler* handler, const std::string& remote) {
+  // Отмена шлёт пакеты и зовёт обработчики хода — вне замка.
+  std::vector<std::shared_ptr<file_transfer::Session>> sending;
+  std::shared_ptr<FileReceiver> receiving;
+  {
+    std::lock_guard lock(sessions_mutex_);
+    for (const auto& [id, sender] : senders_)
+      if (sender.handler.get() == handler && sender.remote == remote) sending.push_back(sender.session);
+    if (const auto peer = receivers_.find(handler); peer != receivers_.end())
+      if (const auto entry = peer->second.find(remote); entry != peer->second.end())
+        receiving = entry->second.session;
+  }
+  for (const auto& session : sending) session->CancelSend();
+  if (receiving) receiving->CancelAllReceives();
+  wake_.notify_all();
+}
+
 void FileTransferManager::ArchiveSession(const std::shared_ptr<RemoteSession>& session) {
   using Status = FileTransferState::FileTransferStatus;
   auto& state = session->file_transfer_;
@@ -640,7 +659,7 @@ bool FileTransferManager::SupportsDragSources(const std::string& remote) {
 bool FileTransferManager::OpenBrowser(const std::string& remote) {
   auto props = owner_.FindRemoteSession(remote);
   auto events = props ? props->peer_events_ : owner_.ControllerEvents(remote);
-  if (!events || !events->DataAllowed() || owner_.unattended_host_ ||
+  if (!events || !events->DataAllowed() || owner_.unattended_host_ || owner_.FilesDeniedFor(remote) ||
       (props ? props->view_only_ || props->closing_ || !props->connection_established_
              : !owner_.IsAuthorizedController(remote))) return false;
   std::lock_guard lock(browser_mutex_);
@@ -838,7 +857,7 @@ void FileTransferManager::CancelBrowserTransfer(const std::string& remote, uint3
 bool FileTransferManager::BrowserConnected(const std::string& remote) {
   auto props = owner_.FindRemoteSession(remote);
   auto events = props ? props->peer_events_ : owner_.ControllerEvents(remote);
-  if (!events || !events->DataAllowed() || owner_.unattended_host_ ||
+  if (!events || !events->DataAllowed() || owner_.unattended_host_ || owner_.FilesDeniedFor(remote) ||
       (props ? props->view_only_ || props->closing_ || !props->connection_established_
              : !owner_.IsAuthorizedController(remote))) return false;
   std::lock_guard lock(browser_mutex_);
@@ -910,7 +929,8 @@ bool FileTransferManager::HandleBrowser(const char* data, size_t size,
   if (!message.is_object() || message.value("type", FileBrowser::Json{}) != "file_browser") return false;
   auto props = owner_.FindRemoteSession(remote);
   auto events = props ? props->peer_events_ : owner_.ControllerEvents(remote);
-  if (owner_.unattended_host_ || !events || events.get() != handler || !events->DataAllowed() ||
+  if (owner_.unattended_host_ || owner_.FilesDeniedFor(remote) ||
+      !events || events.get() != handler || !events->DataAllowed() ||
       (props ? props->view_only_ || props->closing_ || !props->connection_established_
              : !owner_.IsAuthorizedController(remote))) return true;
   bool opened;
