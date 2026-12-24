@@ -48,6 +48,7 @@ export function toDevice(device: ServerDevice, organization: ServerOrganization 
     access: accessOf(device, organization),
     team: device.groupName ?? NO_GROUP,
     lastSeen: time(device.lastSeenAt),
+    ...(device.protected ? { protected: true } : {}),
     ...(device.cmdb ? { cmdb: device.cmdb } : {}),
   };
 }

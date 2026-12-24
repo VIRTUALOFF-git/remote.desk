@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "../../App";
+import { ApiError } from "../../api/http";
 import { createMockApi } from "../../api/mockApi";
 import type { RemoteApi } from "../../api/types";
 import { FIXED_NOW, failingApi, renderWithApi } from "../../test/render";
@@ -102,7 +103,7 @@ describe("правила по клиентам", () => {
     const api = newApi();
     const market = await orgOf(api, "Тест-Маркет");
     if (!market) throw new Error("нет клиента");
-    await api.setOrganizationRules(market.id, { ...market.rules, askConsent: true });
+    await api.setOrganizationRules(market.id, { ...market.rules, askConsent: true }, null);
     const { user, pick, form, toggle } = await openRules(api);
     await pick(/^Тест-Маркет/);
     await user.click(within(form()).getByRole("button", { name: "Вернуть по умолчанию" }));
@@ -130,6 +131,58 @@ describe("правила по клиентам", () => {
     // Без изменений — без вопроса.
     await pick(/^По умолчанию/);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("общие правила уже изменил другой администратор — перечитывает, говорит и чужое не затирает", async () => {
+    const { api, user, form, toggle, save } = await openRules();
+    const { defaults, defaultsVersion } = await api.getRules();
+    await user.click(toggle(ASK));
+    await api.setDefaultRules({ ...defaults, serverTicketRequired: true }, defaultsVersion);
+    await save();
+    expect(await within(form()).findByRole("alert")).toHaveTextContent(/уже изменил другой администратор.*показаны свежие/i);
+    expect(toggle(TICKET)).toHaveAttribute("aria-checked", "true");
+    expect(toggle(ASK)).toHaveAttribute("aria-checked", "false");
+    // Повтор поверх свежих — проходит, чужая правка цела.
+    await user.click(toggle(ASK));
+    await save();
+    await within(form()).findByRole("status");
+    expect((await api.getRules()).defaults).toMatchObject({ askConsent: true, serverTicketRequired: true });
+  });
+
+  it("другой уже создал клиенту свои правила — тоже не затирает; «Вернуть» со старой версией — тоже", async () => {
+    const { api, user, pick, form, toggle, save } = await openRules();
+    const market = await orgOf(api, "Тест-Маркет");
+    if (!market) throw new Error("нет клиента");
+    await pick(/^Тест-Маркет/);
+    await user.click(toggle(ASK));
+    const other = await api.setOrganizationRules(market.id, { ...market.rules, serverTicketRequired: true }, null);
+    await save();
+    expect(await within(form()).findByRole("alert")).toHaveTextContent(/другой администратор/);
+    expect(within(form()).getByText(/Свои правила клиента/)).toBeInTheDocument();
+    await api.setOrganizationRules(market.id, { ...market.rules, workHours: null }, other.version);
+    await user.click(within(form()).getByRole("button", { name: "Вернуть по умолчанию" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Вернуть" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(within(form()).getByRole("alert")).toHaveTextContent(/другой администратор/);
+    expect(await orgOf(api, "Тест-Маркет")).toMatchObject({ own: true, rules: { workHours: null } });
+  });
+
+  it("клиента за это время удалили — правка не попадает в общие правила", async () => {
+    const { api, user, pick, form, toggle, save } = await openRules();
+    const before = await api.getRules();
+    await pick(/^Тест-Маркет/);
+    await user.click(toggle(ASK));
+    vi.spyOn(api, "setOrganizationRules").mockRejectedValue(new ApiError(409, "Правила уже изменил другой администратор", "rules-changed"));
+    vi.spyOn(api, "getRules").mockResolvedValue({ ...before, organizations: before.organizations.filter((o) => o.name !== "Тест-Маркет") });
+    await save();
+    await waitFor(() => expect(form()).toHaveAccessibleName("Правила: По умолчанию"));
+    expect(toggle(ASK)).toHaveAttribute("aria-checked", "false");
+    expect(within(form()).getByRole("button", { name: "Сохранить" })).toBeDisabled();
+  });
+
+  it("говорит, что правила серверов — для ПК с типом «сервер»", async () => {
+    await openRules();
+    expect(screen.getByText(/действуют на компьютеры с типом «Сервер».*приходят как рабочие станции/)).toBeInTheDocument();
   });
 
   it("поиск по списку", async () => {

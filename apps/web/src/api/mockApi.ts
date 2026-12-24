@@ -47,8 +47,10 @@ export function createMockApi(clock: () => number = Date.now, { signedIn = true 
   // Согласие есть только у ПК клиентов (в тестовых данных — у всех ПК с агентом).
   const { consentFor, rulesFor, ...rulesApi } = createMockRules(directory.listOrganizations, (id) => devicesAt(clock()).find((d) => d.id === id)?.org);
 
-  /** Режим доступа к серверу — по действующим правилам клиента, как в сервисе. */
-  const withAccess = (device: DeviceDetails): DeviceDetails => {
+  /** Режим доступа к серверу и защита от переноса — по действующим правилам клиента, как в сервисе. */
+  const withAccess = (raw: DeviceDetails): DeviceDetails => {
+    const locked = raw.organizationId !== undefined && (raw.kind === "server" || consentFor(raw.id, raw.org).ask);
+    const device = locked ? { ...raw, protected: true } : raw;
     if (device.access === "view-only") return device;
     return { ...device, access: device.kind === "server" && rulesFor(device.org).serversUnattended ? "unattended" : "consent" };
   };

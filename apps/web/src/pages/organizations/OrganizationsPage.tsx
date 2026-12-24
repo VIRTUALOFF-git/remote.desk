@@ -2,6 +2,8 @@ import { useRef, useState, type FormEvent } from "react";
 import { DeskBadge, DeskManaged } from "../../ui/DeskMark";
 import { useApi, useLoad } from "../../api/ApiContext";
 import type { OrgSummary } from "../../api/types";
+import { useOptionalAuth } from "../../auth/AuthContext";
+import { isAdmin } from "../../domain/auth";
 import type { Device } from "../../domain/devices";
 import { orgActivity } from "../../domain/orgs";
 import type { SessionRecord } from "../../domain/sessions";
@@ -14,6 +16,7 @@ import { ConfirmModal } from "../../ui/ConfirmModal";
 import { ErrorText, TextField, errorMessage } from "../../ui/Field";
 import { Modal } from "../../ui/Modal";
 import { StateView } from "../../ui/StateView";
+import { ORG_LOCKED } from "../common";
 import { NewOrgModal } from "../unassigned/NewOrgModal";
 import { PageTitle } from "../../layout/PageTitle";
 import { sortRows } from "../../domain/sort";
@@ -105,9 +108,10 @@ interface OrgTableProps extends OrgData {
   readonly onSelect: (id: string) => void;
   readonly onRename: (org: OrgSummary) => void;
   readonly onDelete: (org: OrgSummary) => void;
+  readonly removalLock: (org: OrgSummary) => string | undefined;
 }
 
-function OrgTable({ orgs, devices, sessions, now, selectedId, onSelect, onRename, onDelete }: OrgTableProps) {
+function OrgTable({ orgs, devices, sessions, now, selectedId, onSelect, onRename, onDelete, removalLock }: OrgTableProps) {
   const [sort, onSort] = useSort<"name" | "devices" | "online" | "sessions">();
   if (orgs.length === 0) return <p className="py-6 text-center text-sm text-ink-muted">Организаций пока нет</p>;
   const monthly = new Map(orgs.map((org) => [org.id, orgActivity(org.name, devices, sessions, now).sessionsMonth]));
@@ -164,7 +168,7 @@ function OrgTable({ orgs, devices, sessions, now, selectedId, onSelect, onRename
                     <Button className="min-h-[34px]" aria-label={`Переименовать: ${org.name}`} onClick={() => onRename(org)}>
                       Переименовать
                     </Button>
-                    <Button className="min-h-[34px] text-red-700" aria-label={`Удалить: ${org.name}`} onClick={() => onDelete(org)}>
+                    <Button className="min-h-[34px] text-red-700" aria-label={`Удалить: ${org.name}`} disabled={removalLock(org) !== undefined} title={removalLock(org)} onClick={() => onDelete(org)}>
                       Удалить
                     </Button>
                   </div>
@@ -197,6 +201,9 @@ export function OrganizationsPage({ now }: { now?: number }) {
   const deskOwnsOrganizations = integration.status === "ready" && integration.data.enabled;
   // Пока не знаем, включена ли связка, ручное создание не предлагаем: при связке клиентов заводят в деске.
   const canCreate = integration.status === "ready" && !integration.data.enabled;
+  const admin = isAdmin(useOptionalAuth()?.profile);
+  // Решает сервис (403), здесь — только показать заранее.
+  const removalLock = (org: OrgSummary) => (org.protected && !admin ? ORG_LOCKED : undefined);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [notice, setNotice] = useState("");
 
@@ -245,6 +252,7 @@ export function OrganizationsPage({ now }: { now?: number }) {
                   onSelect={setSelectedId}
                   onRename={(org) => setDialog({ kind: "rename", org })}
                   onDelete={(org) => setDialog({ kind: "delete", org })}
+                  removalLock={removalLock}
                 />
               </section>
               {selected && (
@@ -257,6 +265,7 @@ export function OrganizationsPage({ now }: { now?: number }) {
                   onClose={() => setSelectedId(null)}
                   onRename={() => setDialog({ kind: "rename", org: selected })}
                   onDelete={() => setDialog({ kind: "delete", org: selected })}
+                  removalLock={removalLock(selected)}
                 />
               )}
             </div>

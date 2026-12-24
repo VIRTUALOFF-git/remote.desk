@@ -83,10 +83,12 @@ interface OrgCardProps {
   readonly onClose: () => void;
   readonly onRename: () => void;
   readonly onDelete: () => void;
+  /** Почему клиента нельзя удалить; нет — можно. */
+  readonly removalLock?: string;
 }
 
 /** Мини-карточка клиента справа от таблицы — как карточка в Service Desk. */
-export function OrgCard({ org, devices, sessions, now, onClose, onRename, onDelete }: OrgCardProps) {
+export function OrgCard({ org, devices, sessions, now, onClose, onRename, onDelete, removalLock }: OrgCardProps) {
   const navigate = useNavigate();
   const [, setOrg] = useOrg();
   const [tab, setTab] = useState<OrgTab>("info");
@@ -129,7 +131,7 @@ export function OrgCard({ org, devices, sessions, now, onClose, onRename, onDele
                 <Button className="min-h-[34px]" onClick={onRename}>
                   Переименовать
                 </Button>
-                <Button className="min-h-[34px] text-red-700" onClick={onDelete}>
+                <Button className="min-h-[34px] text-red-700" disabled={removalLock !== undefined} title={removalLock} onClick={onDelete}>
                   Удалить
                 </Button>
               </>

@@ -1,7 +1,7 @@
 import { DEFAULT_WORK_HOURS, type OrgRules, type Rules, orderOrgs, rulesProblem, rulesSummary, sameRules, timeOptions, withRule } from "./rules";
 
 const RULES: Rules = { askConsent: false, serversUnattended: false, serverTicketRequired: false, workHours: DEFAULT_WORK_HOURS };
-const org = (name: string, own = false): OrgRules => ({ id: name, name, own, rules: RULES });
+const org = (name: string, own = false): OrgRules => ({ id: name, name, own, version: own ? `v-${name}` : null, rules: RULES });
 
 describe("список клиентов", () => {
   it("свои правила — выше, внутри — по алфавиту; поиск без учёта регистра", () => {

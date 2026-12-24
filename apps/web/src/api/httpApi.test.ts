@@ -204,6 +204,12 @@ describe("httpApi: organizations and devices", () => {
     await expect(api.addDevice({ engineId: "184220517", name: "X", organizationId: "o1", kind: "workstation" })).rejects.toMatchObject({ status: 409 });
   });
 
+  it("признак «защищён правилами» — у ПК и клиента", async () => {
+    const { api } = fakeServer({ "GET /devices": [PC, { ...SERVER, protected: true }], "GET /organizations": [{ ...ORG, protected: true }, ORG_ALWAYS], "GET /sessions": [] });
+    expect((await api.listDevices()).map((d) => d.protected)).toEqual([undefined, true]);
+    expect((await api.listOrgSummaries()).map((o) => o.protected)).toEqual([true, undefined]);
+  });
+
   it("shows the consent rule on a device card and changes it by the computer ID", async () => {
     const { api, calls } = fakeServer({
       ...BASE,
@@ -493,6 +499,23 @@ describe("httpApi: прямое подключение к привязанном
     await expect(api.getSessionWindow("730 118 442")).rejects.toMatchObject({ code: "ticket-required" });
   });
 
+  it.each([
+    ["прямое подключение требует номер", { status: 409, error: "нужен номер", code: "ticket-required" }],
+    ["пропуск не выдан, а сеанс без присмотра требует номер", { status: 503, error: "недоступен", code: "engine-unavailable" }],
+  ])("пароль уже введён, %s — обычный сеанс по ID и паролю, без окна номера", async (_name, direct) => {
+    const { api, calls } = fakeServer({
+      ...BASE,
+      "GET /sessions": [],
+      "POST /devices/d2/connect": () => direct,
+      "POST /sessions": (call: Call) =>
+        (call.body as { unattended?: boolean }).unattended ? { status: 409, error: "нужен номер", code: "ticket-required" } : { status: 201, data: LIVE },
+    });
+    const window = await api.getSessionWindow("730 118 442", { requestPass: false });
+    expect(window.directPass).toBeUndefined();
+    expect(calls.at(-1)).toMatchObject({ url: "/api/sessions", body: { deviceId: "d2" } });
+    expect(calls.at(-1)?.body).not.toHaveProperty("unattended");
+  });
+
   it("номер, дописанный сервисом в свой открытый сеанс, виден в окне", async () => {
     const { api } = fakeServer({ ...BASE, "GET /sessions": [LIVE], "POST /devices/d2/connect": () => issued({ ...LIVE, ticket: "77" }) });
     await expect(api.getSessionWindow("730 118 442", { ticket: 77 })).resolves.toMatchObject({ ticket: { id: "77" } });
@@ -537,21 +560,23 @@ describe("httpApi: правила и настройки — только из с
   const RULES = { askConsent: false, serversUnattended: true, serverTicketRequired: true, workHours: null };
 
   it("читает, сохраняет и сбрасывает правила", async () => {
-    const own = { id: "o1", name: ORG.name, own: true, rules: RULES };
+    const own = { id: "o1", name: ORG.name, own: true, version: "v-own", rules: RULES };
     const { api, calls } = fakeServer({
-      "GET /rules": { defaults: RULES, organizations: [own] },
-      "PUT /rules/default": RULES,
+      "GET /rules": { defaults: RULES, defaultsVersion: "v-1", organizations: [own] },
+      "PUT /rules/default": { rules: RULES, version: "v-2" },
       "PUT /rules/organizations/o1": own,
       "DELETE /rules/organizations/o1": { ...own, own: false },
     });
-    await expect(api.getRules()).resolves.toEqual({ defaults: RULES, organizations: [own] });
-    await expect(api.setDefaultRules(RULES)).resolves.toEqual(RULES);
-    await expect(api.setOrganizationRules("o1", RULES)).resolves.toEqual(own);
-    await expect(api.resetOrganizationRules("o1")).resolves.toMatchObject({ own: false });
+    await expect(api.getRules()).resolves.toEqual({ defaults: RULES, defaultsVersion: "v-1", organizations: [own] });
+    await expect(api.setDefaultRules(RULES, "v-1")).resolves.toEqual({ rules: RULES, version: "v-2" });
+    await expect(api.setOrganizationRules("o1", RULES, null)).resolves.toEqual(own);
+    await expect(api.resetOrganizationRules("o1", "v-own")).resolves.toMatchObject({ own: false });
+    await api.resetOrganizationRules("o1", null);
     expect(calls.map((c) => [c.method, c.url, c.body])).toEqual([
       ["GET", "/api/rules", undefined],
-      ["PUT", "/api/rules/default", RULES],
-      ["PUT", "/api/rules/organizations/o1", RULES],
+      ["PUT", "/api/rules/default", { rules: RULES, version: "v-1" }],
+      ["PUT", "/api/rules/organizations/o1", { rules: RULES, version: null }],
+      ["DELETE", "/api/rules/organizations/o1?version=v-own", undefined],
       ["DELETE", "/api/rules/organizations/o1", undefined],
     ]);
   });

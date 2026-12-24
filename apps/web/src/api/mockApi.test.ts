@@ -61,13 +61,13 @@ describe("mockApi: consent of the PC user", () => {
     const mock = api();
     const [org] = (await mock.getRules()).organizations;
     expect(org).toMatchObject({ own: false, rules: { askConsent: false } });
-    await expect(mock.setOrganizationRules(org.id, { ...org.rules, askConsent: true })).resolves.toMatchObject({ id: org.id, own: true });
+    await expect(mock.setOrganizationRules(org.id, { ...org.rules, askConsent: true }, null)).resolves.toMatchObject({ id: org.id, own: true });
     const device = (await mock.listDevices()).find((d) => d.org === org.name);
     if (!device) throw new Error("нет ПК у клиента");
     await expect(mock.getDevice(device.id)).resolves.toMatchObject({ consent: { override: "inherit", ask: true } });
     await expect(mock.setDeviceConsent(device.id, "skip")).resolves.toEqual({ override: "skip", ask: false });
     await expect(mock.getDevice(device.id)).resolves.toMatchObject({ consent: { override: "skip", ask: false } });
-    await expect(mock.setOrganizationRules("nobody", org.rules)).rejects.toMatchObject({ status: 404 });
+    await expect(mock.setOrganizationRules("nobody", org.rules, null)).rejects.toMatchObject({ status: 404 });
     await expect(mock.setDeviceConsent("000 000 000", "ask")).rejects.toMatchObject({ status: 404 });
   });
 });
@@ -77,27 +77,31 @@ describe("mockApi: правила клиента", () => {
 
   it("общие правила действуют на клиентов без своих; сброс возвращает общие", async () => {
     const mock = api();
-    const { defaults, organizations } = await mock.getRules();
+    const { defaults, defaultsVersion, organizations } = await mock.getRules();
     const [first] = organizations;
-    await mock.setOrganizationRules(first.id, { ...defaults, serverTicketRequired: true });
-    await mock.setDefaultRules({ ...defaults, askConsent: true });
+    const { version } = await mock.setOrganizationRules(first.id, { ...defaults, serverTicketRequired: true }, null);
+    await mock.setDefaultRules({ ...defaults, askConsent: true }, defaultsVersion);
+    // Устаревшие версии — отказ, как у сервиса.
+    await expect(mock.setDefaultRules(defaults, defaultsVersion)).rejects.toMatchObject({ status: 409, code: "rules-changed" });
+    await expect(mock.setOrganizationRules(first.id, defaults, null)).rejects.toMatchObject({ code: "rules-changed" });
+    await expect(mock.resetOrganizationRules(first.id, null)).rejects.toMatchObject({ code: "rules-changed" });
     const after = (await mock.getRules()).organizations;
     expect(after[0]).toMatchObject({ own: true, rules: { askConsent: false, serverTicketRequired: true } });
     expect(after[1]).toMatchObject({ own: false, rules: { askConsent: true } });
-    await expect(mock.resetOrganizationRules(first.id)).resolves.toMatchObject({ own: false, rules: { askConsent: true } });
+    await expect(mock.resetOrganizationRules(first.id, version)).resolves.toMatchObject({ own: false, rules: { askConsent: true } });
   });
 
   it("режим доступа и номер заявки для сервера — по правилам", async () => {
     const mock = api();
-    const { defaults } = await mock.getRules();
+    const { defaults, defaultsVersion } = await mock.getRules();
     await expect(mock.getDevice(SERVER_ID)).resolves.toMatchObject({ access: "unattended" });
-    await mock.setDefaultRules({ ...defaults, serverTicketRequired: true });
+    const saved = await mock.setDefaultRules({ ...defaults, serverTicketRequired: true }, defaultsVersion);
     await expect(mock.connectDirect(SERVER_ID)).rejects.toMatchObject({ status: 409, code: "ticket-required" });
     await expect(mock.connectDirect(SERVER_ID, { ticket: "7" })).resolves.toMatchObject({ engineId: "730118442" });
     await expect(mock.getSessionWindow(SERVER_ID)).rejects.toMatchObject({ code: "ticket-required" });
     await expect(mock.getSessionWindow(SERVER_ID, { ticket: 7 })).resolves.toMatchObject({ name: "SRV-1C" });
     await expect(mock.getSessionWindow(SERVER_ID, { requestPass: false })).resolves.toMatchObject({ name: "SRV-1C" });
-    await mock.setDefaultRules({ ...defaults, serversUnattended: false });
+    await mock.setDefaultRules({ ...defaults, serversUnattended: false }, saved.version);
     await expect(mock.getDevice(SERVER_ID)).resolves.toMatchObject({ access: "consent" });
   });
 

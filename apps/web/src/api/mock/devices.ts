@@ -92,6 +92,6 @@ export function devicesAt(now: number): DeviceDetails[] {
 }
 
 /** Убирает подробности: в списке устройств их нет. */
-export function toDevice({ id, name, org, user, os, online, busy, access, team, lastSeen, cmdb }: DeviceDetails): Device {
-  return { id, name, org, user, os, online, busy, access, team, lastSeen, ...(cmdb ? { cmdb } : {}) };
+export function toDevice({ id, name, org, user, os, online, busy, access, team, lastSeen, cmdb, protected: locked }: DeviceDetails): Device {
+  return { id, name, org, user, os, online, busy, access, team, lastSeen, ...(locked ? { protected: true } : {}), ...(cmdb ? { cmdb } : {}) };
 }

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useApi, useLoad } from "../../api/ApiContext";
 import { useOptionalAuth } from "../../auth/AuthContext";
 import { isAdmin } from "../../domain/auth";
-import { type OrgRules, type Rules, type RulesOverview, sameRules } from "../../domain/rules";
+import { type OrgRules, type Rules, type RulesOverview, type VersionedRules, isRulesConflict, sameRules } from "../../domain/rules";
 import { Card } from "../../ui/Card";
 import { ConfirmModal } from "../../ui/ConfirmModal";
 import { errorMessage } from "../../ui/Field";
@@ -12,8 +12,9 @@ import { RulesForm } from "./RulesForm";
 import { RulesList } from "./RulesList";
 
 /** Общие правила поменялись — у клиентов без своих они действуют сразу. */
-const withDefaults = (overview: RulesOverview, defaults: Rules): RulesOverview => ({
+const withDefaults = (overview: RulesOverview, { rules: defaults, version }: VersionedRules): RulesOverview => ({
   defaults,
+  defaultsVersion: version,
   organizations: overview.organizations.map((org) => (org.own ? org : { ...org, rules: defaults })),
 });
 
@@ -21,6 +22,8 @@ const withOrg = (overview: RulesOverview, saved: OrgRules): RulesOverview => ({
   ...overview,
   organizations: overview.organizations.map((org) => (org.id === saved.id ? saved : org)),
 });
+
+const CHANGED = "Правила уже изменил другой администратор";
 
 function noteFor(org: OrgRules | undefined): string {
   if (!org) return "Действуют на всех клиентов без своих правил, на компьютеры без клиента и разовые подключения.";
@@ -58,27 +61,48 @@ function RulesEditor({ initial, canEdit }: { initial: RulesOverview; canEdit: bo
     else show(id);
   };
 
+  /** Чужую правку не затираем: перечитываем и показываем свежее, свою нужно внести поверх. */
+  const refresh = async () => {
+    try {
+      const fresh = await api.getRules();
+      setOverview(fresh);
+      setDraft(null);
+      // Клиента за это время могли удалить — тогда показываем общие, без правки.
+      if (selected !== null && !fresh.organizations.some((o) => o.id === selected)) setSelected(null);
+      setError(`${CHANGED}. Показаны свежие — внесите изменения ещё раз.`);
+    } catch (failure) {
+      setError(`${CHANGED}, а перечитать их не удалось: ${errorMessage(failure)}. Обновите страницу.`);
+    }
+  };
+
   const save = async () => {
     setBusy(true);
     setSaved(false);
     setError("");
     try {
-      const next = org ? withOrg(overview, await api.setOrganizationRules(org.id, rules)) : withDefaults(overview, await api.setDefaultRules(rules));
+      const next = org ? withOrg(overview, await api.setOrganizationRules(org.id, rules, org.version)) : withDefaults(overview, await api.setDefaultRules(rules, overview.defaultsVersion));
       setOverview(next);
       setDraft(null);
       setSaved(true);
     } catch (failure) {
-      setError(`Не удалось сохранить: ${errorMessage(failure)}`);
+      if (isRulesConflict(failure)) await refresh();
+      else setError(`Не удалось сохранить: ${errorMessage(failure)}`);
     } finally {
       setBusy(false);
     }
   };
 
   const reset = async (target: OrgRules) => {
-    setOverview(withOrg(overview, await api.resetOrganizationRules(target.id)));
-    setDraft(null);
     setSaved(false);
-    setError("");
+    try {
+      setOverview(withOrg(overview, await api.resetOrganizationRules(target.id, target.version)));
+      setDraft(null);
+      setError("");
+    } catch (failure) {
+      // Прочие ошибки покажет окно подтверждения.
+      if (!isRulesConflict(failure)) throw failure;
+      await refresh();
+    }
     setResetting(false);
   };
 
@@ -124,6 +148,9 @@ export function RulesCard() {
     <Card title="Правила по клиентам">
       <p className="text-[13px] leading-relaxed text-ink-muted">
         Правила действуют на подключение из консоли без пароля. Вход по ID и паролю идёт мимо сервиса — на него правила не действуют. Согласие для отдельного ПК можно задать в его карточке, оно сильнее.
+      </p>
+      <p className="text-[13px] leading-relaxed text-ink-muted">
+        Правила для серверов действуют на компьютеры с типом «Сервер». Новые компьютеры приходят как рабочие станции — тип меняется в карточке ПК.
       </p>
       {!canEdit && <p className="text-[13px] font-semibold text-ink-muted">{ADMIN_ONLY}</p>}
       <StateView state={state}>{(overview) => <RulesEditor initial={overview} canEdit={canEdit} />}</StateView>

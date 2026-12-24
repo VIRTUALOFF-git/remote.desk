@@ -20,7 +20,9 @@ import { cmdbShortLabel } from "../domain/cmdb";
 import { DeviceConsentBlock } from "./DeviceConsentBlock";
 import { DeviceCmdbBlock } from "./devices/DeviceCmdbBlock";
 import { DeleteDeviceModal, EditDeviceById, EditDeviceModal } from "./devices/DeviceEditModals";
-import { NEEDS_SERVICE, sessionPath } from "./common";
+import { useOptionalAuth } from "../auth/AuthContext";
+import { isAdmin } from "../domain/auth";
+import { DEVICE_LOCKED, NEEDS_SERVICE, sessionPath } from "./common";
 import { PageTitle } from "../layout/PageTitle";
 import { sortRows, type SortAccessors } from "../domain/sort";
 import { SortHeader, useSort } from "../ui/SortHeader";
@@ -36,6 +38,12 @@ function AccessBadge({ access }: { access: AccessMode }) {
 function routeText(device: DeviceDetails): string {
   if (!device.online) return "Не в сети — можно разбудить";
   return device.latencyMs ? `${ROUTE_LABEL[device.route]}, ${device.latencyMs} мс` : ROUTE_LABEL[device.route];
+}
+
+/** Подсказка, почему ПК нельзя удалить; undefined — можно. Решает сервис, здесь — только показать. */
+function useRemovalLock(device: Device): string | undefined {
+  const admin = isAdmin(useOptionalAuth()?.profile);
+  return device.protected && !admin ? DEVICE_LOCKED : undefined;
 }
 
 type CardDialog = "edit" | "delete" | null;
@@ -108,6 +116,7 @@ function DeviceCardBody({ device, onClose }: { device: DeviceDetails; onClose: (
     setDialog(null);
     announceDevicesChanged();
   };
+  const locked = useRemovalLock(device);
   const offline = device.online ? undefined : "Компьютер не в сети";
   const minutes = device.recent.reduce((sum, s) => sum + s.durationMin, 0);
   return (
@@ -150,7 +159,7 @@ function DeviceCardBody({ device, onClose }: { device: DeviceDetails; onClose: (
           <Button className="min-h-9" onClick={() => setDialog("edit")}>
             Изменить
           </Button>
-          <Button className="min-h-9 text-red-700" onClick={() => setDialog("delete")}>
+          <Button className="min-h-9 text-red-700" disabled={locked !== undefined} title={locked} onClick={() => setDialog("delete")}>
             Удалить
           </Button>
         </>
@@ -187,6 +196,7 @@ function DeviceRow({ device, selected, now, onSelect }: { device: Device; select
     setDialog(null);
     announceDevicesChanged();
   };
+  const locked = useRemovalLock(device);
   const action = deviceAction(device);
   const dot = !device.online ? "bg-gray-300" : device.busy ? "bg-amber-500" : "bg-emerald-500";
   return (
@@ -229,7 +239,8 @@ function DeviceRow({ device, selected, now, onSelect }: { device: Device; select
         </Button>
         <Button
           className="mr-1.5 min-h-[34px] px-2.5 text-red-700"
-          title="Удалить"
+          disabled={locked !== undefined}
+          title={locked ?? "Удалить"}
           aria-label={`Удалить: ${device.name}`}
           onClick={() => setDialog("delete")}
         >

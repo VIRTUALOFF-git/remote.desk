@@ -22,12 +22,20 @@ export interface OrgRules {
   readonly name: string;
   /** Свои правила; false — действуют общие. */
   readonly own: boolean;
+  /** Версия своих правил (null — своих нет): по ней сервис видит, что их уже изменил другой. */
+  readonly version: string | null;
   /** Действующие правила. */
   readonly rules: Rules;
 }
 
+export interface VersionedRules {
+  readonly rules: Rules;
+  readonly version: string;
+}
+
 export interface RulesOverview {
   readonly defaults: Rules;
+  readonly defaultsVersion: string;
   readonly organizations: readonly OrgRules[];
 }
 
@@ -90,6 +98,11 @@ export function orderOrgs(orgs: readonly OrgRules[], query: string): OrgRules[] 
   return orgs
     .filter((org) => org.name.toLowerCase().includes(wanted))
     .sort((a, b) => Number(b.own) - Number(a.own) || a.name.localeCompare(b.name, "ru"));
+}
+
+/** Отказ сервиса: с момента чтения правила изменил другой администратор. */
+export function isRulesConflict(error: unknown): boolean {
+  return error instanceof Error && (error as { code?: unknown }).code === "rules-changed";
 }
 
 const STEP_MIN = 15;

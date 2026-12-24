@@ -23,6 +23,8 @@ export interface Device {
   /** Команда инженеров, которая обслуживает компьютер. */
   readonly team: string;
   readonly lastSeen: number;
+  /** Защищён правилами клиента (сервер или запрос согласия): перенести или удалить может только администратор. */
+  readonly protected?: boolean;
   /** Карточка оборудования в Service Desk; нет — ПК не привязан. */
   readonly cmdb?: CmdbCard;
 }

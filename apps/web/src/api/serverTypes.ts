@@ -39,6 +39,8 @@ export interface ServerOrganization {
   /** Действующие правила клиента — свои или общие: серверы без присмотра и согласие. */
   readonly consentMode: "always" | "unattended-servers";
   readonly askConsent: boolean;
+  /** Свои правила или защищённые ПК; у старого сервиса поля нет. */
+  readonly protected?: boolean;
   readonly archived: boolean;
   readonly devices: number;
   readonly online: number;
@@ -83,6 +85,8 @@ export interface ServerDevice {
   readonly consentOverride: ConsentOverride;
   /** Итог, посчитанный сервисом: спрашивать ли разрешение. */
   readonly askConsent: boolean;
+  /** Защищён правилами (сервер или запрос согласия); у старого сервиса поля нет. */
+  readonly protected?: boolean;
   /** Карточка оборудования в деске; у старого сервиса поля нет. */
   readonly cmdb?: ServerCmdbCard | null;
 }

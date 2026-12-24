@@ -4,9 +4,9 @@
  * Тестовой реализацией не пользуется: чего в сервисе нет, того в боевой консоли нет.
  */
 import { deskLoginLink } from "../domain/auth";
-import { describeDirectFailure, isLinkedDevice } from "../domain/directConnect";
+import { describeDirectFailure, isLinkedDevice, isTicketRequired } from "../domain/directConnect";
 import { formatEngineId, normalizeEngineId, sameEngineId } from "../domain/engineId";
-import type { OrgRules, Rules, RulesOverview } from "../domain/rules";
+import type { OrgRules, RulesOverview, VersionedRules } from "../domain/rules";
 import { ApiError, createHttp, type HttpOptions } from "./http";
 import {
   buildOverview,
@@ -157,7 +157,7 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
     }
   };
 
-  const startSession = (deviceId: string, unattended: boolean, ticket?: number) =>
+  const startSession = (deviceId: string, unattended: boolean | undefined, ticket?: number) =>
     http.post<ServerSession>("/sessions", { deviceId, unattended, ...ticketField(ticket) });
 
   const openWindow = async (engineId: string, requestPass: boolean, ticket: number | undefined): Promise<SessionWindow> => {
@@ -166,9 +166,16 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
     const unattended = toDevice(device, organization, false).access === "unattended" && UNATTENDED_ROLES.includes(engineer.role);
     // Пропуск уже у просмотрщика и сеанс открыт (карточка «Подключиться») — второй не просим.
     const wantsPass = isLinkedDevice(device) && (requestPass || !existing);
-    const direct = wantsPass ? await startDirect(device, unattended, existing, ticket) : null;
-    // Сеанс из ответа свежее: сервис мог дописать в него номер заявки.
-    const session = direct?.session ?? existing ?? (await startSession(device.id, unattended, ticket));
+    const open = async () => {
+      const direct = wantsPass ? await startDirect(device, unattended, existing, ticket) : null;
+      // Сеанс из ответа свежее: сервис мог дописать в него номер заявки.
+      return { direct, session: direct?.session ?? existing ?? (await startSession(device.id, unattended, ticket)) };
+    };
+    const { direct, session } = await open().catch(async (error: unknown) => {
+      // Пароль уже введён и ждёт просмотрщика: вход по ID и паролю правила не касаются — обычный сеанс, без вопроса о заявке.
+      if (requestPass || !isTicketRequired(error)) throw error;
+      return { direct: null, session: await startSession(device.id, undefined, ticket) };
+    });
     openSessions.set(engineId, session.id);
     const window = sessionWindowOf({ device, organization, session, engineer: engineer.name });
     return { ...window, ...(direct?.directPass ? { directPass: direct.directPass } : {}), ...(direct?.notice ? { notice: direct.notice } : {}) };
@@ -259,9 +266,10 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
     },
 
     getRules: () => http.get<RulesOverview>("/rules"),
-    setDefaultRules: (rules) => http.put<Rules>("/rules/default", rules),
-    setOrganizationRules: (organizationId, rules) => http.put<OrgRules>(`/rules/organizations/${seg(organizationId)}`, rules),
-    resetOrganizationRules: (organizationId) => http.delete<OrgRules>(`/rules/organizations/${seg(organizationId)}`),
+    setDefaultRules: (rules, version) => http.put<VersionedRules>("/rules/default", { rules, version }),
+    setOrganizationRules: (organizationId, rules, version) => http.put<OrgRules>(`/rules/organizations/${seg(organizationId)}`, { rules, version }),
+    resetOrganizationRules: (organizationId, version) =>
+      http.delete<OrgRules>(`/rules/organizations/${seg(organizationId)}${version === null ? "" : `?version=${seg(version)}`}`),
     getPermissions: () => http.get<PermissionTable>("/rules/permissions"),
     getServerStatus: async () => {
       const { checkedAt, ...status } = await http.get<ServerStatusReply>("/servers/status");
@@ -300,7 +308,7 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
     listGroups: async (organizationId) => (await http.get<ServerGroup[]>(`/organizations/${seg(organizationId)}/groups`)).map(({ id, name }) => ({ id, name })),
 
     listOrgSummaries: async () =>
-      (await organizations()).filter((o) => !o.archived).map(({ id, name, devices: count, online, source }) => ({ id, name, devices: count, online, source })),
+      (await organizations()).filter((o) => !o.archived).map(({ id, name, devices: count, online, source, protected: locked }) => ({ id, name, devices: count, online, source, ...(locked ? { protected: true } : {}) })),
     renameOrganization: async (id, name) => {
       const saved = await http.patch<ServerOrganization>(`/organizations/${seg(id)}`, { name: name.trim() });
       return { id: saved.id, name: saved.name };

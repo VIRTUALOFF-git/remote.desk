@@ -1,11 +1,14 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useApi, useLoad } from "../../api/ApiContext";
 import type { DeviceDetails, DeviceKind, OrgRef } from "../../api/types";
+import { useOptionalAuth } from "../../auth/AuthContext";
+import { isAdmin } from "../../domain/auth";
 import { Button } from "../../ui/Button";
 import { ConfirmModal } from "../../ui/ConfirmModal";
 import { ErrorText, TextField, errorMessage } from "../../ui/Field";
 import { Modal } from "../../ui/Modal";
 import { Select } from "../../ui/Select";
+import { DEVICE_LOCKED } from "../common";
 
 const KINDS = [
   { value: "workstation", label: "Рабочая станция" },
@@ -29,6 +32,9 @@ interface EditProps {
 export function EditDeviceModal({ device, onClose, onSaved }: EditProps) {
   const api = useApi();
   const orgs = useLoad((a) => a.listOrganizations());
+  const admin = isAdmin(useOptionalAuth()?.profile);
+  const placeLocked = !admin && device.protected === true;
+  const kindLocked = !admin && device.kind === "server";
   const [name, setName] = useState(device.name);
   const [organizationId, setOrganizationId] = useState(device.organizationId ?? NO_ORG);
   const [kind, setKind] = useState<DeviceKind>(device.kind ?? "workstation");
@@ -73,8 +79,13 @@ export function EditDeviceModal({ device, onClose, onSaved }: EditProps) {
     >
       <form onSubmit={submit} noValidate className="flex flex-col gap-3">
         <TextField label="Имя компьютера" value={name} onChange={(e) => setName(e.target.value)} />
-        <Select label="Клиент" value={organizationId} options={options} onChange={setOrganizationId} className="[&>button]:min-h-10" />
-        <Select label="Тип" value={kind} options={KINDS} onChange={(value) => setKind(value as DeviceKind)} className="[&>button]:min-h-10" />
+        <Select label="Клиент" value={organizationId} options={options} onChange={setOrganizationId} disabled={placeLocked} className="[&>button]:min-h-10" />
+        <Select label="Тип" value={kind} options={KINDS} onChange={(value) => setKind(value as DeviceKind)} disabled={kindLocked} className="[&>button]:min-h-10" />
+        {placeLocked && <p className="text-[13px] text-ink-muted">{DEVICE_LOCKED}.</p>}
+        {kindLocked && <p className="text-[13px] text-ink-muted">Сделать сервер рабочей станцией может только администратор.</p>}
+        {!admin && !kindLocked && kind === "server" && (
+          <p className="text-[13px] text-ink-muted">На серверы действуют особые правила доступа. Вернуть тип «Рабочая станция» сможет только администратор.</p>
+        )}
         {moved && <p className="text-[13px] text-ink-muted">При смене клиента компьютер выйдет из своей команды.</p>}
         {orgs.status === "error" && <ErrorText>{orgs.message}</ErrorText>}
         <ErrorText>{error}</ErrorText>
@@ -115,7 +126,7 @@ export function DeleteDeviceModal({ device, onClose, onDeleted }: DeleteProps) {
       }}
     >
       <p>Компьютер пропадёт из всех списков. История сеансов и журнал о нём сохранятся.</p>
-      <p>Вернуть его можно в «Неразобранных»: «Добавить ПК по ID» с тем же ID ({device.id}).</p>
+      <p>Вернуть его можно в «Неразобранных»: «Добавить ПК по ID» с тем же ID ({device.id}). Тип «Сервер» и настройка согласия сохранятся.</p>
     </ConfirmModal>
   );
 }

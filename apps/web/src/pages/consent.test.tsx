@@ -31,8 +31,8 @@ describe("consent rule of a device", () => {
 
   it("показывает итог по действующим правилам клиента", async () => {
     const api = createMockApi(() => FIXED_NOW);
-    const { defaults } = await api.getRules();
-    await api.setDefaultRules({ ...defaults, askConsent: true });
+    const { defaults, defaultsVersion } = await api.getRules();
+    await api.setDefaultRules({ ...defaults, askConsent: true }, defaultsVersion);
     const block = await openCard(api);
     expect(within(block).getByText(/«Разрешить \/ Отклонить»/)).toBeInTheDocument();
   });

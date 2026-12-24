@@ -1,7 +1,9 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "../../App";
+import { ApiError } from "../../api/http";
 import { createMockApi } from "../../api/mockApi";
+import type { Role } from "../../api/types";
 import { FIXED_NOW, renderWithApi } from "../../test/render";
 
 describe("правка и удаление устройств", () => {
@@ -246,5 +248,90 @@ describe("экран «Организации»", () => {
     await user.type(within(dialog).getByLabelText("Название"), "ИП Тестов");
     await user.click(within(dialog).getByRole("button", { name: "Создать" }));
     expect(await within(list).findByText("ИП Тестов")).toBeInTheDocument();
+  });
+});
+
+describe("защищённые правилами ПК и клиенты", () => {
+  const asRole = (role: Role) => {
+    const api = createMockApi(() => FIXED_NOW);
+    vi.spyOn(api, "getProfile").mockResolvedValue({ name: "Олег П.", firstName: "Олег", initials: "ОП", login: "oleg", role, source: "own" });
+    return api;
+  };
+
+  it("инженеру: сервер не удалить, не перенести и не сделать рабочей станцией; имя менять можно", async () => {
+    const user = userEvent.setup();
+    const api = asRole("engineer");
+    const update = vi.spyOn(api, "updateDevice");
+    renderWithApi(<App />, { api, route: "/devices" });
+    const list = await screen.findByRole("region", { name: "Список устройств" });
+    const remove = await within(list).findByRole("button", { name: "Удалить: SRV-1C" });
+    expect(remove).toBeDisabled();
+    expect(remove).toHaveAttribute("title", expect.stringMatching(/только администратор/));
+    expect(within(list).getByRole("button", { name: "Удалить: ACC-PC01" })).toBeEnabled();
+    await user.click(within(list).getByRole("button", { name: "Изменить: SRV-1C" }));
+    const dialog = await screen.findByRole("dialog", { name: "Изменить компьютер" });
+    expect(await within(dialog).findByRole("button", { name: /^Клиент/ })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: /^Тип/ })).toBeDisabled();
+    expect(dialog).toHaveTextContent(/может только администратор/);
+    await user.type(within(dialog).getByLabelText("Имя компьютера"), "-2");
+    await user.click(within(dialog).getByRole("button", { name: "Сохранить" }));
+    expect(update).toHaveBeenCalledWith("730 118 442", { name: "SRV-1C-2", organizationId: "org-1", kind: "server" });
+  });
+
+  it("инженеру обычный ПК доступен целиком, администратору — и сервер", async () => {
+    const user = userEvent.setup();
+    const first = renderWithApi(<App />, { api: asRole("engineer"), route: "/devices" });
+    await user.click(await screen.findByRole("button", { name: "Изменить: ACC-PC01" }));
+    let dialog = await screen.findByRole("dialog", { name: "Изменить компьютер" });
+    expect(await within(dialog).findByRole("button", { name: /^Клиент/ })).toBeEnabled();
+    expect(within(dialog).getByRole("button", { name: /^Тип/ })).toBeEnabled();
+    first.unmount();
+    renderWithApi(<App />, { api: asRole("admin"), route: "/devices" });
+    expect(await screen.findByRole("button", { name: "Удалить: SRV-1C" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Изменить: SRV-1C" }));
+    dialog = await screen.findByRole("dialog", { name: "Изменить компьютер" });
+    expect(await within(dialog).findByRole("button", { name: /^Тип/ })).toBeEnabled();
+  });
+
+  it("в карточке ПК «Удалить» тоже выключено", async () => {
+    const user = userEvent.setup();
+    renderWithApi(<App />, { api: asRole("senior"), route: "/devices" });
+    await user.click(await screen.findByRole("button", { name: /^SRV-1C ID/ }));
+    const card = await screen.findByRole("complementary", { name: "Карточка устройства" });
+    expect(await within(card).findByRole("button", { name: "Удалить" })).toBeDisabled();
+  });
+
+  it("клиент с защищёнными ПК: инженеру «Удалить» выключено в списке и карточке, администратору — нет", async () => {
+    const user = userEvent.setup();
+    const open = async (role: Role) => {
+      const api = asRole(role);
+      const summaries = await api.listOrgSummaries();
+      vi.spyOn(api, "listOrgSummaries").mockResolvedValue(summaries.map((o, i) => ({ ...o, source: "own" as const, protected: i === 0 })));
+      return renderWithApi(<App />, { api, route: "/organizations" });
+    };
+    const first = await open("engineer");
+    expect(await screen.findByRole("button", { name: "Удалить: ООО «Пример»" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Удалить: Тест-Маркет" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "ООО «Пример»" }));
+    const card = await screen.findByRole("complementary", { name: "Карточка организации" });
+    expect(within(card).getByRole("button", { name: "Удалить" })).toHaveAttribute("title", expect.stringMatching(/только администратор/));
+    first.unmount();
+    await open("admin");
+    expect(await screen.findByRole("button", { name: "Удалить: ООО «Пример»" })).toBeEnabled();
+  });
+
+  it("отказ сервиса (403) при возврате удалённого ПК виден в окне", async () => {
+    const user = userEvent.setup();
+    const api = asRole("engineer");
+    vi.spyOn(api, "addDevice").mockRejectedValue(new ApiError(403, "вернуть его к новому клиенту может только администратор"));
+    renderWithApi(<App />, { api, route: "/unassigned" });
+    await user.click(await screen.findByRole("button", { name: "Добавить ПК по ID" }));
+    const dialog = await screen.findByRole("dialog", { name: "Добавить ПК по ID" });
+    await user.type(within(dialog).getByLabelText("ID компьютера"), "123456789");
+    await user.type(within(dialog).getByLabelText("Имя компьютера"), "ПК");
+    await user.click(within(dialog).getByRole("button", { name: /^Организация/ }));
+    await user.click(within(dialog).getByRole("option", { name: "Тест-Маркет" }));
+    await user.click(within(dialog).getByRole("button", { name: "Добавить" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("может только администратор");
   });
 });

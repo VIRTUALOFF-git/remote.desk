@@ -1,5 +1,5 @@
 import type { ConsentOverride, DeviceConsent } from "../domain/consent";
-import type { OrgRules, Rules, RulesOverview } from "../domain/rules";
+import type { OrgRules, Rules, RulesOverview, VersionedRules } from "../domain/rules";
 import type { DeskState, TicketTarget } from "../domain/sessions";
 import type { Device } from "../domain/devices";
 import type { SessionRecord } from "../domain/sessions";
@@ -114,6 +114,8 @@ export interface OrgSummary extends OrgRef {
   readonly devices: number;
   readonly online: number;
   readonly source: Source;
+  /** Свои правила или защищённые ПК: удалить может только администратор. */
+  readonly protected?: boolean;
 }
 
 export interface NewDevice {
@@ -349,12 +351,15 @@ export interface RemoteApi {
   /** Привязать закрытый сеанс к заявке Service Desk: номер существующей или «создать заявку». */
   bindSessionTicket(sessionId: string, target: TicketTarget): Promise<void>;
 
-  /** Общие правила и правила клиентов; менять может только администратор. */
+  /**
+   * Общие правила и правила клиентов; менять может только администратор. version — та, что пришла
+   * при чтении (null — своих правил не было): правила успел изменить другой — 409 `rules-changed`.
+   */
   getRules(): Promise<RulesOverview>;
-  setDefaultRules(rules: Rules): Promise<Rules>;
-  setOrganizationRules(organizationId: string, rules: Rules): Promise<OrgRules>;
+  setDefaultRules(rules: Rules, version: string): Promise<VersionedRules>;
+  setOrganizationRules(organizationId: string, rules: Rules, version: string | null): Promise<OrgRules>;
   /** «Вернуть по умолчанию»: свои правила клиента убираются. */
-  resetOrganizationRules(organizationId: string): Promise<OrgRules>;
+  resetOrganizationRules(organizationId: string, version: string | null): Promise<OrgRules>;
   getPermissions(): Promise<PermissionTable>;
   getServerStatus(): Promise<ServerStatus>;
 
