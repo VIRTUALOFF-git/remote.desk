@@ -11,7 +11,7 @@ import { RulesService } from "./rules.service";
 const rulesPipe = new ZodPipe<Rules>(rulesSchema);
 const idPipe = new ZodPipe(uuidParam);
 
-const actorOf = (engineer: Engineer, request: AuthedRequest): Actor => ({ engineerId: engineer.id, ip: request.ip ?? null });
+const actorOf = (engineer: Engineer, request: AuthedRequest): Actor => ({ engineerId: engineer.id, role: engineer.role, ip: request.ip ?? null });
 
 /** Правила по клиентам: видят все, меняет только администратор. */
 @Controller("rules")

@@ -1,16 +1,19 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, asc, count, eq, gte, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
+import type { Role } from "../auth/roles";
 import { deviceGroups, devices, organizations } from "../db/schema";
 import { CLOCK, type Clock, DB, type Db } from "../db/types";
 import { integrationEnabled } from "../desk-integration/integration.service";
 import { appendJournal } from "../journal/journal";
 import { effectiveRules, loadRuleSet, rulesFor } from "../rules/rules.store";
+import { ORGANIZATION_LOCKED, requirePolicies } from "./device-protection";
 import { isUniqueViolation } from "./db-errors";
 import { removeOrganization } from "./organization-removal";
-import { type Counts, type GroupView, NO_COUNTS, onlineSince, type OrganizationView, toOrganizationView } from "./views";
+import { type Counts, type GroupView, isProtected, NO_COUNTS, onlineSince, type OrganizationView, toOrganizationView } from "./views";
 
 export interface Actor {
   readonly engineerId: string;
+  readonly role: Role;
   readonly ip: string | null;
 }
 
@@ -40,7 +43,7 @@ export class OrganizationsService {
     const rows = await this.db.select().from(organizations).where(isNull(organizations.deletedAt)).orderBy(asc(organizations.name));
     const counts = await this.organizationCounts();
     const rules = await loadRuleSet(this.db);
-    return rows.map((row) => toOrganizationView(row, counts.get(row.id) ?? NO_COUNTS, rulesFor(rules, row.id)));
+    return rows.map((row) => toOrganizationView(row, counts.get(row.id) ?? NO_COUNTS, rulesFor(rules, row.id), rules.own.has(row.id)));
   }
 
   async create(name: string, actor: Actor): Promise<OrganizationView> {
@@ -57,7 +60,7 @@ export class OrganizationsService {
       });
       return created;
     });
-    return toOrganizationView(row, NO_COUNTS, await effectiveRules(this.db, row.id));
+    return toOrganizationView(row, NO_COUNTS, await effectiveRules(this.db, row.id), false);
   }
 
   async update(id: string, changes: OrganizationChanges, actor: Actor): Promise<OrganizationView> {
@@ -79,18 +82,29 @@ export class OrganizationsService {
       return updated;
     });
     const counts = await this.organizationCounts(id);
-    return toOrganizationView(row, counts.get(id) ?? NO_COUNTS, await effectiveRules(this.db, id));
+    const rules = await loadRuleSet(this.db);
+    return toOrganizationView(row, counts.get(id) ?? NO_COUNTS, rulesFor(rules, id), rules.own.has(id));
   }
 
   /**
    * Удаление клиента: его компьютеры уходят в «Неразобранные» (без группы), сам он пропадает из списков.
    * Удалённые раньше ПК остаются привязаны — так история их сеансов сохраняет название клиента.
+   * Клиента со своими правилами или защищёнными ПК удаляет только администратор: иначе это обход правил.
    */
   async remove(id: string, actor: Actor): Promise<{ id: string; devices: number }> {
     return this.db.transaction(async (tx) => {
       const [current] = await tx.select().from(organizations).where(liveOrganization(id)).for("update").limit(1);
       if (current === undefined) throw new NotFoundException(ORG_NOT_FOUND);
       if (current.source === "service-desk") throw new ConflictException(MANAGED_BY_DESK);
+      const rules = await loadRuleSet(tx);
+      // Тот же порядок блокировок, что в removeOrganization: клиент → все его живые ПК.
+      const own = await tx
+        .select({ kind: devices.kind, consentOverride: devices.consentOverride })
+        .from(devices)
+        .where(and(eq(devices.organizationId, id), isNull(devices.deletedAt)))
+        .for("update");
+      const locked = rules.own.has(id) || own.some((device) => isProtected(device, rulesFor(rules, id)));
+      requirePolicies(actor, locked, ORGANIZATION_LOCKED);
       const moved = await removeOrganization(tx, current, this.clock.now(), actor);
       return { id, devices: moved };
     });
@@ -185,6 +199,8 @@ export class OrganizationsService {
         organizationId: devices.organizationId,
         devices: count(),
         online: count(sql`case when ${gte(devices.lastSeenAt, since)} then 1 end`),
+        locked: count(sql`case when ${devices.kind} = 'server' or ${devices.consentOverride} = 'ask' then 1 end`),
+        inheriting: count(sql`case when ${devices.kind} <> 'server' and ${devices.consentOverride} = 'inherit' then 1 end`),
       })
       .from(devices)
       .where(
@@ -194,6 +210,6 @@ export class OrganizationsService {
         ),
       )
       .groupBy(devices.organizationId);
-    return new Map(rows.map((row) => [row.organizationId as string, { devices: row.devices, online: row.online }]));
+    return new Map(rows.map(({ organizationId, ...counts }) => [organizationId as string, counts]));
   }
 }

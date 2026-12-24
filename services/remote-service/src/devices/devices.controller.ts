@@ -2,7 +2,6 @@ import {
   Body,
   Controller,
   Delete,
-  ForbiddenException,
   Get,
   HttpCode,
   Inject,
@@ -16,10 +15,10 @@ import {
 import { z } from "zod";
 import type { CurrentEngineer as Engineer } from "../auth/auth.service";
 import { type AuthedRequest, CurrentEngineer, Requires } from "../auth/decorators";
-import { can } from "../auth/roles";
 import { ok, ZodPipe } from "../common/api";
 import { CONSENT_OVERRIDES } from "../db/schema";
 import { CmdbService } from "./cmdb.service";
+import { requirePolicies } from "./device-protection";
 import { DevicesService } from "./devices.service";
 import { type Actor, OrganizationsService } from "./organizations.service";
 
@@ -69,12 +68,7 @@ const devicePatch = z
 
 const cmdbBody = z.object({ cmdbItemId: id.nullable() });
 
-/** Согласие в карточке ПК — политика безопасности: менять может только администратор. */
-function requirePolicies(engineer: Engineer, touchesPolicy: boolean): void {
-  if (touchesPolicy && !can(engineer.role, "manage-policies")) throw new ForbiddenException("Недостаточно прав");
-}
-
-const actorOf = (engineer: Engineer, request: AuthedRequest): Actor => ({ engineerId: engineer.id, ip: request.ip ?? null });
+const actorOf = (engineer: Engineer, request: AuthedRequest): Actor => ({ engineerId: engineer.id, role: engineer.role, ip: request.ip ?? null });
 
 @Controller()
 export class OrganizationsController {
@@ -190,7 +184,8 @@ export class DevicesController {
     @CurrentEngineer() engineer: Engineer,
     @Req() request: AuthedRequest,
   ) {
-    requirePolicies(engineer, body.consentOverride !== undefined);
+    // Согласие в карточке ПК — политика безопасности; остальное проверяет сервис по заблокированной строке.
+    requirePolicies(engineer, body.consentOverride !== undefined, "Недостаточно прав");
     return ok(await this.devices.update(deviceId, body, actorOf(engineer, request)));
   }
 

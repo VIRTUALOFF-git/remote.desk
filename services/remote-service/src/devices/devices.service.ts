@@ -6,10 +6,12 @@ import { appendJournal } from "../journal/journal";
 import { effectiveRules, loadRuleSet, rulesFor } from "../rules/rules.store";
 import { unlinkDevices } from "./cmdb-links";
 import { isUniqueViolation } from "./db-errors";
+import { DEVICE_LOCKED, KIND_LOCKED, requirePolicies, RESTORE_LOCKED } from "./device-protection";
 import type { Actor } from "./organizations.service";
-import { type DeviceView, toDeviceView } from "./views";
+import { type DeviceView, isProtected, toDeviceView } from "./views";
 
 type DeviceKind = "workstation" | "server";
+type DeviceRow = typeof devices.$inferSelect;
 
 export interface DeviceFilter {
   readonly organizationId?: string;
@@ -83,12 +85,12 @@ export class DevicesService {
       return await this.db.transaction(async (tx) => {
         await this.checkPlacement(tx, input.organizationId, input.groupId ?? null);
         const [taken] = await tx
-          .select({ id: devices.id, deletedAt: devices.deletedAt })
+          .select()
           .from(devices)
           .where(eq(devices.engineId, input.engineId))
           .for("update");
         if (taken !== undefined && taken.deletedAt === null) throw new ConflictException(engineIdTaken(input.engineId));
-        if (taken !== undefined) return this.restore(tx, taken.id, input, actor);
+        if (taken !== undefined) return this.restore(tx, taken, input, actor);
         const [created] = await tx
           .insert(devices)
           .values({
@@ -125,6 +127,8 @@ export class DevicesService {
 
       const organizationId = changes.organizationId === undefined ? current.organizationId : changes.organizationId;
       const moved = organizationId !== current.organizationId;
+      requirePolicies(actor, current.kind === "server" && changes.kind === "workstation", KIND_LOCKED);
+      if (moved) await this.requireCanLeave(tx, current, DEVICE_LOCKED, actor);
       // Смена организации сбрасывает группу, если новую не указали в том же запросе.
       const groupId = changes.groupId !== undefined ? changes.groupId : moved ? null : current.groupId;
       if (changes.organizationId !== undefined || changes.groupId !== undefined) {
@@ -165,12 +169,10 @@ export class DevicesService {
   /** Удаление: ПК пропадает из списков, сеансы и журнал о нём остаются. */
   async remove(id: string, actor: Actor): Promise<{ id: string }> {
     return this.db.transaction(async (tx) => {
-      const [removed] = await tx
-        .update(devices)
-        .set({ deletedAt: this.clock.now() })
-        .where(liveDevice(id))
-        .returning();
+      const [removed] = await tx.select().from(devices).where(liveDevice(id)).for("update").limit(1);
       if (removed === undefined) throw new NotFoundException(DEVICE_NOT_FOUND);
+      await this.requireCanLeave(tx, removed, DEVICE_LOCKED, actor);
+      await tx.update(devices).set({ deletedAt: this.clock.now() }).where(eq(devices.id, id));
       await unlinkDevices(tx, eq(devices.id, id), "device_deleted", actor);
       await appendJournal(tx, {
         engineerId: actor.engineerId,
@@ -184,8 +186,20 @@ export class DevicesService {
     });
   }
 
-  /** Тот же ID добавили вручную после удаления: возвращаем прежнюю строку — с ней связана история сеансов. */
-  private async restore(tx: DbOrTx, id: string, input: NewDevice, actor: Actor): Promise<DeviceView> {
+  /** Вывести защищённый ПК из клиента может только администратор; строку ПК вызывающий уже заблокировал. */
+  private async requireCanLeave(tx: DbOrTx, device: DeviceRow, message: string, actor: Actor): Promise<void> {
+    if (device.organizationId === null) return;
+    requirePolicies(actor, isProtected(device, await effectiveRules(tx, device.organizationId)), message);
+  }
+
+  /**
+   * Тот же ID добавили вручную после удаления: возвращаем прежнюю строку — с ней связана история сеансов.
+   * «Сервер» и согласие из карточки остаются прежними: удалить и добавить заново — не способ снять защиту.
+   */
+  private async restore(tx: DbOrTx, previous: DeviceRow, input: NewDevice, actor: Actor): Promise<DeviceView> {
+    if (input.organizationId !== previous.organizationId) await this.requireCanLeave(tx, previous, RESTORE_LOCKED, actor);
+    const { id } = previous;
+    const kind = previous.kind === "server" ? "server" : (input.kind ?? "workstation");
     await tx
       .update(devices)
       .set({
@@ -193,8 +207,7 @@ export class DevicesService {
         name: input.name,
         organizationId: input.organizationId,
         groupId: input.groupId ?? null,
-        kind: input.kind ?? "workstation",
-        consentOverride: "inherit",
+        kind,
       })
       .where(eq(devices.id, id));
     await appendJournal(tx, {
@@ -202,7 +215,7 @@ export class DevicesService {
       action: "device.restored",
       targetType: "device",
       targetId: id,
-      details: { ...input },
+      details: { ...input, kind },
       ip: actor.ip,
     });
     return this.view(tx, id);

@@ -7,7 +7,7 @@ import type { DevicesService } from "./devices.service";
 
 const DEADLOCK = Object.assign(new Error("deadlock detected"), { code: "40P01" });
 const failingDb = (error: unknown) => ({ transaction: () => Promise.reject(error) }) as unknown as Db;
-const actor = { engineerId: "00000000-0000-4000-8000-000000000001", ip: null };
+const actor = { engineerId: "00000000-0000-4000-8000-000000000001", role: "engineer", ip: null } as const;
 const devicesStub = { get: async () => ({}) } as unknown as DevicesService;
 
 describe("взаимная блокировка при встречной привязке", () => {

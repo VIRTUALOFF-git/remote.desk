@@ -15,6 +15,14 @@ export function resolveAskConsent(override: ConsentOverride, rules: Pick<Rules, 
   return rules.askConsent;
 }
 
+/** ПК защищён правилами: сервер или для него действует запрос согласия (карточка ПК сильнее правил клиента). */
+export function isProtected(
+  device: { readonly kind: "workstation" | "server"; readonly consentOverride: ConsentOverride },
+  rules: Pick<Rules, "askConsent">,
+): boolean {
+  return device.kind === "server" || resolveAskConsent(device.consentOverride, rules);
+}
+
 export function isOnline(lastSeenAt: Date | null, now: Date): boolean {
   return lastSeenAt !== null && lastSeenAt.getTime() >= onlineSince(now).getTime();
 }
@@ -31,6 +39,8 @@ export interface OrganizationView {
   /** Действующие правила клиента (свои или общие): серверы без присмотра и согласие. */
   readonly consentMode: "always" | "unattended-servers";
   readonly askConsent: boolean;
+  /** Свои правила или защищённые ПК: удалить может только администратор. */
+  readonly protected: boolean;
   readonly archived: boolean;
   readonly devices: number;
   readonly online: number;
@@ -96,6 +106,8 @@ export interface DeviceView {
   readonly consentOverride: ConsentOverride;
   /** Вычисленный итог: спрашивать ли разрешение при прямом подключении. */
   readonly askConsent: boolean;
+  /** Защищён правилами клиента: вывести из клиента или удалить может только администратор. */
+  readonly protected: boolean;
   /** Карточка оборудования в деске; null — не привязан. */
   readonly cmdb: DeviceCmdbView | null;
 }
@@ -103,11 +115,15 @@ export interface DeviceView {
 export interface Counts {
   readonly devices: number;
   readonly online: number;
+  /** Защищены при любых правилах: серверы и «всегда спрашивать» в карточке. */
+  readonly locked: number;
+  /** Рабочие станции «как у клиента»: защищены, когда правила требуют согласия. */
+  readonly inheriting: number;
 }
 
-export const NO_COUNTS: Counts = { devices: 0, online: 0 };
+export const NO_COUNTS: Counts = { devices: 0, online: 0, locked: 0, inheriting: 0 };
 
-export function toOrganizationView(row: OrganizationRow, counts: Counts, rules: Rules): OrganizationView {
+export function toOrganizationView(row: OrganizationRow, counts: Counts, rules: Rules, ownRules: boolean): OrganizationView {
   return {
     id: row.id,
     name: row.name,
@@ -115,6 +131,7 @@ export function toOrganizationView(row: OrganizationRow, counts: Counts, rules: 
     externalId: row.source === "service-desk" ? row.externalId : null,
     consentMode: rules.serversUnattended ? "unattended-servers" : "always",
     askConsent: rules.askConsent,
+    protected: ownRules || counts.locked > 0 || (rules.askConsent && counts.inheriting > 0),
     archived: row.archived,
     devices: counts.devices,
     online: counts.online,
@@ -149,6 +166,7 @@ export function toDeviceView(row: DeviceWithNames, now: Date, rules: Rules): Dev
     lastSeenAt: d.lastSeenAt?.toISOString() ?? null,
     consentOverride: d.consentOverride,
     askConsent: resolveAskConsent(d.consentOverride, rules),
+    protected: d.organizationId !== null && isProtected(d, rules),
     cmdb:
       d.cmdbItemId !== null && row.cmdbName !== null
         ? { id: d.cmdbItemId, name: row.cmdbName, cardNo: row.cmdbCardNo, serialNumber: row.cmdbSerial }

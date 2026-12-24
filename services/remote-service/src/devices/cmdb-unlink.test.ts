@@ -6,6 +6,7 @@ import { addDeskOrganization, addDevice, addEngineer, testClock } from "../../te
 import { cmdbItems, devices, journal, organizations } from "../db/schema";
 import { NOT_DESK_DEVICE, setDeviceCmdb } from "./cmdb-links";
 import { DevicesService } from "./devices.service";
+import type { Actor } from "./organizations.service";
 import { removeOrganization } from "./organization-removal";
 
 const COMPANY = "11111111-2222-4333-8444-555555555555";
@@ -13,7 +14,7 @@ const NOW = new Date("2026-12-21T10:00:00Z");
 
 let t: TestDb;
 let service: DevicesService;
-let actor: { engineerId: string; ip: string | null };
+let actor: Actor;
 let deskOrg: string;
 let otherOrg: string;
 let seq = 0;
@@ -33,7 +34,7 @@ const lastUnlink = async (id: string) =>
 beforeAll(async () => {
   t = await createTestDb();
   service = new DevicesService(t.db, testClock(NOW));
-  actor = { engineerId: (await addEngineer(t.db, "worker", "Инженер")).id, ip: "192.0.2.5" };
+  actor = { engineerId: (await addEngineer(t.db, "worker", "Инженер")).id, role: "engineer", ip: "192.0.2.5" };
   deskOrg = await addDeskOrganization(t.db, "Клиент", COMPANY);
   otherOrg = await addDeskOrganization(t.db, "Другой", "22222222-2222-4333-8444-555555555555");
 });

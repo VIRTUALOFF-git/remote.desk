@@ -69,6 +69,7 @@ describe("организации", () => {
       source: "own",
       consentMode: "always",
       askConsent: false,
+      protected: false,
       externalId: null,
       archived: false,
       devices: 0,
@@ -169,6 +170,7 @@ describe("устройства", () => {
       lastSeenAt: null,
       consentOverride: "inherit",
       askConsent: false,
+      protected: true,
       cmdb: null,
     });
     const dup = await asEngineer.post("/api/devices", { engineId: "123456789", name: "Дубль", organizationId: orgId }).expect(409);
