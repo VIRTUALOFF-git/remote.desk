@@ -200,25 +200,21 @@ docker compose exec -T postgres pg_restore -U postgres -d remote --clean --if-ex
 ### Откат выпуска с правилами по клиентам
 
 Прежний выпуск (до «Правил по клиентам») таблицу `access_rules` не читает: согласие и доступ к
-серверам он берёт из старых столбцов клиента. Чтобы правила не изменились молча, перед запуском
-прежней версии остановите сервис (`docker compose stop remote-service`), сделайте копию базы
-и перенесите действующие правила (`docker compose exec -T postgres psql -U postgres -d remote`):
+серверам он берёт из старых столбцов клиента. Чтобы правила не изменились молча, до запуска
+прежней версии перенесите в них действующие правила:
 
-```sql
-UPDATE organizations AS o
-SET ask_consent = r.ask_consent,
-    consent_mode = (CASE WHEN r.servers_unattended THEN 'unattended-servers' ELSE 'always' END)::consent_mode
-FROM access_rules AS r
-WHERE o.deleted_at IS NULL
-  AND r.id = COALESCE(
-    (SELECT own.id FROM access_rules AS own WHERE own.organization_id = o.id),
-    (SELECT shared.id FROM access_rules AS shared WHERE shared.organization_id IS NULL)
-  );
-```
+1. На сервере, в папке стека: `docker compose stop remote-service`; сделайте копию базы.
+2. С рабочей машины, в папке репозитория на **новом** выпуске (в прежнем этого файла нет);
+   ответ — `UPDATE` и число клиентов:
+   ```
+   ssh remote-desk 'cd ~/remote-public && docker compose exec -T postgres psql -U postgres -d remote -v ON_ERROR_STOP=1' \
+     < services/remote-service/ops/rollback-client-rules.sql
+   ```
+3. Выложите прежний выпуск.
 
 - Номер заявки для серверов и рабочие часы прежний выпуск не знает: серверы таких клиентов будут
-  открыты без номера. Если это недопустимо — замените `r.servers_unattended` на
-  `(r.servers_unattended AND NOT r.server_ticket_required)`.
+  открыты без номера. Если это недопустимо — в той же команде возьмите
+  `rollback-client-rules-strict.sql`: он такие серверы закрывает.
 - Таблицу `access_rules` не удаляйте. При возврате к новому выпуску она снова начнёт действовать;
   изменения, сделанные в прежней версии, в неё сами не попадут — внесите их в «Настройках».
 

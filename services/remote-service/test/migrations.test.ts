@@ -122,23 +122,29 @@ test("0010: свои правила — только у живых клиент�
   );
 });
 
-test("откат выпуска: SQL из инструкции сервера переносит действующие правила в прежние столбцы", async () => {
-  const readme = await readFile(path.resolve(__dirname, "../../../engine/public/README.md"), "utf8");
-  const rollback = /### Откат выпуска с правилами по клиентам[\s\S]*?```sql\r?\n([\s\S]*?)```/.exec(readme)?.[1];
-  if (rollback === undefined) throw new Error("в инструкции нет SQL отката");
+test.each([
+  ["rollback-client-rules.sql", "unattended-servers"],
+  ["rollback-client-rules-strict.sql", "always"],
+] as const)("откат выпуска: ops/%s переносит действующие правила в прежние столбцы", async (file, withTicket) => {
+  const rollback = await readFile(path.resolve(__dirname, "../ops", file), "utf8");
   await migrateThrough(10, async () => undefined, async (db) => {
-    const names = ["Общие", "Свои", "Удалённый"];
+    const names = ["Общие", "По заявке", "Свои", "Удалённый"];
     const rows = await db.insert(schema.organizations).values(names.map((name) => ({ name, askConsent: true }))).returning();
+    const idOf = (name: string) => rows.find((row) => row.name === name)?.id;
     await db.update(schema.organizations).set({ deletedAt: new Date() }).where(eq(schema.organizations.name, "Удалённый"));
-    await db.insert(schema.accessRules).values({ ...DEFAULT_RULES, organizationId: rows[1].id, askConsent: true });
+    await db.insert(schema.accessRules).values([
+      { ...DEFAULT_RULES, organizationId: idOf("Свои"), askConsent: true },
+      { ...DEFAULT_RULES, organizationId: idOf("По заявке"), serversUnattended: true, serverTicketRequired: true },
+    ]);
     await db.update(schema.accessRules).set({ serversUnattended: true }).where(isNull(schema.accessRules.organizationId));
     await db.execute(sql.raw(rollback));
-    const after = await db.select().from(schema.organizations).orderBy(schema.organizations.name);
-    expect(after.map((o) => [o.name, o.askConsent, o.consentMode])).toEqual([
-      ["Общие", false, "unattended-servers"],
-      ["Свои", true, "always"],
-      ["Удалённый", true, "always"],
-    ]);
+    const after = await db.select().from(schema.organizations);
+    expect(Object.fromEntries(after.map((o) => [o.name, [o.askConsent, o.consentMode]]))).toEqual({
+      Общие: [false, "unattended-servers"],
+      "По заявке": [false, withTicket],
+      Свои: [true, "always"],
+      Удалённый: [true, "always"],
+    });
   });
 });
 
