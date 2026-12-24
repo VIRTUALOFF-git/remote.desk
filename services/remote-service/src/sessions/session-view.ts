@@ -19,6 +19,8 @@ export interface SessionView {
   readonly deskState: DeskState;
   readonly deskError: string | null;
   readonly billCapped: boolean;
+  /** Начат вне рабочих часов по правилу на момент старта; null — сеанс до этого выпуска. */
+  readonly outsideHours: boolean | null;
 }
 
 export interface SessionFilter {
@@ -46,6 +48,7 @@ const columns = {
   deskState: remoteSessions.deskState,
   deskError: remoteSessions.deskError,
   billCapped: remoteSessions.billCapped,
+  outsideHours: remoteSessions.outsideHours,
 };
 
 function conditions(filter: SessionFilter): SQL[] {

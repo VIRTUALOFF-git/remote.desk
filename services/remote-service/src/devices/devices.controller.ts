@@ -37,8 +37,6 @@ const organizationPatch = z
   .object({
     name: name.optional(),
     archived: z.boolean().optional(),
-    consentMode: z.enum(["always", "unattended-servers"]).optional(),
-    askConsent: z.boolean().optional(),
   })
   .refine(notEmpty, NOTHING_TO_CHANGE);
 
@@ -71,7 +69,7 @@ const devicePatch = z
 
 const cmdbBody = z.object({ cmdbItemId: id.nullable() });
 
-/** Настройки согласия — политика безопасности: менять может только администратор. */
+/** Согласие в карточке ПК — политика безопасности: менять может только администратор. */
 function requirePolicies(engineer: Engineer, touchesPolicy: boolean): void {
   if (touchesPolicy && !can(engineer.role, "manage-policies")) throw new ForbiddenException("Недостаточно прав");
 }
@@ -109,7 +107,6 @@ export class OrganizationsController {
     @CurrentEngineer() engineer: Engineer,
     @Req() request: AuthedRequest,
   ) {
-    requirePolicies(engineer, body.consentMode !== undefined || body.askConsent !== undefined);
     return ok(await this.organizations.update(orgId, body, actorOf(engineer, request)));
   }
 

@@ -4,6 +4,7 @@ import { deviceGroups, devices, organizations } from "../db/schema";
 import { CLOCK, type Clock, DB, type Db } from "../db/types";
 import { integrationEnabled } from "../desk-integration/integration.service";
 import { appendJournal } from "../journal/journal";
+import { effectiveRules, loadRuleSet, rulesFor } from "../rules/rules.store";
 import { isUniqueViolation } from "./db-errors";
 import { removeOrganization } from "./organization-removal";
 import { type Counts, type GroupView, NO_COUNTS, onlineSince, type OrganizationView, toOrganizationView } from "./views";
@@ -16,8 +17,6 @@ export interface Actor {
 export interface OrganizationChanges {
   readonly name?: string;
   readonly archived?: boolean;
-  readonly consentMode?: "always" | "unattended-servers";
-  readonly askConsent?: boolean;
 }
 
 const ORG_NOT_FOUND = "Организация не найдена";
@@ -40,7 +39,8 @@ export class OrganizationsService {
   async list(): Promise<OrganizationView[]> {
     const rows = await this.db.select().from(organizations).where(isNull(organizations.deletedAt)).orderBy(asc(organizations.name));
     const counts = await this.organizationCounts();
-    return rows.map((row) => toOrganizationView(row, counts.get(row.id) ?? NO_COUNTS));
+    const rules = await loadRuleSet(this.db);
+    return rows.map((row) => toOrganizationView(row, counts.get(row.id) ?? NO_COUNTS, rulesFor(rules, row.id)));
   }
 
   async create(name: string, actor: Actor): Promise<OrganizationView> {
@@ -57,43 +57,29 @@ export class OrganizationsService {
       });
       return created;
     });
-    return toOrganizationView(row, NO_COUNTS);
+    return toOrganizationView(row, NO_COUNTS, await effectiveRules(this.db, row.id));
   }
 
   async update(id: string, changes: OrganizationChanges, actor: Actor): Promise<OrganizationView> {
     const row = await this.db.transaction(async (tx) => {
-      // Блокируем строку: «было» для журнала согласия должно совпасть с тем, что меняем.
       const [current] = await tx.select().from(organizations).where(liveOrganization(id)).for("update").limit(1);
       if (current === undefined) throw new NotFoundException(ORG_NOT_FOUND);
       if (current.source === "service-desk" && (changes.name !== undefined || changes.archived !== undefined)) {
         throw new ConflictException(MANAGED_BY_DESK);
       }
       const [updated] = await tx.update(organizations).set(changes).where(eq(organizations.id, id)).returning();
-      const { askConsent, ...other } = changes;
-      if (Object.values(other).some((value) => value !== undefined)) {
-        await appendJournal(tx, {
-          engineerId: actor.engineerId,
-          action: "organization.updated",
-          targetType: "organization",
-          targetId: id,
-          details: { ...other },
-          ip: actor.ip,
-        });
-      }
-      if (askConsent !== undefined && askConsent !== current.askConsent) {
-        await appendJournal(tx, {
-          engineerId: actor.engineerId,
-          action: "organization.consent_changed",
-          targetType: "organization",
-          targetId: id,
-          details: { from: current.askConsent, to: askConsent },
-          ip: actor.ip,
-        });
-      }
+      await appendJournal(tx, {
+        engineerId: actor.engineerId,
+        action: "organization.updated",
+        targetType: "organization",
+        targetId: id,
+        details: { ...changes },
+        ip: actor.ip,
+      });
       return updated;
     });
     const counts = await this.organizationCounts(id);
-    return toOrganizationView(row, counts.get(id) ?? NO_COUNTS);
+    return toOrganizationView(row, counts.get(id) ?? NO_COUNTS, await effectiveRules(this.db, id));
   }
 
   /**

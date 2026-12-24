@@ -1,4 +1,5 @@
 import type { cmdbItems, ConsentOverride, devices, organizations } from "../db/schema";
+import type { Rules } from "../rules/rules";
 
 /** Устройство «в сети», если отмечалось не раньше чем 2 минуты назад. */
 export const ONLINE_WINDOW_MS = 2 * 60 * 1000;
@@ -7,11 +8,11 @@ export function onlineSince(now: Date): Date {
   return new Date(now.getTime() - ONLINE_WINDOW_MS);
 }
 
-/** Итог для ПК: спрашивать ли разрешение у пользователя при прямом подключении. */
-export function resolveAskConsent(override: ConsentOverride, organizationAskConsent: boolean | null): boolean {
+/** Итог для ПК: спрашивать ли разрешение у пользователя; настройка в карточке ПК сильнее правила. */
+export function resolveAskConsent(override: ConsentOverride, rules: Pick<Rules, "askConsent">): boolean {
   if (override === "ask") return true;
   if (override === "skip") return false;
-  return organizationAskConsent === true;
+  return rules.askConsent;
 }
 
 export function isOnline(lastSeenAt: Date | null, now: Date): boolean {
@@ -27,7 +28,8 @@ export interface OrganizationView {
   readonly source: OrganizationRow["source"];
   /** uuid клиента в Service Desk (только у клиентов из деска), иначе null. */
   readonly externalId: string | null;
-  readonly consentMode: OrganizationRow["consentMode"];
+  /** Действующие правила клиента (свои или общие): серверы без присмотра и согласие. */
+  readonly consentMode: "always" | "unattended-servers";
   readonly askConsent: boolean;
   readonly archived: boolean;
   readonly devices: number;
@@ -105,14 +107,14 @@ export interface Counts {
 
 export const NO_COUNTS: Counts = { devices: 0, online: 0 };
 
-export function toOrganizationView(row: OrganizationRow, counts: Counts): OrganizationView {
+export function toOrganizationView(row: OrganizationRow, counts: Counts, rules: Rules): OrganizationView {
   return {
     id: row.id,
     name: row.name,
     source: row.source,
     externalId: row.source === "service-desk" ? row.externalId : null,
-    consentMode: row.consentMode,
-    askConsent: row.askConsent,
+    consentMode: rules.serversUnattended ? "unattended-servers" : "always",
+    askConsent: rules.askConsent,
     archived: row.archived,
     devices: counts.devices,
     online: counts.online,
@@ -123,13 +125,12 @@ export interface DeviceWithNames {
   readonly device: DeviceRow;
   readonly organizationName: string | null;
   readonly groupName: string | null;
-  readonly organizationAskConsent: boolean | null;
   readonly cmdbName: string | null;
   readonly cmdbCardNo: number | null;
   readonly cmdbSerial: string | null;
 }
 
-export function toDeviceView(row: DeviceWithNames, now: Date): DeviceView {
+export function toDeviceView(row: DeviceWithNames, now: Date, rules: Rules): DeviceView {
   const d = row.device;
   return {
     id: d.id,
@@ -147,7 +148,7 @@ export function toDeviceView(row: DeviceWithNames, now: Date): DeviceView {
     online: isOnline(d.lastSeenAt, now),
     lastSeenAt: d.lastSeenAt?.toISOString() ?? null,
     consentOverride: d.consentOverride,
-    askConsent: resolveAskConsent(d.consentOverride, row.organizationAskConsent),
+    askConsent: resolveAskConsent(d.consentOverride, rules),
     cmdb:
       d.cmdbItemId !== null && row.cmdbName !== null
         ? { id: d.cmdbItemId, name: row.cmdbName, cardNo: row.cmdbCardNo, serialNumber: row.cmdbSerial }

@@ -11,9 +11,11 @@ export type JournalAction =
   | "engineer.password_reset"
   | "organization.created"
   | "organization.updated"
-  | "organization.consent_changed"
   | "organization.deleted"
   | "integration.enabled"
+  // Правила доступа: общие (цель rules/default) и свои у клиента.
+  | "rules.updated"
+  | "rules.reset"
   | "group.created"
   | "group.updated"
   | "device.created"

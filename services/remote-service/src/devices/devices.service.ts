@@ -3,6 +3,7 @@ import { and, asc, eq, ilike, isNull, or, type SQL } from "drizzle-orm";
 import { cmdbItems, type ConsentOverride, deviceGroups, devices, organizations } from "../db/schema";
 import { CLOCK, type Clock, DB, type Db, type DbOrTx } from "../db/types";
 import { appendJournal } from "../journal/journal";
+import { effectiveRules, loadRuleSet, rulesFor } from "../rules/rules.store";
 import { unlinkDevices } from "./cmdb-links";
 import { isUniqueViolation } from "./db-errors";
 import type { Actor } from "./organizations.service";
@@ -68,8 +69,9 @@ export class DevicesService {
     const rows = await this.selectWithNames(this.db)
       .where(and(...conditions))
       .orderBy(asc(devices.name), asc(devices.engineId));
+    const rules = await loadRuleSet(this.db);
     const now = this.clock.now();
-    return rows.map((row) => toDeviceView(row, now));
+    return rows.map((row) => toDeviceView(row, now, rulesFor(rules, row.device.organizationId)));
   }
 
   async get(id: string): Promise<DeviceView> {
@@ -229,7 +231,6 @@ export class DevicesService {
       .select({
         device: devices,
         organizationName: organizations.name,
-        organizationAskConsent: organizations.askConsent,
         groupName: deviceGroups.name,
         cmdbName: cmdbItems.name,
         cmdbCardNo: cmdbItems.cardNo,
@@ -244,6 +245,6 @@ export class DevicesService {
   private async view(db: DbOrTx, id: string): Promise<DeviceView> {
     const [row] = await this.selectWithNames(db).where(liveDevice(id)).limit(1);
     if (row === undefined) throw new NotFoundException(DEVICE_NOT_FOUND);
-    return toDeviceView(row, this.clock.now());
+    return toDeviceView(row, this.clock.now(), await effectiveRules(db, row.device.organizationId));
   }
 }

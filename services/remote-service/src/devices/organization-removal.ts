@@ -2,6 +2,7 @@ import { and, eq, isNull, type SQL } from "drizzle-orm";
 import { devices, organizations } from "../db/schema";
 import type { DbOrTx } from "../db/types";
 import { appendJournal } from "../journal/journal";
+import { deleteOwnRules } from "../rules/rules.store";
 import { unlinkDevices } from "./cmdb-links";
 
 export interface RemovalActor {
@@ -12,7 +13,7 @@ export interface RemovalActor {
 
 /**
  * Мягко удаляет живого клиента внутри транзакции: его ПК — в «Неразобранные» (без группы),
- * клиенту — deleted_at, запись в журнал. Строку клиента вызывающий уже заблокировал (FOR UPDATE).
+ * его правила доступа — убираются, клиенту — deleted_at, запись в журнал. Строку клиента вызывающий уже заблокировал (FOR UPDATE).
  * Возвращает, сколько ПК ушло в «Неразобранные».
  */
 export async function removeOrganization(
@@ -33,6 +34,7 @@ export async function removeOrganization(
     .set({ organizationId: null, groupId: null })
     .where(live)
     .returning({ id: devices.id });
+  await deleteOwnRules(tx, org.id);
   await tx.update(organizations).set({ deletedAt: now }).where(eq(organizations.id, org.id));
   await appendJournal(tx, {
     engineerId: actor.engineerId,

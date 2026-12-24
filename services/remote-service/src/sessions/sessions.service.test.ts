@@ -3,7 +3,8 @@ import { asc, desc, eq } from "drizzle-orm";
 import { createTestDb, type TestDb } from "../../test/db";
 import { addDeskEngineer, addDevice, addEngineer, addOrganization, testClock } from "../../test/fixtures";
 import type { CurrentEngineer } from "../auth/auth.service";
-import { deskOutbox, journal, remoteSessions } from "../db/schema";
+import { accessRules, deskOutbox, journal, remoteSessions } from "../db/schema";
+import { DEFAULT_RULES } from "../rules/rules";
 import { SESSION_AUTO_CLOSE_MS, SessionsService } from "./sessions.service";
 
 const START = new Date("2026-12-14T09:00:00Z");
@@ -30,8 +31,8 @@ beforeAll(async () => {
   senior = await addEngineer(t.db, "senior", "Старший", "senior");
   admin = await addEngineer(t.db, "admin", "Админ", "admin");
   deskWorker = await addDeskEngineer(t.db, "emp@example.test", "Сотрудник деска", "desk-emp-1");
-  const open = await addOrganization(t.db, "ООО Ромашка", "unattended-servers");
-  const strict = await addOrganization(t.db, "ООО Строгая", "always");
+  const open = await addOrganization(t.db, "ООО Ромашка", { serversUnattended: true });
+  const strict = await addOrganization(t.db, "ООО Строгая");
   workstation = await addDevice(t.db, "111", "БУХ-01", open);
   server = await addDevice(t.db, "222", "SRV-01", open, "server");
   serverStrict = await addDevice(t.db, "333", "SRV-02", strict, "server");
@@ -129,6 +130,49 @@ describe("начало сеанса", () => {
     const session = await service.start(senior, { deviceId: server, unattended: true }, null);
     expect(session.deviceName).toBe("SRV-01");
     expect((await lastJournal()).details).toEqual({ deviceId: server, unattended: true });
+  });
+});
+
+describe("номер заявки для сервера", () => {
+  test("правило включено: без присмотра без номера — 409 ticket-required и отказ в журнале, с номером — сеанс", async () => {
+    const org = await addOrganization(t.db, "ООО По заявкам", { serversUnattended: true, serverTicketRequired: true });
+    const guarded = await addDevice(t.db, "556", "SRV-T", org, "server");
+    for (const ticket of [undefined, null, "SD-7", "0"]) {
+      const error = await service.start(senior, { deviceId: guarded, unattended: true, ticket }, null).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({ code: "ticket-required" });
+      expect(await lastJournal()).toMatchObject({ action: "session.denied", targetId: guarded, details: { reason: "ticket-required" } });
+    }
+    await expect(service.start(senior, { deviceId: guarded, unattended: true, ticket: "1024" }, null)).resolves.toMatchObject({ ticket: "1024" });
+    // Обычный сеанс (вход по ID и паролю) правило не трогает.
+    await expect(service.start(worker, { deviceId: guarded }, null)).resolves.toMatchObject({ ticket: null });
+  });
+});
+
+describe("пометка «вне рабочих часов»", () => {
+  afterEach(() => clock.set(START));
+
+  test.each([
+    ["понедельник 08:00", "2026-12-21T08:00:00+03:00", false],
+    ["понедельник 20:00", "2026-12-21T20:00:00+03:00", true],
+    ["суббота днём", "2026-12-26T12:00:00+03:00", true],
+  ])("%s", async (_name, iso, outsideHours) => {
+    clock.set(new Date(iso));
+    await expect(service.start(worker, { deviceId: workstation }, null)).resolves.toMatchObject({ outsideHours });
+  });
+
+  test("считается по своим правилам клиента и при их смене у старых сеансов не меняется", async () => {
+    clock.set(new Date("2026-12-26T12:00:00+03:00"));
+    const org = await addOrganization(t.db, "ООО Круглосуточно", { workHours: null });
+    const pc = await addDevice(t.db, "557", "ПК-24", org);
+    const first = await service.start(worker, { deviceId: pc }, null);
+    expect(first.outsideHours).toBe(false);
+    await t.db.update(accessRules).set({ workHours: DEFAULT_RULES.workHours }).where(eq(accessRules.organizationId, org));
+    const second = await service.start(worker, { deviceId: pc }, null);
+    expect(second.outsideHours).toBe(true);
+    const list = await service.list({ deviceId: pc, limit: 10 });
+    expect(list.find((s) => s.id === first.id)?.outsideHours).toBe(false);
+    expect((await service.end(worker, first.id, {}, null)).outsideHours).toBe(false);
   });
 });
 

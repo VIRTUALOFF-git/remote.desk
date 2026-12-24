@@ -62,6 +62,18 @@ test("выдаёт код на 15 минут, в базе только HMAC, с�
   expect(JSON.stringify(entry)).not.toContain("012345");
 });
 
+test("сеанс по коду помечается по общим рабочим часам", async () => {
+  const redeemAt = async (code: string, iso: string) => {
+    clock.set(new Date(iso));
+    await newService(scripted(code)).issue(engineer, null, null);
+    const { sessionId } = await newService(scripted(code)).redeem(code, "192.0.2.1");
+    const [row] = await t.db.select().from(remoteSessions).where(eq(remoteSessions.id, sessionId));
+    return row.outsideHours;
+  };
+  await expect(redeemAt("700001", "2026-12-21T19:59:00+03:00")).resolves.toBe(false);
+  await expect(redeemAt("700002", "2026-12-26T12:00:00+03:00")).resolves.toBe(true);
+});
+
 test("совпал с живым кодом — выдаётся другой", async () => {
   const first = await newService(scripted("111111")).issue(engineer, null, null);
   const second = await newService(scripted("111111", "111111", "222222")).issue(other, null, null);

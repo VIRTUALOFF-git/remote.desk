@@ -4,6 +4,7 @@ import request from "supertest";
 import { hashPassword } from "../src/auth/password";
 import { createApp } from "../src/create-app";
 import { engineers, integrationState, organizations } from "../src/db/schema";
+import { DEFAULT_RULES } from "../src/rules/rules";
 import { testConfig } from "./config";
 import { createTestDb, type TestDb } from "./db";
 
@@ -15,6 +16,7 @@ let deskOrgId: string;
 const api = {
   post: (url: string, body: object) => request(app.getHttpServer()).post(url).set("Cookie", cookie).send(body),
   patch: (url: string, body: object) => request(app.getHttpServer()).patch(url).set("Cookie", cookie).send(body),
+  put: (url: string, body: object) => request(app.getHttpServer()).put(url).set("Cookie", cookie).send(body),
   delete: (url: string) => request(app.getHttpServer()).delete(url).set("Cookie", cookie),
 };
 
@@ -42,8 +44,8 @@ test("клиента деска нельзя переименовать, арх�
   await api.delete(`/api/organizations/${deskOrgId}`).expect(409);
 });
 
-test("согласие и группы клиента деска правятся в Remote", async () => {
-  await api.patch(`/api/organizations/${deskOrgId}`, { askConsent: true }).expect(200);
+test("правила и группы клиента деска правятся в Remote", async () => {
+  await api.put(`/api/rules/organizations/${deskOrgId}`, { ...DEFAULT_RULES, askConsent: true }).expect(200);
   await api.post(`/api/organizations/${deskOrgId}/groups`, { name: "Бухгалтерия" }).expect(201);
 });
 

@@ -1,7 +1,8 @@
 import type { CurrentEngineer } from "../src/auth/auth.service";
 import type { Role } from "../src/auth/roles";
-import { devices, engineers, organizations } from "../src/db/schema";
+import { accessRules, devices, engineers, organizations } from "../src/db/schema";
 import type { Clock, Db } from "../src/db/types";
+import { DEFAULT_RULES, type Rules } from "../src/rules/rules";
 
 /** Часы, которые тест двигает сам. */
 export interface TestClock extends Clock {
@@ -39,12 +40,10 @@ export async function addDeskOrganization(db: Db, name: string, externalId: stri
   return row.id;
 }
 
-export async function addOrganization(
-  db: Db,
-  name: string,
-  consentMode: "always" | "unattended-servers" = "always",
-): Promise<string> {
-  const [row] = await db.insert(organizations).values({ name, consentMode }).returning({ id: organizations.id });
+/** Клиент; `rules` — свои правила (не указанное — как по умолчанию), без них действуют общие. */
+export async function addOrganization(db: Db, name: string, rules?: Partial<Rules>): Promise<string> {
+  const [row] = await db.insert(organizations).values({ name }).returning({ id: organizations.id });
+  if (rules !== undefined) await db.insert(accessRules).values({ ...DEFAULT_RULES, ...rules, organizationId: row.id });
   return row.id;
 }
 

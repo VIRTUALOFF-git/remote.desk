@@ -2,10 +2,12 @@ import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundExce
 import { and, eq, isNull, lt } from "drizzle-orm";
 import type { CurrentEngineer } from "../auth/auth.service";
 import { can } from "../auth/roles";
-import { type DeskState, devices, organizations, remoteSessions } from "../db/schema";
+import { type DeskState, devices, remoteSessions } from "../db/schema";
 import { CLOCK, type Clock, DB, type Db, type DbOrTx } from "../db/types";
 import { liveDevice } from "../devices/devices.service";
 import { appendJournal } from "../journal/journal";
+import { isOutsideHours, type Rules } from "../rules/rules";
+import { effectiveRules } from "../rules/rules.store";
 import { AUTO_CLOSED_ERROR, billFor, deskStateOnEnd, ticketNumberOf } from "./desk-billing";
 import { finishedPayload, loadSessionFacts, queueForDesk, SESSION_FINISHED } from "./desk-handoff";
 import { type SessionFilter, type SessionView, selectSession, selectSessions } from "./session-view";
@@ -39,16 +41,19 @@ export const UNATTENDED_DENY_MESSAGES: Readonly<Record<UnattendedDenyReason, str
   "organization-policy": "Для этой организации подключение без присмотра не разрешено",
 };
 
-export interface DeviceForConnect {
-  readonly kind: "workstation" | "server";
-  readonly consentMode: "always" | "unattended-servers" | null;
-}
+/** Отказ «нужен номер заявки»: консоль по коду показывает окно «Номер заявки» и повторяет запрос. */
+export const TICKET_REQUIRED = "ticket-required";
+export const TICKET_REQUIRED_MESSAGE = "К серверам этого клиента подключаются только с номером заявки";
 
 /** Почему нельзя подключиться без присмотра; null — можно. */
-export function unattendedDenyReason(engineer: CurrentEngineer, device: DeviceForConnect): UnattendedDenyReason | null {
+export function unattendedDenyReason(
+  engineer: CurrentEngineer,
+  kind: "workstation" | "server",
+  rules: Pick<Rules, "serversUnattended">,
+): UnattendedDenyReason | null {
   if (!can(engineer.role, "connect-unattended")) return "no-permission";
-  if (device.kind !== "server") return "not-server";
-  if (device.consentMode !== "unattended-servers") return "organization-policy";
+  if (kind !== "server") return "not-server";
+  if (!rules.serversUnattended) return "organization-policy";
   return null;
 }
 
@@ -61,35 +66,49 @@ export class SessionsService {
 
   async start(engineer: CurrentEngineer, input: StartSessionInput, ip: string | null): Promise<SessionView> {
     const [device] = await this.db
-      .select({ kind: devices.kind, consentMode: organizations.consentMode })
+      .select({ kind: devices.kind, organizationId: devices.organizationId })
       .from(devices)
-      .leftJoin(organizations, eq(organizations.id, devices.organizationId))
       .where(liveDevice(input.deviceId))
       .limit(1);
     if (device === undefined) throw new NotFoundException("Устройство не найдено");
 
     const unattended = input.unattended === true;
-    const reason = unattended ? unattendedDenyReason(engineer, device) : null;
-    if (reason !== null) {
-      await appendJournal(this.db, {
-        engineerId: engineer.id,
-        action: "session.denied",
-        targetType: "device",
-        targetId: input.deviceId,
-        details: { reason },
-        ip,
-      });
-      throw new ForbiddenException(UNATTENDED_DENY_MESSAGES[reason]);
+    if (unattended) {
+      const rules = await effectiveRules(this.db, device.organizationId);
+      const reason = unattendedDenyReason(engineer, device.kind, rules);
+      if (reason !== null) {
+        await this.journalDenied(engineer, input.deviceId, reason, ip);
+        throw new ForbiddenException(UNATTENDED_DENY_MESSAGES[reason]);
+      }
+      if (rules.serverTicketRequired && ticketNumberOf(input.ticket ?? null) === null) {
+        await this.journalDenied(engineer, input.deviceId, TICKET_REQUIRED, ip);
+        throw new ConflictException({ message: TICKET_REQUIRED_MESSAGE, code: TICKET_REQUIRED });
+      }
     }
 
     return this.db.transaction((tx) => this.openInTx(tx, engineer, { ...input, unattended }, ip));
   }
 
+  private async journalDenied(engineer: CurrentEngineer, deviceId: string, reason: string, ip: string | null): Promise<void> {
+    await appendJournal(this.db, {
+      engineerId: engineer.id,
+      action: "session.denied",
+      targetType: "device",
+      targetId: deviceId,
+      details: { reason },
+      ip,
+    });
+  }
+
   /**
    * Открыть сеанс внутри чужой транзакции (проверки — на вызывающем).
    * Нужна прямому подключению: сеанс и запись о пропуске — в одной транзакции.
+   * Пометка «вне рабочих часов» ставится здесь по действующему правилу и потом не меняется.
    */
   async openInTx(tx: DbOrTx, engineer: CurrentEngineer, input: StartSessionInput, ip: string | null): Promise<SessionView> {
+    const startedAt = this.clock.now();
+    const [device] = await tx.select({ organizationId: devices.organizationId }).from(devices).where(eq(devices.id, input.deviceId));
+    const { workHours } = await effectiveRules(tx, device?.organizationId ?? null);
     const [row] = await tx
       .insert(remoteSessions)
       .values({
@@ -97,7 +116,8 @@ export class SessionsService {
         engineerId: engineer.id,
         kind: "agent",
         ticket: input.ticket ?? null,
-        startedAt: this.clock.now(),
+        startedAt,
+        outsideHours: isOutsideHours(workHours, startedAt),
       })
       .returning({ id: remoteSessions.id });
     await appendJournal(tx, {

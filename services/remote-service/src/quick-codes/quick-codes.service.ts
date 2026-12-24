@@ -5,6 +5,8 @@ import type { LoginLimiter } from "../auth/login-limiter";
 import { devices, engineers, organizations, quickCodes, remoteSessions } from "../db/schema";
 import type { Clock, Db, DbOrTx } from "../db/types";
 import { appendJournal } from "../journal/journal";
+import { isOutsideHours } from "../rules/rules";
+import { effectiveRules } from "../rules/rules.store";
 import { generateCode, hashCode, isUniqueViolation } from "./quick-code";
 
 export const QUICK_CODE_TTL_MS = 15 * 60 * 1000;
@@ -212,9 +214,18 @@ export class QuickCodesService {
       .returning();
     if (used === undefined) return null;
 
+    // Разовый ПК ни к какому клиенту не относится — рабочие часы общие.
+    const { workHours } = await effectiveRules(tx, null);
     const [session] = await tx
       .insert(remoteSessions)
-      .values({ engineerId: used.engineerId, kind: "one-time", quickCodeId: used.id, ticket: used.ticket, startedAt: now })
+      .values({
+        engineerId: used.engineerId,
+        kind: "one-time",
+        quickCodeId: used.id,
+        ticket: used.ticket,
+        startedAt: now,
+        outsideHours: isOutsideHours(workHours, now),
+      })
       .returning({ id: remoteSessions.id });
     await appendJournal(tx, {
       engineerId: used.engineerId,

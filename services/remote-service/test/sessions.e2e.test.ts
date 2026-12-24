@@ -28,7 +28,7 @@ beforeAll(async () => {
     { login: "worker", name: "Иван", passwordHash },
     { login: "senior", name: "Старший", role: "senior", passwordHash },
   ]);
-  const org = await addOrganization(t.db, "Ромашка", "unattended-servers");
+  const org = await addOrganization(t.db, "Ромашка", { serversUnattended: true });
   workstation = await addDevice(t.db, "111", "БУХ-01", org);
   server = await addDevice(t.db, "222", "SRV-01", org, "server");
   app = await createApp(t.db, testConfig(), { logger: false });

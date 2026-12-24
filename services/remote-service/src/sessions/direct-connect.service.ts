@@ -11,7 +11,7 @@ import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import type { CurrentEngineer } from "../auth/auth.service";
 import type { LoginLimiter } from "../auth/login-limiter";
 import { type ConsentOverride, devices, directPasses, organizations, quickCodes, remoteSessions } from "../db/schema";
-import type { Clock, Db } from "../db/types";
+import type { Clock, Db, DbOrTx } from "../db/types";
 import {
   type EnginePassFailure,
   EnginePassError,
@@ -21,8 +21,17 @@ import {
 import { liveDevice } from "../devices/devices.service";
 import { isOnline, resolveAskConsent } from "../devices/views";
 import { appendJournal, type JournalAction } from "../journal/journal";
+import type { Rules } from "../rules/rules";
+import { effectiveRules } from "../rules/rules.store";
+import { ticketNumberOf } from "./desk-billing";
 import { type SessionView, selectSession } from "./session-view";
-import { type SessionsService, UNATTENDED_DENY_MESSAGES, unattendedDenyReason } from "./sessions.service";
+import {
+  type SessionsService,
+  TICKET_REQUIRED,
+  TICKET_REQUIRED_MESSAGE,
+  UNATTENDED_DENY_MESSAGES,
+  unattendedDenyReason,
+} from "./sessions.service";
 
 /** Не больше 10 пропусков в минуту на инженера. */
 export const DIRECT_PASS_LIMIT = 10;
@@ -102,6 +111,7 @@ const denied = {
   rateLimited: () => new Denied("rate-limited", TooManyRequests, "Слишком много подключений за минуту — подождите немного"),
   deviceRateLimited: () =>
     new Denied("rate-limited-device", TooManyRequests, "Слишком часто — подождите минуту или введите пароль"),
+  ticketRequired: () => new Denied(TICKET_REQUIRED, ConflictException, TICKET_REQUIRED_MESSAGE),
   // Старый сервер соединения не умеет спрашивать согласие — без окна на ПК пускать нельзя.
   consentUnsupported: () =>
     new Denied(
@@ -141,9 +151,17 @@ interface DeviceForDirect {
   readonly lastSeenAt: Date | null;
   readonly organizationId: string | null;
   readonly archived: boolean | null;
-  readonly consentMode: "always" | "unattended-servers" | null;
   readonly consentOverride: ConsentOverride;
-  readonly organizationAskConsent: boolean | null;
+  /** Действующие правила: свои у клиента или общие. */
+  readonly rules: Rules;
+}
+
+/** Сеанс, в который выдан пропуск: новый или свой незакрытый. */
+interface SessionForPass {
+  readonly session: SessionView;
+  readonly reused: boolean;
+  /** Номер заявки, дописанный в свой открытый сеанс без заявки. */
+  readonly ticketRecorded?: number;
 }
 
 /**
@@ -166,24 +184,15 @@ export class DirectConnectService {
     // Сервер — всегда «без присмотра»: те же правила, что у POST /sessions.
     const unattended = input.unattended === true || device.kind === "server";
     try {
-      const issuer = this.check(engineer, deviceId, device, unattended);
-      const askConsent = resolveAskConsent(device.consentOverride, device.organizationAskConsent);
+      const issuer = this.check(engineer, device, unattended);
+      await this.requireTicket(engineer, deviceId, device, input);
+      // Попытку в лимите занимаем последней: отказ «нужен номер заявки» её не тратит.
+      this.takeAttempt(engineer.id, deviceId);
+      const askConsent = resolveAskConsent(device.consentOverride, device.rules);
       const pass = await this.issue(issuer, device.engineId, askConsent ? { consentEngineer: engineer.name } : undefined);
       if (askConsent && !pass.consentRequired) throw denied.consentUnsupported();
       return await this.db.transaction(async (tx) => {
-        // Свой незакрытый сеанс с этим ПК — новый пропуск в него, второй сеанс не открываем.
-        const [open] = await tx
-          .select({ id: remoteSessions.id })
-          .from(remoteSessions)
-          .where(
-            and(eq(remoteSessions.engineerId, engineer.id), eq(remoteSessions.deviceId, deviceId), isNull(remoteSessions.endedAt)),
-          )
-          .orderBy(desc(remoteSessions.startedAt))
-          .limit(1);
-        const reused = open !== undefined;
-        const session = reused
-          ? await selectSession(tx, open.id)
-          : await this.sessions.openInTx(tx, engineer, { deviceId, ticket: input.ticket, unattended }, ip);
+        const { session, reused, ticketRecorded } = await this.sessionForPass(tx, engineer, deviceId, device, { ...input, unattended }, ip);
         // По этой строке фоновая проверка узнаёт у сервера соединения итог запроса согласия.
         await tx.insert(directPasses).values({
           passId: pass.passId,
@@ -205,6 +214,7 @@ export class DirectConnectService {
             unattended,
             reused,
             consentRequired: pass.consentRequired,
+            ...(ticketRecorded === undefined ? {} : { ticketRecorded }),
           },
           ip,
         });
@@ -222,6 +232,48 @@ export class DirectConnectService {
       await this.journalDenied(engineer, target, { reason: error.reason, unattended }, ip);
       throw error.response;
     }
+  }
+
+  /** Свой незакрытый сеанс с этим ПК (последний). */
+  private openSessionQuery(db: DbOrTx, engineer: CurrentEngineer, deviceId: string) {
+    return db
+      .select({ id: remoteSessions.id, ticket: remoteSessions.ticket })
+      .from(remoteSessions)
+      .where(and(eq(remoteSessions.engineerId, engineer.id), eq(remoteSessions.deviceId, deviceId), isNull(remoteSessions.endedAt)))
+      .orderBy(desc(remoteSessions.startedAt))
+      .limit(1);
+  }
+
+  /** Правило «к серверу только с заявкой»: номер — в запросе или уже в своём открытом сеансе. */
+  private async requireTicket(engineer: CurrentEngineer, deviceId: string, device: DeviceForDirect, input: DirectConnectInput): Promise<void> {
+    if (device.kind !== "server" || !device.rules.serverTicketRequired) return;
+    if (ticketNumberOf(input.ticket ?? null) !== null) return;
+    const [open] = await this.openSessionQuery(this.db, engineer, deviceId);
+    if (open === undefined || ticketNumberOf(open.ticket) === null) throw denied.ticketRequired();
+  }
+
+  /**
+   * Свой незакрытый сеанс с этим ПК — новый пропуск в него, второй сеанс не открываем; к серверу
+   * присланный номер заявки дописывается в сеанс без заявки. Иначе — новый сеанс.
+   */
+  private async sessionForPass(
+    tx: DbOrTx,
+    engineer: CurrentEngineer,
+    deviceId: string,
+    device: DeviceForDirect,
+    input: DirectConnectInput,
+    ip: string | null,
+  ): Promise<SessionForPass> {
+    // Блокировка: завершение сеанса не разминётся с записью номера и новым пропуском.
+    const [open] = await this.openSessionQuery(tx, engineer, deviceId).for("update");
+    const sent = ticketNumberOf(input.ticket ?? null);
+    const current = open === undefined ? null : ticketNumberOf(open.ticket);
+    // Сеанс с заявкой могли закрыть, пока сервер соединения выдавал пропуск, — проверяем ещё раз.
+    if (device.kind === "server" && device.rules.serverTicketRequired && sent === null && current === null) throw denied.ticketRequired();
+    if (open === undefined) return { session: await this.sessions.openInTx(tx, engineer, { ...input, deviceId }, ip), reused: false };
+    if (device.kind !== "server" || sent === null || current !== null) return { session: await selectSession(tx, open.id), reused: true };
+    await tx.update(remoteSessions).set({ ticket: String(sent) }).where(eq(remoteSessions.id, open.id));
+    return { session: await selectSession(tx, open.id), reused: true, ticketRecorded: sent };
   }
 
   /**
@@ -326,28 +378,25 @@ export class DirectConnectService {
         lastSeenAt: devices.lastSeenAt,
         organizationId: devices.organizationId,
         archived: organizations.archived,
-        consentMode: organizations.consentMode,
         consentOverride: devices.consentOverride,
-        organizationAskConsent: organizations.askConsent,
       })
       .from(devices)
       .leftJoin(organizations, eq(organizations.id, devices.organizationId))
       .where(liveDevice(deviceId))
       .limit(1);
     if (device === undefined) throw new NotFoundException("Устройство не найдено");
-    return device;
+    return { ...device, rules: await effectiveRules(this.db, device.organizationId) };
   }
 
-  /** Все условия по порядку; последним занимается попытка в лимите (до похода на сервер). */
-  private check(engineer: CurrentEngineer, deviceId: string, device: DeviceForDirect, unattended: boolean): EnginePassIssuer {
+  /** Условия по порядку; номер заявки и лимит проверяются следом (до похода на сервер). */
+  private check(engineer: CurrentEngineer, device: DeviceForDirect, unattended: boolean): EnginePassIssuer {
     if (this.issuer === null) throw denied.disabled();
     if (device.organizationId === null) throw denied.notAssigned();
     if (device.archived === true) throw denied.archived();
     if (device.source !== "agent") throw denied.notAgent();
     if (!isOnline(device.lastSeenAt, this.clock.now())) throw denied.offline();
-    const reason = unattended ? unattendedDenyReason(engineer, device) : null;
+    const reason = unattended ? unattendedDenyReason(engineer, device.kind, device.rules) : null;
     if (reason !== null) throw new Denied(reason, ForbiddenException, UNATTENDED_DENY_MESSAGES[reason]);
-    this.takeAttempt(engineer.id, deviceId);
     return this.issuer;
   }
 

@@ -1,10 +1,10 @@
 import { ConflictException, ForbiddenException, HttpException, Logger, NotFoundException } from "@nestjs/common";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, isNull } from "drizzle-orm";
 import { createTestDb, type TestDb } from "../../test/db";
 import { addDevice, addEngineer, addOrganization, testClock } from "../../test/fixtures";
 import type { CurrentEngineer } from "../auth/auth.service";
 import { LoginLimiter } from "../auth/login-limiter";
-import { devices, directPasses, journal, organizations, remoteSessions } from "../db/schema";
+import { accessRules, devices, directPasses, journal, organizations, remoteSessions } from "../db/schema";
 import {
   type EnginePass,
   type EnginePassFailure,
@@ -20,6 +20,7 @@ import {
   DirectConnectService,
   type DirectPassLimiters,
 } from "./direct-connect.service";
+import { DEFAULT_RULES } from "../rules/rules";
 import { SessionsService } from "./sessions.service";
 
 const NOW = new Date("2026-12-15T10:00:00Z");
@@ -102,8 +103,8 @@ beforeAll(async () => {
   sessions = new SessionsService(t.db, clock);
   worker = await addEngineer(t.db, "worker", "Иван Рабочий");
   senior = await addEngineer(t.db, "senior", "Старший", "senior");
-  const open = await addOrganization(t.db, "ООО Ромашка", "unattended-servers");
-  const strict = await addOrganization(t.db, "ООО Строгая", "always");
+  const open = await addOrganization(t.db, "ООО Ромашка", { serversUnattended: true });
+  const strict = await addOrganization(t.db, "ООО Строгая");
   const archived = await addOrganization(t.db, "ООО Закрытая");
   await t.db.update(organizations).set({ archived: true }).where(eq(organizations.id, archived));
 
@@ -127,8 +128,7 @@ beforeEach(() => {
 
 describe("согласие пользователя ПК", () => {
   async function consentPc(engineId: string, orgAsk: boolean, override: "inherit" | "ask" | "skip") {
-    const org = await addOrganization(t.db, `ООО Согласие ${engineId}`);
-    await t.db.update(organizations).set({ askConsent: orgAsk }).where(eq(organizations.id, org));
+    const org = await addOrganization(t.db, `ООО Согласие ${engineId}`, { askConsent: orgAsk });
     const device = await addDevice(t.db, engineId, `ПК-${engineId}`, org);
     await t.db.update(devices).set({ consentOverride: override }).where(eq(devices.id, device));
     await seen(device);
@@ -254,6 +254,101 @@ describe("выдача пропуска", () => {
   test("устройства нет — 404", async () => {
     const error = await rejected(service().connect(worker, "00000000-0000-4000-8000-000000000000", {}, null));
     expect(error).toBeInstanceOf(NotFoundException);
+  });
+});
+
+describe("правила клиента", () => {
+  async function guardedServer(engineId: string, serverTicketRequired = true) {
+    const org = await addOrganization(t.db, `ООО Заявки ${engineId}`, { serversUnattended: true, serverTicketRequired });
+    const device = await addDevice(t.db, engineId, `SRV-${engineId}`, org, "server");
+    await seen(device);
+    return device;
+  }
+
+  async function expectTicketRequired(device: string, ticket?: string | null) {
+    const before = await sessionCount();
+    const error = await rejected(service().connect(senior, device, { ticket }, null));
+    expect(error.getStatus()).toBe(409);
+    expect(error.getResponse()).toMatchObject({ code: "ticket-required" });
+    expect(issuer.calls).toEqual([]);
+    expect(await sessionCount()).toBe(before);
+    expect(await lastJournal()).toMatchObject({ action: "device.direct_pass_denied", targetId: device, details: { reason: "ticket-required" } });
+  }
+
+  test("клиент без своих правил живёт по общим: сменили общие — сервер открылся", async () => {
+    const shared = isNull(accessRules.organizationId);
+    await expect(service().connect(senior, serverStrict, {}, null)).rejects.toBeInstanceOf(ForbiddenException);
+    await t.db.update(accessRules).set({ serversUnattended: true, askConsent: true }).where(shared);
+    try {
+      const result = await service().connect(senior, serverStrict, {}, null);
+      expect(result.consentRequired).toBe(true);
+      // Свои правила общими не перекрываются.
+      await expect(service().connect(senior, server, {}, null)).resolves.toMatchObject({ consentRequired: false });
+    } finally {
+      await t.db.update(accessRules).set(DEFAULT_RULES).where(shared);
+    }
+  });
+
+  test("к серверу без номера заявки — отказ до выдачи пропуска, с номером — сеанс с заявкой", async () => {
+    const device = await guardedServer("310000001");
+    await expectTicketRequired(device);
+    await expectTicketRequired(device, null);
+    await expectTicketRequired(device, "SD-9");
+    const result = await service().connect(senior, device, { ticket: "1024" }, null);
+    expect(result.session).toMatchObject({ ticket: "1024" });
+  });
+
+  test("отказ без номера не занимает попытку в лимите", async () => {
+    const device = await guardedServer("310000002");
+    const limited = service();
+    for (let i = 0; i < DIRECT_PAIR_LIMIT + 1; i += 1) await rejected(limited.connect(senior, device, {}, null));
+    await expect(limited.connect(senior, device, { ticket: "7" }, null)).resolves.toMatchObject({ engineId: "310000002" });
+  });
+
+  test("инженеру без права — отказ по праву, номер не спрашиваем", async () => {
+    const device = await guardedServer("310000003");
+    const error = await rejected(service().connect(worker, device, {}, null));
+    expect(error.getResponse()).toMatchObject({ code: "no-permission" });
+  });
+
+  test("к рабочей станции номер не нужен", async () => {
+    const org = await addOrganization(t.db, "ООО Станции", { serverTicketRequired: true });
+    const device = await addDevice(t.db, "310000004", "ПК", org);
+    await seen(device);
+    await expect(service().connect(worker, device, {}, null)).resolves.toMatchObject({ engineId: "310000004" });
+  });
+
+  test("свой открытый сеанс с заявкой — номер не нужен и не меняется", async () => {
+    const device = await guardedServer("310000005");
+    const first = await service().connect(senior, device, { ticket: "11" }, null);
+    const again = await service().connect(senior, device, {}, null);
+    expect(again.session).toEqual(first.session);
+    const other = await service().connect(senior, device, { ticket: "12" }, null);
+    expect(other.session).toMatchObject({ id: first.session.id, ticket: "11" });
+  });
+
+  test("свой открытый сеанс без заявки: без номера — отказ, присланный номер записывается", async () => {
+    const device = await guardedServer("310000006");
+    const plain = await sessions.start(senior, { deviceId: device }, null);
+    await expectTicketRequired(device);
+    const result = await service().connect(senior, device, { ticket: "№ 77" }, null);
+    expect(result.session).toMatchObject({ id: plain.id, ticket: "77" });
+    expect((await lastJournal()).details).toMatchObject({ reused: true, ticketRecorded: 77 });
+  });
+
+  test("сеанс с заявкой закрыли, пока выдавался пропуск, — без номера новый сеанс не открывается", async () => {
+    const device = await guardedServer("310000007");
+    const first = await service().connect(senior, device, { ticket: "11" }, null);
+    const before = await sessionCount();
+    const closing: EnginePassIssuer = {
+      issuePass: async (engineId, options) => {
+        await sessions.end(senior, first.session.id, {}, null);
+        return issuer.issuePass(engineId, options);
+      },
+    };
+    const error = await rejected(service(closing).connect(senior, device, {}, null));
+    expect(error.getResponse()).toMatchObject({ code: "ticket-required" });
+    expect(await sessionCount()).toBe(before);
   });
 });
 
