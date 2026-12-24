@@ -557,7 +557,7 @@ describe("httpApi: прямое подключение к привязанном
 });
 
 describe("httpApi: правила и настройки — только из сервиса", () => {
-  const RULES = { askConsent: false, serversUnattended: true, serverTicketRequired: true, workHours: null };
+  const RULES = { askConsent: false, serversUnattended: true, serverTicketRequired: true, filesAllowed: true, workHours: null };
 
   it("читает, сохраняет и сбрасывает правила", async () => {
     const own = { id: "o1", name: ORG.name, own: true, version: "v-own", rules: RULES };

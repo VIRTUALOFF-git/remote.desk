@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useApi } from "../../api/ApiContext";
 import { useOptionalAuth } from "../../auth/AuthContext";
@@ -6,7 +6,7 @@ import { ApiError } from "../../api/http";
 import type { ChatMessage, SessionWindow } from "../../api/types";
 import { deviceIdFrom, hasHandoffFor, ticketFromSearch, writeHandoff } from "../../domain/connect";
 import { isTicketRequired, takeDirectPass } from "../../domain/directConnect";
-import { describeTools } from "../../domain/viewerBridge";
+import { describeTools, FILES_NOT_ENFORCED } from "../../domain/viewerBridge";
 import { billableMinutes } from "../../domain/liveSession";
 import { Modal } from "../../ui/Modal";
 import { Button } from "../../ui/Button";
@@ -17,6 +17,9 @@ import { SessionToolbar } from "./SessionToolbar";
 import { SidePanel, type SideTab } from "./SidePanel";
 import { BindTicketModal } from "../BindTicketModal";
 import { TicketNumberModal } from "../TicketNumberModal";
+
+/** Та же заметка, что ставит сервис прерванным сеансам. */
+const INTERRUPTED_NOTE = "Прервано клиентом";
 
 interface EndDialogProps {
   readonly data: SessionWindow;
@@ -112,6 +115,67 @@ function adHocWindow(deviceId: string, now: number): SessionWindow {
   };
 }
 
+type Closing = "busy" | "closed" | "failed";
+
+/**
+ * Клиент нажал «Прервать»: закрываем сеанс сразу, вместе с заметкой инженера. Сервис делает то же сам по данным
+ * сервера соединения; 409 — он успел первым. Закрыть надо до повторного подключения, иначе оно попадёт в старый сеанс.
+ */
+function useInterruptedClose(active: boolean, deviceId: string, note: string, onUnbound: (sessionId: string) => void): Closing {
+  const api = useApi();
+  const [state, setState] = useState<Closing>("busy");
+  const latest = useRef({ note, onUnbound });
+  latest.current = { note, onUnbound };
+  useEffect(() => {
+    if (!active) return undefined;
+    let alive = true;
+    setState("busy");
+    const text = [INTERRUPTED_NOTE, latest.current.note.trim()].filter(Boolean).join(". ");
+    api.endSession(deviceId, { note: text }).then(
+      (ended) => {
+        if (!alive) return;
+        setState("closed");
+        if (ended.deskState === "none") latest.current.onUnbound(ended.sessionId);
+      },
+      (failure: unknown) => alive && setState(failure instanceof ApiError && failure.status === 409 ? "closed" : "failed"),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [active, api, deviceId]);
+  return state;
+}
+
+const CLOSING_TEXT: Record<Closing, string> = {
+  busy: "Закрываем сеанс…",
+  closed: "Сеанс закрыт, время посчитано до этого момента.",
+  failed: "Сеанс закрыть не удалось — завершите его кнопкой «Завершить».",
+};
+
+function InterruptedBanner({ adHoc, closing }: { adHoc: boolean; closing: Closing }) {
+  return (
+    <div role="alert" className="flex flex-wrap items-center gap-3 border-b border-red-900 bg-red-950 px-4 py-2.5 text-[13px] text-red-100">
+      <span>
+        <b>Клиент прервал подключение.</b>
+        {!adHoc && ` ${CLOSING_TEXT[closing]}`}
+      </span>
+      <button type="button" disabled={!adHoc && closing === "busy"} onClick={() => window.location.reload()} className="rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">
+        Подключиться снова
+      </button>
+      <Link to={adHoc ? "/" : "/sessions"} className="font-semibold text-red-100 underline">
+        {adHoc ? "На главную" : "К сеансам"}
+      </Link>
+    </div>
+  );
+}
+
+/** Что видит клиент на своём экране: плашка есть только у новой программы. */
+function clientNotice(plaque: boolean | null | undefined): string {
+  if (plaque === true) return "Если на ПК кто-то вошёл, он видит плашку «Идёт подключение» и может прервать сеанс";
+  if (plaque === false) return "Программа на ПК старая: плашки «Идёт подключение» у клиента нет";
+  return "";
+}
+
 interface SessionViewProps {
   readonly data: SessionWindow;
   readonly viewOnly: boolean;
@@ -151,8 +215,10 @@ function SessionView({ data, viewOnly, clock, adHoc }: SessionViewProps) {
   /** id сеанса, закрытого без заявки: показываем окно привязки. */
   const [unbound, setUnbound] = useState<string | null>(null);
   const elapsedMs = now - data.startedAt;
+  const closing = useInterruptedClose(viewer.state?.interrupted === true && !adHoc, data.deviceId, note, setUnbound);
   const connected = viewer.state?.phase === "connected";
   const viewerViewOnly = viewer.state?.viewOnly;
+  const interrupted = viewer.state?.interrupted === true;
   // Кнопки управления — только когда и консоль, и сам просмотрщик в режиме управления.
   const canControl = connected && control && viewerViewOnly === false;
   const tools = describeTools(viewer.state, canControl);
@@ -178,11 +244,18 @@ function SessionView({ data, viewOnly, clock, adHoc }: SessionViewProps) {
         onTicket={() => openPanel("ticket")}
         panelOpen={panelOpen}
         onPanel={() => setPanelOpen((open) => !open)}
-        onEnd={() => setEnding(true)}
+        // Прерванный клиентом и уже закрытый сеанс завершать не нужно.
+        onEnd={() => (interrupted && (adHoc || closing === "closed") ? navigate(adHoc ? "/" : "/sessions") : setEnding(true))}
       />
       {adHoc && (
         <p role="status" className="border-b border-amber-900 bg-amber-950 px-4 py-2 text-[13px] text-amber-200">
           Сеанс не попадёт в журнал: {adHoc.notice}
+        </p>
+      )}
+      {interrupted && <InterruptedBanner adHoc={Boolean(adHoc)} closing={closing} />}
+      {connected && viewer.state?.files === "not-enforced" && (
+        <p role="status" className="border-b border-amber-900 bg-amber-950 px-4 py-2 text-[13px] text-amber-200">
+          {FILES_NOT_ENFORCED}
         </p>
       )}
       {!control && (
@@ -221,7 +294,7 @@ function SessionView({ data, viewOnly, clock, adHoc }: SessionViewProps) {
           </div>
           <div className="flex flex-wrap gap-4 text-xs text-gray-400" aria-label="Состояние соединения">
             <ConnectionLine state={viewer.state} />
-            <span className="ml-auto">Клиент видит рамку «Идёт удалённая помощь — {data.engineer}»</span>
+            <span className="ml-auto">{connected && clientNotice(viewer.state?.plaque)}</span>
           </div>
         </section>
         {!adHoc && <SidePanel tab={tab} onTab={setTab} open={panelOpen} onOpen={openPanel} chat={{ messages, onSend: (text) => setMessages((list) => [...list, { from: "engineer", text }]), unread }} data={data} elapsedMs={elapsedMs} note={note} onNote={setNote} />}

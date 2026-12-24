@@ -13,6 +13,9 @@ const STATE = {
   service: true,
   scale: "fit",
   video: { supported: true, preset: "auto", status: "applied" },
+  files: "allowed",
+  plaque: true,
+  interrupted: false,
 };
 
 describe("messages from the embedded viewer", () => {
@@ -138,5 +141,20 @@ describe("toolbar buttons", () => {
     expect(describeTools(noService, true).sas.disabled).toBe(true);
     expect(describeTools(noService, true).sas.hint).toMatch(/служб/);
     expect(describeTools({ ...connected, service: null }, true).sas.disabled).toBe(false);
+  });
+});
+
+describe("плашка на ПК и запрет файлов", () => {
+  const parse = (extra: object) => parseViewerMessage({ source: "vo-viewer", type: "state", state: { ...STATE, ...extra } });
+
+  it("старый просмотрщик полей не шлёт — файлы как раньше, про плашку не знаем", () => {
+    const { files: _files, plaque: _plaque, interrupted: _interrupted, ...old } = STATE;
+    expect(parseViewerMessage({ source: "vo-viewer", type: "state", state: old })).toMatchObject({ files: "allowed", plaque: null, interrupted: false });
+  });
+
+  it("принимает только известные значения", () => {
+    expect(parse({ files: "denied", plaque: false, interrupted: true })).toMatchObject({ files: "denied", plaque: false, interrupted: true });
+    expect(parse({ files: "not-enforced" })?.files).toBe("not-enforced");
+    expect(parse({ files: "maybe", plaque: "yes", interrupted: 1 })).toMatchObject({ files: "allowed", plaque: null, interrupted: false });
   });
 });

@@ -1,6 +1,6 @@
 import { DEFAULT_WORK_HOURS, type OrgRules, type Rules, orderOrgs, rulesProblem, rulesSummary, sameRules, timeOptions, withRule } from "./rules";
 
-const RULES: Rules = { askConsent: false, serversUnattended: false, serverTicketRequired: false, workHours: DEFAULT_WORK_HOURS };
+const RULES: Rules = { askConsent: false, serversUnattended: false, serverTicketRequired: false, filesAllowed: true, workHours: DEFAULT_WORK_HOURS };
 const org = (name: string, own = false): OrgRules => ({ id: name, name, own, version: own ? `v-${name}` : null, rules: RULES });
 
 describe("список клиентов", () => {
@@ -34,6 +34,8 @@ describe("правка", () => {
     expect(sameRules(RULES, { ...RULES, workHours: null })).toBe(false);
     expect(sameRules({ ...RULES, workHours: null }, { ...RULES, workHours: null })).toBe(true);
     expect(sameRules(RULES, { ...RULES, serverTicketRequired: true })).toBe(false);
+    expect(sameRules(RULES, { ...RULES, filesAllowed: false })).toBe(false);
+    expect(rulesSummary({ ...RULES, filesAllowed: false })).toBe("без вопроса · серверы закрыты · без файлов");
   });
 
   it("говорит, что не так с рабочими часами", () => {

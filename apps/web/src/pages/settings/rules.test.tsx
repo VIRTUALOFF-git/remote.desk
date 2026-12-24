@@ -56,6 +56,17 @@ describe("правила по клиентам", () => {
     expect(within(list).getAllByRole("button")[1]).toHaveAccessibleName(/^Тест-Маркет.*свои правила/);
   });
 
+  it("запрет файлов сохраняется клиенту и виден в списке", async () => {
+    const { api, user, list, pick, form, toggle, save } = await openRules();
+    await pick(/^Тест-Маркет/);
+    await user.click(toggle("Передача файлов"));
+    expect(within(form()).getByText(/не передаются ни в одну сторону/)).toBeInTheDocument();
+    await save();
+    expect(await within(form()).findByRole("status")).toHaveTextContent("Сохранено");
+    expect(await orgOf(api, "Тест-Маркет")).toMatchObject({ own: true, rules: { filesAllowed: false } });
+    expect(within(list).getAllByRole("button")[1]).toHaveAccessibleName(/без файлов/);
+  });
+
   it("общие правила сразу видны у клиентов без своих", async () => {
     const { api, user, pick, toggle, save, form } = await openRules();
     const market = await orgOf(api, "Тест-Маркет");

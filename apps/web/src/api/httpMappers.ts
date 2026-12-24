@@ -69,6 +69,7 @@ export function toDetails(device: ServerDevice, organization: ServerOrganization
     route: "none",
     agent: device.agentVersion ?? "нет данных",
     ...(device.organizationId ? { consent: consentOf(device), organizationId: device.organizationId } : {}),
+    ...(device.files && device.files !== "allowed" ? { fileBan: device.files } : {}),
     kind: device.kind,
     cmdbLinkable: organization?.source === "service-desk",
     recent: recent.map((session) => ({

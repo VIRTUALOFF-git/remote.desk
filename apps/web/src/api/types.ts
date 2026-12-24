@@ -251,6 +251,8 @@ export interface DeviceDetails extends Device {
   readonly recent: readonly { readonly when: string; readonly engineer: string; readonly durationMin: number; readonly recorded: boolean }[];
   /** Согласие пользователя ПК; нет — ПК не привязан к клиенту, правило не действует. */
   readonly consent?: DeviceConsent;
+  /** Передача файлов запрещена правилами; update-program — программа старая, unconfirmed — сервер соединения ещё не подтвердил. */
+  readonly fileBan?: "denied" | "update-program" | "unconfirmed";
   /** Для окна «Изменить»: id клиента в сервисе (нет — ПК в «Неразобранных») и тип. */
   readonly organizationId?: string;
   readonly kind?: DeviceKind;

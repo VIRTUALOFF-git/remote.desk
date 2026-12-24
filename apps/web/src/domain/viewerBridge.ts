@@ -34,6 +34,8 @@ export type KeyCombo = "taskManager" | "run" | "switchWindow" | "desktop" | "exp
 export type ViewerScale = "fit" | "real" | "stretch";
 export type QualityPreset = "auto" | "text" | "smooth";
 
+export type ViewerFiles = "allowed" | "denied" | "not-enforced";
+
 export interface ViewerVideo {
   readonly supported: boolean;
   /** Какой пункт меню «Качество» сейчас действует; null — свои настройки или неизвестно. */
@@ -58,6 +60,12 @@ export interface ViewerState {
   readonly service: boolean | null;
   readonly scale: ViewerScale;
   readonly video: ViewerVideo;
+  /** Файлы: запрещены правилами или запрет есть, но программа на ПК старая и его не исполняет. */
+  readonly files: ViewerFiles;
+  /** Клиент видит плашку с кнопкой «Прервать»; null — ещё не известно. */
+  readonly plaque: boolean | null;
+  /** Клиент нажал «Прервать». */
+  readonly interrupted: boolean;
 }
 
 export type ViewerCommand =
@@ -127,7 +135,7 @@ export function parseViewerMessage(data: unknown): ViewerState | null {
   if (!Number.isInteger(display) || typeof viewOnly !== "boolean") return null;
   const parsed = parseChannel(channel);
   if (parsed === undefined) return null;
-  const { privacy, drawing, service, scale, video } = data.state;
+  const { privacy, drawing, service, scale, video, files, plaque, interrupted } = data.state;
   return {
     phase: phase as ViewerPhase,
     message,
@@ -141,6 +149,9 @@ export function parseViewerMessage(data: unknown): ViewerState | null {
     service: typeof service === "boolean" ? service : null,
     scale: typeof scale === "string" && SCALES.includes(scale) ? (scale as ViewerScale) : "fit",
     video: parseVideo(video),
+    files: files === "denied" || files === "not-enforced" ? files : "allowed",
+    plaque: typeof plaque === "boolean" ? plaque : null,
+    interrupted: interrupted === true,
   };
 }
 
@@ -166,6 +177,8 @@ export function describeChannel(channel: ViewerChannel) {
 
 /** Подсказка на кнопках, которые работают только с подключённым ПК и в режиме управления. */
 export const NEEDS_CONTROL = "Доступно, когда компьютер подключён и включено управление";
+export const FILES_DENIED = "Передача файлов запрещена правилами этого клиента";
+export const FILES_NOT_ENFORCED = "Запрет файлов не действует: обновите программу на компьютере клиента";
 export const NEEDS_CONNECTION = "Доступно, когда компьютер подключён";
 const PRIVACY_UNAVAILABLE =
   "Чёрный экран недоступен: нужна новая версия программы на ПК, не работает при подключении «без присмотра»";

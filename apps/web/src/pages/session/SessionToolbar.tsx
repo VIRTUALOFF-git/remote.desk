@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { SessionWindow } from "../../api/types";
 import { billableMinutes, formatClock } from "../../domain/liveSession";
-import { NEEDS_CONTROL, type SessionTools, type ViewerPage } from "../../domain/viewerBridge";
+import { FILES_DENIED, NEEDS_CONTROL, type SessionTools, type ViewerPage } from "../../domain/viewerBridge";
 import { NEEDS_ENGINE } from "../common";
 import { QualityChip } from "./QualityChip";
 import type { Viewer } from "./RemoteScreen";
@@ -168,6 +168,7 @@ export function SessionToolbar(props: SessionToolbarProps) {
   const { data, viewer, adHoc, control, onControl, canControl, tools, elapsedMs, chat, onScripts, onTicket, panelOpen, onPanel, onEnd } = props;
   const { send } = viewer;
   const connected = viewer.state?.phase === "connected";
+  const filesDenied = viewer.state?.files === "denied";
   const openPage = (page: ViewerPage) => send({ command: "page", value: page });
   const panelLabel = panelOpen ? "Скрыть панель справа" : "Показать панель справа";
   return (
@@ -180,7 +181,7 @@ export function SessionToolbar(props: SessionToolbarProps) {
       <KeysMenu viewer={viewer} tools={tools} canControl={canControl} />
       <Divider />
       {!adHoc && <ToolButton icon="chat" label="Чат" pressed={chat.visible} badge={chat.unread} onClick={chat.onToggle} />}
-      <ToolButton icon="files" label="Файлы" iconOnly disabled={!canControl} hint={NEEDS_CONTROL} onClick={() => openPage("files")} />
+      <ToolButton icon="files" label="Файлы" iconOnly disabled={!canControl || filesDenied} hint={filesDenied ? FILES_DENIED : NEEDS_CONTROL} onClick={() => openPage("files")} />
       <ToolButton icon="clipboard" label="Буфер обмена" iconOnly disabled={!canControl} hint={NEEDS_CONTROL} onClick={() => openPage("clipboard")} />
       <ToolButton icon="draw" label="Рисовать на экране" iconOnly pressed={tools.draw.pressed} disabled={tools.draw.disabled} hint={tools.draw.hint} onClick={() => send({ command: "draw", value: tools.draw.enable })} />
       <MoreMenu viewer={viewer} tools={tools} adHoc={adHoc} onScripts={onScripts} />

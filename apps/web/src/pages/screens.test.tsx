@@ -1,8 +1,10 @@
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 import { FIXED_NOW, failingApi, renderWithApi } from "../test/render";
+import { ApiError } from "../api/http";
 import { createMockApi } from "../api/mockApi";
+import type { RemoteApi } from "../api/types";
 import { AuthProvider } from "../auth/AuthContext";
 import { SessionWindowPage } from "./session/SessionWindowPage";
 
@@ -465,5 +467,69 @@ describe("session window: прямое подключение", () => {
     renderSession("/session/730%20118%20442", withWindow({ notice: "Компьютер не привязан. Введите пароль — он показан в программе на компьютере клиента." }));
     expect(await screen.findByRole("status")).toHaveTextContent("Компьютер не привязан. Введите пароль");
     expect(window.sessionStorage.getItem("vo.connect.handoff")).toBeNull();
+  });
+});
+
+describe("плашка у клиента, запрет файлов и «Прервать»", () => {
+  const open = async () => {
+    renderSession("/session/730%20118%20442");
+    await screen.findByRole("heading", { name: /SRV-1C/ });
+  };
+  const line = () => screen.getByLabelText("Состояние соединения");
+
+  it("говорит, видит ли клиент плашку, только когда это известно", async () => {
+    await open();
+    viewerReports({});
+    expect(line()).not.toHaveTextContent(/плашк/);
+    viewerReports({ plaque: true });
+    expect(line()).toHaveTextContent("он видит плашку «Идёт подключение» и может прервать сеанс");
+    viewerReports({ plaque: false });
+    expect(line()).toHaveTextContent("плашки «Идёт подключение» у клиента нет");
+  });
+
+  it("запрет файлов выключает кнопку, буфер обмена работает; на старой программе — пометка", async () => {
+    await open();
+    viewerReports({ files: "denied", plaque: true });
+    expect(screen.getByRole("button", { name: /Файлы/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Файлы/ })).toHaveAttribute("title", expect.stringMatching(/запрещена правилами/));
+    expect(screen.getByRole("button", { name: /Буфер/ })).toBeEnabled();
+    viewerReports({ files: "not-enforced", plaque: false });
+    expect(screen.getByRole("button", { name: /Файлы/ })).toBeEnabled();
+    expect(screen.getByText(/Запрет файлов не действует: обновите программу/)).toBeInTheDocument();
+  });
+
+  const interrupt = async (end: RemoteApi["endSession"]) => {
+    const api = { ...createMockApi(() => FIXED_NOW), endSession: vi.fn(end) };
+    renderSession("/session/730%20118%20442", api);
+    await screen.findByRole("heading", { name: /SRV-1C/ });
+    viewerReports({ phase: "form", message: "Клиент прервал подключение", tone: "error", interrupted: true });
+    return api;
+  };
+
+  it("клиент прервал: сеанс закрывается сам один раз, «Завершить» просто ведёт к сеансам", async () => {
+    const user = userEvent.setup();
+    const api = await interrupt(async () => ({ sessionId: "s", deskState: "queued" }));
+    expect(await screen.findByText(/Сеанс закрыт, время посчитано/)).toBeInTheDocument();
+    expect(api.endSession).toHaveBeenCalledWith(expect.any(String), { note: "Прервано клиентом" });
+    expect(screen.getByRole("button", { name: "Подключиться снова" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Завершить сеанс" }));
+    expect(await screen.findByText("Журнал открыт")).toBeInTheDocument();
+    expect(api.endSession).toHaveBeenCalledTimes(1);
+  });
+
+  it("сервис закрыл первым (409) — тоже закрыт; без заявки — предлагаем привязать", async () => {
+    await interrupt(() => Promise.reject(new ApiError(409, "Сеанс уже закончен")));
+    expect(await screen.findByText(/Сеанс закрыт, время посчитано/)).toBeInTheDocument();
+    cleanup();
+    await interrupt(async () => ({ sessionId: "s", deskState: "none" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("закрыть не удалось — говорим об этом, «Завершить» открывает обычное окно", async () => {
+    const user = userEvent.setup();
+    await interrupt(() => Promise.reject(new ApiError(503, "Сервис недоступен")));
+    expect(await screen.findByText(/закрыть не удалось/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Завершить сеанс" }));
+    expect(screen.getByRole("dialog", { name: /Завершить сеанс с/ })).toBeInTheDocument();
   });
 });

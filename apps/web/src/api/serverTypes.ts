@@ -68,6 +68,8 @@ export interface ServerCmdbItem extends ServerCmdbCard {
 }
 
 export interface ServerDevice {
+  /** Файлы по правилам клиента; у старого сервиса поля нет. */
+  readonly files?: "allowed" | "denied" | "update-program" | "unconfirmed";
   readonly id: string;
   readonly engineId: string;
   readonly name: string;

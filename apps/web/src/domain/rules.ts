@@ -13,6 +13,8 @@ export interface Rules {
   readonly askConsent: boolean;
   readonly serversUnattended: boolean;
   readonly serverTicketRequired: boolean;
+  /** Можно ли передавать файлы (при любом входе). */
+  readonly filesAllowed: boolean;
   /** null — сеансы вне рабочих часов не помечать. */
   readonly workHours: WorkHours | null;
 }
@@ -70,6 +72,7 @@ export function sameRules(a: Rules, b: Rules): boolean {
     a.askConsent === b.askConsent &&
     a.serversUnattended === b.serversUnattended &&
     a.serverTicketRequired === b.serverTicketRequired &&
+    a.filesAllowed === b.filesAllowed &&
     sameHours(a.workHours, b.workHours)
   );
 }
@@ -95,7 +98,7 @@ export function rulesProblem({ workHours }: Rules): string | null {
 
 export function rulesSummary(rules: Rules): string {
   const servers = !rules.serversUnattended ? "серверы закрыты" : rules.serverTicketRequired ? "серверы по заявке" : "серверы открыты";
-  return `${rules.askConsent ? "спрашивать" : "без вопроса"} · ${servers}`;
+  return `${rules.askConsent ? "спрашивать" : "без вопроса"} · ${servers}${rules.filesAllowed === false ? " · без файлов" : ""}`;
 }
 
 /** Клиенты для списка: со своими правилами — выше, дальше по алфавиту. */

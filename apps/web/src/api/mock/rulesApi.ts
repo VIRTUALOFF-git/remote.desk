@@ -18,7 +18,7 @@ export interface MockRules extends RulesApi {
 }
 
 /** В демо серверы открыты: видно подключение без присмотра. */
-const DEMO_RULES: Rules = { askConsent: false, serversUnattended: true, serverTicketRequired: false, workHours: DEFAULT_WORK_HOURS };
+const DEMO_RULES: Rules = { askConsent: false, serversUnattended: true, serverTicketRequired: false, filesAllowed: true, workHours: DEFAULT_WORK_HOURS };
 
 const ALL = ["admin", "senior", "engineer"] as const;
 const DEMO_PERMISSIONS: PermissionTable = {

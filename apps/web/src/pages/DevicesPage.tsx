@@ -77,6 +77,17 @@ function DeviceDetailsTab({ device }: { device: DeviceDetails }) {
       </PanelSection>
       <DeviceCmdbBlock device={device} />
       {device.consent && <DeviceConsentBlock deviceId={device.id} initial={device.consent} />}
+      {device.fileBan === "denied" && <p className="text-[13px] text-ink-muted">Передача файлов запрещена правилами клиента</p>}
+      {device.fileBan === "unconfirmed" && (
+        <p role="status" className="rounded-control bg-amber-50 px-3 py-2 text-[13px] text-amber-900">
+          Передача файлов запрещена правилами, но сервер соединения этого ещё не подтвердил
+        </p>
+      )}
+      {device.fileBan === "update-program" && (
+        <p role="status" className="rounded-control bg-amber-50 px-3 py-2 text-[13px] text-amber-900">
+          Запрет файлов не действует: обновите программу на этом компьютере
+        </p>
+      )}
       <PanelSection title="Открытая заявка">
         {device.ticket ? (
           <div className="rounded-control border border-line px-2.5 py-2 text-[12.5px]">

@@ -30,7 +30,7 @@ interface RulesFormProps {
   readonly onReset?: () => void;
 }
 
-/** Форма правил: согласие, серверы, номер заявки, рабочие часы. Не администратору — только просмотр. */
+/** Форма правил: согласие, серверы, номер заявки, файлы, рабочие часы. Не администратору — только просмотр. */
 export function RulesForm({ title, note, rules, canEdit, dirty, busy, saved, error, onChange, onSave, onReset }: RulesFormProps) {
   const locked = !canEdit || busy;
   const change = (part: Partial<Rules>) => onChange(withRule(rules, part));
@@ -45,7 +45,7 @@ export function RulesForm({ title, note, rules, canEdit, dirty, busy, saved, err
         hint={
           rules.askConsent
             ? "На ПК появится окно «Разрешить / Отклонить», без ответа за 30 секунд — отказ."
-            : "Подключение без пароля проходит сразу; пользователь видит значок на экране."
+            : "Подключение без пароля проходит сразу; пользователь видит плашку «Идёт подключение» и может его прервать."
         }
       >
         <Toggle label="Спрашивать разрешение у пользователя ПК" checked={rules.askConsent} disabled={locked} onChange={(askConsent) => change({ askConsent })} />
@@ -66,6 +66,18 @@ export function RulesForm({ title, note, rules, canEdit, dirty, busy, saved, err
           onChange={(serverTicketRequired) => change({ serverTicketRequired })}
         />
       </Rule>
+      {/* Старый сервис этого правила не знает и сохранить его не сможет. */}
+      {rules.filesAllowed !== undefined && (
+        <Rule
+          hint={
+            rules.filesAllowed
+              ? "Файлы можно отправлять на компьютер клиента и забирать с него."
+              : "Файлы не передаются ни в одну сторону при любом входе, текст в буфере обмена работает. Нужна новая программа на ПК: где она старая, в карточке компьютера будет пометка."
+          }
+        >
+          <Toggle label="Передача файлов" checked={rules.filesAllowed} disabled={locked} onChange={(filesAllowed) => change({ filesAllowed })} />
+        </Rule>
+      )}
       <Rule hint="Подключаться можно в любое время — сеанс только получит пометку в журнале.">
         <Toggle
           label="Помечать сеансы вне рабочих часов"
