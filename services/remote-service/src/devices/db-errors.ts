@@ -1,3 +1,5 @@
+import { ConflictException } from "@nestjs/common";
+
 const UNIQUE_VIOLATION = "23505";
 const DEADLOCK_DETECTED = "40P01";
 
@@ -19,4 +21,16 @@ export function isUniqueViolation(error: unknown): boolean {
 /** Взаимная блокировка: PostgreSQL оборвал одну из транзакций, её можно повторить. */
 export function isDeadlock(error: unknown): boolean {
   return hasPgCode(error, DEADLOCK_DETECTED);
+}
+
+const BUSY = "Компьютер или клиента прямо сейчас меняет кто-то ещё — повторите";
+
+/** Взаимная блокировка — 409 «повторите», а не 500; прочие ошибки — как есть. */
+export async function conflictOnDeadlock<T>(action: () => Promise<T>): Promise<T> {
+  try {
+    return await action();
+  } catch (error) {
+    if (isDeadlock(error)) throw new ConflictException(BUSY);
+    throw error;
+  }
 }

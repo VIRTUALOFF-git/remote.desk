@@ -7,7 +7,7 @@ import { integrationEnabled } from "../desk-integration/integration.service";
 import { appendJournal } from "../journal/journal";
 import { effectiveRules, loadRuleSet, rulesFor } from "../rules/rules.store";
 import { ORGANIZATION_LOCKED, requirePolicies } from "./device-protection";
-import { isUniqueViolation } from "./db-errors";
+import { conflictOnDeadlock, isUniqueViolation } from "./db-errors";
 import { removeOrganization } from "./organization-removal";
 import { type Counts, type GroupView, isProtected, NO_COUNTS, onlineSince, type OrganizationView, toOrganizationView } from "./views";
 
@@ -64,7 +64,14 @@ export class OrganizationsService {
   }
 
   async update(id: string, changes: OrganizationChanges, actor: Actor): Promise<OrganizationView> {
-    const row = await this.db.transaction(async (tx) => {
+    const row = await conflictOnDeadlock(() => this.updateInTx(id, changes, actor));
+    const counts = await this.organizationCounts(id);
+    const rules = await loadRuleSet(this.db);
+    return toOrganizationView(row, counts.get(id) ?? NO_COUNTS, rulesFor(rules, id), rules.own.has(id));
+  }
+
+  private updateInTx(id: string, changes: OrganizationChanges, actor: Actor): Promise<typeof organizations.$inferSelect> {
+    return this.db.transaction(async (tx) => {
       const [current] = await tx.select().from(organizations).where(liveOrganization(id)).for("update").limit(1);
       if (current === undefined) throw new NotFoundException(ORG_NOT_FOUND);
       if (current.source === "service-desk" && (changes.name !== undefined || changes.archived !== undefined)) {
@@ -81,9 +88,6 @@ export class OrganizationsService {
       });
       return updated;
     });
-    const counts = await this.organizationCounts(id);
-    const rules = await loadRuleSet(this.db);
-    return toOrganizationView(row, counts.get(id) ?? NO_COUNTS, rulesFor(rules, id), rules.own.has(id));
   }
 
   /**
@@ -92,6 +96,10 @@ export class OrganizationsService {
    * Клиента со своими правилами или защищёнными ПК удаляет только администратор: иначе это обход правил.
    */
   async remove(id: string, actor: Actor): Promise<{ id: string; devices: number }> {
+    return conflictOnDeadlock(() => this.removeInTx(id, actor));
+  }
+
+  private removeInTx(id: string, actor: Actor): Promise<{ id: string; devices: number }> {
     return this.db.transaction(async (tx) => {
       const [current] = await tx.select().from(organizations).where(liveOrganization(id)).for("update").limit(1);
       if (current === undefined) throw new NotFoundException(ORG_NOT_FOUND);

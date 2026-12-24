@@ -5,7 +5,7 @@ import { CLOCK, type Clock, DB, type Db, type DbOrTx } from "../db/types";
 import { appendJournal } from "../journal/journal";
 import { effectiveRules, loadRuleSet, rulesFor } from "../rules/rules.store";
 import { unlinkDevices } from "./cmdb-links";
-import { isUniqueViolation } from "./db-errors";
+import { conflictOnDeadlock, isUniqueViolation } from "./db-errors";
 import { DEVICE_LOCKED, KIND_LOCKED, requirePolicies, RESTORE_LOCKED } from "./device-protection";
 import type { Actor } from "./organizations.service";
 import { type DeviceView, isProtected, toDeviceView } from "./views";
@@ -120,6 +120,10 @@ export class DevicesService {
   }
 
   async update(id: string, changes: DeviceChanges, actor: Actor): Promise<DeviceView> {
+    return conflictOnDeadlock(() => this.updateInTx(id, changes, actor));
+  }
+
+  private updateInTx(id: string, changes: DeviceChanges, actor: Actor): Promise<DeviceView> {
     return this.db.transaction(async (tx) => {
       // Блокируем строку: «было» в журнале должно совпасть с тем, что меняем.
       const [current] = await tx.select().from(devices).where(liveDevice(id)).for("update").limit(1);
@@ -131,7 +135,8 @@ export class DevicesService {
       if (moved) await this.requireCanLeave(tx, current, DEVICE_LOCKED, actor);
       // Смена организации сбрасывает группу, если новую не указали в том же запросе.
       const groupId = changes.groupId !== undefined ? changes.groupId : moved ? null : current.groupId;
-      if (changes.organizationId !== undefined || changes.groupId !== undefined) {
+      // Место прежнее — клиента не блокируем: простая правка не должна ждать его удаления.
+      if (moved || groupId !== current.groupId) {
         await this.checkPlacement(tx, organizationId, groupId);
       }
 
@@ -168,6 +173,10 @@ export class DevicesService {
 
   /** Удаление: ПК пропадает из списков, сеансы и журнал о нём остаются. */
   async remove(id: string, actor: Actor): Promise<{ id: string }> {
+    return conflictOnDeadlock(() => this.removeInTx(id, actor));
+  }
+
+  private removeInTx(id: string, actor: Actor): Promise<{ id: string }> {
     return this.db.transaction(async (tx) => {
       const [removed] = await tx.select().from(devices).where(liveDevice(id)).for("update").limit(1);
       if (removed === undefined) throw new NotFoundException(DEVICE_NOT_FOUND);
