@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import * as schema from "../src/db/schema";
 import type { Db } from "../src/db/types";
+import { DEFAULT_RULES } from "../src/rules/rules";
 
 // ESM-сборка drizzle-kit/api внутри vitest падает на «Dynamic require of fs»,
 // поэтому берём CommonJS-сборку через require.
@@ -44,5 +45,7 @@ export async function createTestDb(): Promise<TestDb> {
   await applyJournalGuard(db);
   // В боевой базе эту строку создаёт миграция 0005; pushSchema миграции не применяет.
   await db.insert(schema.integrationState).values({ id: 1 });
+  // Общие правила доступа — их создаёт миграция 0010.
+  await db.insert(schema.accessRules).values(DEFAULT_RULES);
   return { db, close: () => client.close() };
 }

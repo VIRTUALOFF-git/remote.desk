@@ -4,3 +4,4 @@ export * from "./devices";
 export * from "./sessions";
 export * from "./integration";
 export * from "./cmdb";
+export * from "./rules";

@@ -30,8 +30,9 @@ export const organizations = pgTable("organizations", {
   name: text("name").notNull(),
   source: organizationSource("source").notNull().default("own"),
   externalId: text("external_id"),
+  /** Не читается и не пишется с миграции 0010: правила — в access_rules. Столбец удалит отдельная миграция. */
   consentMode: consentMode("consent_mode").notNull().default("always"),
-  /** Спрашивать разрешение у пользователя ПК при прямом подключении (без пароля). */
+  /** Как и consent_mode: больше не используется, правила — в access_rules. */
   askConsent: boolean("ask_consent").notNull().default(false),
   archived: boolean("archived").notNull().default(false),
   /** Удалена: скрыта отовсюду, компьютеры ушли в «Неразобранные»; строка нужна истории сеансов. */

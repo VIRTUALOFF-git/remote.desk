@@ -1,10 +1,11 @@
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { sql } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/pglite";
+import { eq, sql } from "drizzle-orm";
+import { drizzle, type PgliteDatabase } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import * as schema from "../src/db/schema";
+import { DEFAULT_RULES } from "../src/rules/rules";
 import { newPglite } from "./db";
 
 // Проверяет сами файлы миграций из drizzle/: они применяются с нуля,
@@ -58,39 +59,85 @@ test("миграции применяются и включают запрет �
     await db.update(schema.devices).set({ cmdbItemId: card.id });
     await expect(db.insert(schema.devices).values({ engineId: "2", name: "ПК 2", cmdbItemId: card.id })).rejects.toThrow();
     await expect(db.select().from(schema.deskCmdbRequests)).resolves.toEqual([]);
+    // 0010: общие правила — ровно одна строка, со значениями из спецификации; у прежних сеансов пометки нет.
+    const rules = await db.select().from(schema.accessRules);
+    expect(rules).toEqual([expect.objectContaining({ organizationId: null, updatedBy: null, ...DEFAULT_RULES })]);
+    await expect(db.insert(schema.accessRules).values(DEFAULT_RULES)).rejects.toThrow();
+    expect(session.outsideHours).toBeNull();
   } finally {
     await client.close();
   }
 });
 
-test("0008: завершённые до связки сеансы получают состояние legacy, идущие — none", async () => {
+/** Применяет миграции до `last` включительно, даёт наполнить базу и докатывает остальные. */
+async function migrateThrough(last: number, fill: (db: PgliteDatabase<typeof schema>) => Promise<void>, check: (db: PgliteDatabase<typeof schema>) => Promise<void>) {
   const client = await newPglite();
   const folder = path.resolve(__dirname, "../drizzle");
-  const before = await mkdtemp(path.join(tmpdir(), "migrations-0007-"));
+  const before = await mkdtemp(path.join(tmpdir(), `migrations-${last}-`));
   try {
-    // Папка миграций «как до 0008»: тот же набор без последней записи журнала.
     await cp(folder, before, { recursive: true });
     const journalPath = path.join(before, "meta/_journal.json");
     const journal = JSON.parse(await readFile(journalPath, "utf8")) as { entries: { idx: number }[] };
-    await writeFile(journalPath, JSON.stringify({ ...journal, entries: journal.entries.filter((e) => e.idx <= 7) }));
+    await writeFile(journalPath, JSON.stringify({ ...journal, entries: journal.entries.filter((e) => e.idx <= last) }));
     const db = drizzle(client, { schema });
     await migrate(db, { migrationsFolder: before });
-    const [engineer] = await db.execute<{ id: string }>(
-      sql`INSERT INTO engineers (login, name, password_hash) VALUES ('old', 'Старый', 'x') RETURNING id`,
-    ).then((r) => r.rows);
-    await db.execute(sql`INSERT INTO remote_sessions (engineer_id, ended_at, bill_minutes) VALUES (${engineer.id}, now(), 15)`);
-    await db.execute(sql`INSERT INTO remote_sessions (engineer_id) VALUES (${engineer.id})`);
-
+    await fill(db);
     await migrate(db, { migrationsFolder: folder });
-    const rows = await db.select().from(schema.remoteSessions);
-    expect(rows.map((r) => [r.endedAt === null ? "идёт" : "закончен", r.deskState]).sort()).toEqual([
-      ["закончен", "legacy"],
-      ["идёт", "none"],
-    ]);
+    await check(db);
   } finally {
     await client.close();
     await rm(before, { recursive: true, force: true });
   }
+}
+
+test("0010: свои правила — только у живых клиентов с прежними настройками, поведение то же", async () => {
+  await migrateThrough(
+    9,
+    async (db) => {
+      await db.execute(sql`INSERT INTO organizations (name, ask_consent, consent_mode, archived, deleted_at) VALUES
+        ('Обычный', false, 'always', false, NULL),
+        ('Спрашивать', true, 'always', false, NULL),
+        ('Серверы', false, 'unattended-servers', false, NULL),
+        ('Архив', true, 'unattended-servers', true, NULL),
+        ('Удалённый', true, 'unattended-servers', false, now())`);
+      await db.execute(sql`INSERT INTO engineers (login, name, password_hash) VALUES ('old', 'Старый', 'x')`);
+      await db.execute(sql`INSERT INTO remote_sessions (engineer_id) SELECT id FROM engineers`);
+    },
+    async (db) => {
+      const own = await db
+        .select({ name: schema.organizations.name, rules: schema.accessRules })
+        .from(schema.accessRules)
+        .innerJoin(schema.organizations, eq(schema.organizations.id, schema.accessRules.organizationId))
+        .orderBy(schema.organizations.name);
+      const { workHours } = DEFAULT_RULES;
+      expect(own.map(({ name, rules: r }) => [name, r.askConsent, r.serversUnattended, r.serverTicketRequired, r.workHours])).toEqual([
+        ["Архив", true, true, false, workHours],
+        ["Серверы", false, true, false, workHours],
+        ["Спрашивать", true, false, false, workHours],
+      ]);
+      expect(await db.select().from(schema.accessRules)).toHaveLength(4);
+      const [session] = await db.select().from(schema.remoteSessions);
+      expect(session.outsideHours).toBeNull();
+    },
+  );
+});
+
+test("0008: завершённые до связки сеансы получают состояние legacy, идущие — none", async () => {
+  await migrateThrough(
+    7,
+    async (db) => {
+      await db.execute(sql`INSERT INTO engineers (login, name, password_hash) VALUES ('old', 'Старый', 'x')`);
+      await db.execute(sql`INSERT INTO remote_sessions (engineer_id, ended_at, bill_minutes) SELECT id, now(), 15 FROM engineers`);
+      await db.execute(sql`INSERT INTO remote_sessions (engineer_id) SELECT id FROM engineers`);
+    },
+    async (db) => {
+      const rows = await db.select().from(schema.remoteSessions);
+      expect(rows.map((r) => [r.endedAt === null ? "идёт" : "закончен", r.deskState]).sort()).toEqual([
+        ["закончен", "legacy"],
+        ["идёт", "none"],
+      ]);
+    },
+  );
 });
 
 test("файлы миграций кончаются переводом строки", async () => {

@@ -69,6 +69,8 @@ export const remoteSessions = pgTable(
     deskError: text("desk_error"),
     /** Списано 240 минут из большего — «проверьте время». */
     billCapped: boolean("bill_capped").notNull().default(false),
+    /** Начат вне рабочих часов — по правилу на момент старта; null — сеанс до миграции 0010. */
+    outsideHours: boolean("outside_hours"),
     /**
      * Текущая попытка отправки в деск (attemptId последнего элемента очереди). Итог от переходника
      * с другим attemptId — по устаревшей попытке, он игнорируется. Наружу не отдаётся.
