@@ -39,21 +39,21 @@
 | `GET /organizations` | — | `Organization[]` | view |
 | `POST /organizations` | `{ name }` | `Organization` (201) | manage-devices |
 | `PATCH /organizations/:id` | `{ name?, archived? }` — согласие и доступ к серверам меняются в правилах (`PUT /rules/…`) | `Organization` | manage-devices |
-| `DELETE /organizations/:id` | — | `{ id, devices }` — сколько ПК ушло в «Неразобранные» | manage-devices |
+| `DELETE /organizations/:id` | — | `{ id, devices }` — сколько ПК ушло в «Неразобранные» | manage-devices; `protected` — manage-policies |
 | `GET /organizations/:id/groups` | — | `Group[]` | view |
 | `GET /organizations/:id/cmdb-items` | — | `{ id, name, cardNo, serialNumber, model, typeName, contactName, linkedDevice: { id, name } \| null }[]` — карточки оборудования клиента из деска (по номеру карточки, без номера — в конце); у своей организации — `[]`; 404 — нет организации | view |
 | `POST /organizations/:id/groups` | `{ name }` | `Group` (201) | manage-devices |
 | `PATCH /groups/:id` | `{ name }` | `Group` | manage-devices |
 | `GET /devices` | `?organizationId=&unassigned=true&q=` | `Device[]` | view |
 | `GET /devices/:id` | — | `Device` | view |
-| `POST /devices` | `{ engineId, name, organizationId, groupId?, kind? }` | `Device` (201); 409 если `engineId` занят | manage-devices |
-| `PATCH /devices/:id` | `{ name?, organizationId?, groupId?, kind?, consentOverride? }` | `Device` | manage-devices; `consentOverride` — manage-policies |
-| `DELETE /devices/:id` | — | `{ id }` | manage-devices |
+| `POST /devices` | `{ engineId, name, organizationId, groupId?, kind? }` | `Device` (201); 409 если `engineId` занят. Возврат удалённого ПК сохраняет `kind: server` и `consentOverride` | manage-devices; вернуть ранее защищённый ПК к другому клиенту — manage-policies |
+| `PATCH /devices/:id` | `{ name?, organizationId?, groupId?, kind?, consentOverride? }` | `Device` | manage-devices; `consentOverride`, `kind` server → workstation, смена `organizationId` у `protected` — manage-policies |
+| `DELETE /devices/:id` | — | `{ id }` | manage-devices; `protected` — manage-policies |
 | `PUT /devices/:id/cmdb` | `{ cmdbItemId: uuid \| null }` | `Device`. Карточка уже у другого ПК — снимается с того (последнее побеждает); 404 — нет ПК или карточки; 409 — ПК не у клиента из деска («Сначала отнесите ПК к клиенту из Service Desk») или карточка другого клиента. Журнал `device.cmdb_linked` / `device.cmdb_unlinked` (`cmdbItemId`; при снятии с другого ПК — `reason: "moved_to_other_device"`, `toDeviceId`) | manage-devices |
 
-- `Organization = { id, name, source: "own"|"service-desk", externalId: string|null, consentMode: "always"|"unattended-servers", askConsent: boolean, archived, devices, online }` — `consentMode` и `askConsent` — действующие правила клиента, свои или общие (`unattended-servers` = `serversUnattended`; `askConsent` — спрашивать разрешение у пользователя ПК при прямом подключении); `externalId` — uuid клиента в Service Desk (только у `source = service-desk`, иначе `null`).
+- `Organization = { id, name, source: "own"|"service-desk", externalId: string|null, consentMode: "always"|"unattended-servers", askConsent: boolean, protected: boolean, archived, devices, online }` — `consentMode` и `askConsent` — действующие правила клиента, свои или общие (`unattended-servers` = `serversUnattended`; `askConsent` — спрашивать разрешение у пользователя ПК при прямом подключении); `externalId` — uuid клиента в Service Desk (только у `source = service-desk`, иначе `null`).
 - `Group = { id, organizationId, name, devices }`
-- `Device = { id, engineId, name, userName, os, agentVersion, kind: "workstation"|"server", organizationId, organizationName, groupId, groupName, source: "agent"|"manual", online, lastSeenAt, consentOverride: "inherit"|"ask"|"skip", askConsent: boolean, cmdb: { id, name, cardNo: number|null, serialNumber: string|null } | null }` — `organizationId: null` значит «Неразобранные»; `askConsent` — вычисленный итог согласия (`ask` → да, `skip` → нет, `inherit` → по действующим правилам клиента; без организации — по общим); `online` = `lastSeenAt` не старше 2 минут. Смена организации сбрасывает группу.
+- `Device = { id, engineId, name, userName, os, agentVersion, kind: "workstation"|"server", organizationId, organizationName, groupId, groupName, source: "agent"|"manual", online, lastSeenAt, consentOverride: "inherit"|"ask"|"skip", askConsent: boolean, protected: boolean, cmdb: { id, name, cardNo: number|null, serialNumber: string|null } | null }` — `organizationId: null` значит «Неразобранные»; `askConsent` — вычисленный итог согласия (`ask` → да, `skip` → нет, `inherit` → по действующим правилам клиента; без организации — по общим); `online` = `lastSeenAt` не старше 2 минут. Смена организации сбрасывает группу. `protected` — ПК клиента защищён правилами (сервер или итог `askConsent`), у организации — есть свои правила или защищённые ПК; `protected: false` у ПК без организации. Отказ — 403 с текстом; сверка с Service Desk не ограничивается.
 - Настройки согласия (`2026-12-16-connect-consent.md`): у ПК журнал `device.consent_changed` с `{ from, to }` — только если значение действительно поменялось; правка одного согласия не пишет `device.updated`. У клиента согласие — в правилах (раздел «Правила и настройки»); записи `organization.consent_changed` остались только в старом журнале.
 - Удаление мягкое (`deleted_at`): запись пропадает из всех списков и отвечает 404, но остаётся в базе — история сеансов сохраняет имена. Удалённый ПК синхронизация не возвращает; `POST /devices` с тем же `engineId` возвращает прежнюю запись (журнал `device.restored`). Удаление организации переносит её ПК в «Неразобранные» без группы и убирает её свои правила. Журнал: `device.deleted`, `organization.deleted`.
 - Привязка ПК к карточке оборудования (`cmdb`) снимается сама, когда ПК перенесли к другому клиенту или в «Неразобранные», удалили ПК или его клиента: журнал `device.cmdb_unlinked` с `reason: device_moved | device_deleted` (при удалении клиента из деска — `by: "service-desk"`).
@@ -85,16 +85,17 @@
 
 | Метод и путь | Тело | Ответ `data` | Право |
 |---|---|---|---|
-| `GET /rules` | — | `{ defaults: Rules, organizations: OrgRules[] }` — неудалённые и неархивные клиенты по имени | view |
-| `PUT /rules/default` | `Rules` целиком | `Rules` | manage-policies |
-| `PUT /rules/organizations/:id` | `Rules` целиком — создаёт или меняет свои | `OrgRules`; 404 — клиента нет или удалён | manage-policies |
-| `DELETE /rules/organizations/:id` | — вернуть общие | `OrgRules`; своих не было — 200 без изменений; 404 — клиента нет | manage-policies |
+| `GET /rules` | — | `{ defaults: Rules, defaultsVersion: uuid, organizations: OrgRules[] }` — неудалённые и неархивные клиенты по имени | view |
+| `PUT /rules/default` | `{ rules: Rules, version: uuid }` | `{ rules, version }` | manage-policies |
+| `PUT /rules/organizations/:id` | `{ rules: Rules, version: uuid \| null }` — создаёт или меняет свои | `OrgRules`; 404 — клиента нет или удалён | manage-policies |
+| `DELETE /rules/organizations/:id?version=` | — вернуть общие | `OrgRules`; своих не было — 200 без изменений; 404 — клиента нет | manage-policies |
 | `GET /rules/permissions` | — | `{ roles: { id, label }[], permissions: { id, label, roles: Role[] }[] }` — из `src/auth/roles.ts` | view |
 | `GET /servers/status` | — | `{ engine: "ok"\|"down"\|"not-configured", devicesOnline, devicesTotal, checkedAt }`; ответ живёт 15 с, адрес и ошибка — только в логе | view |
 
 - `Rules = { askConsent, serversUnattended, serverTicketRequired: boolean, workHours: { days: (1…7)[], from: "ЧЧ:ММ", to: "ЧЧ:ММ" } | null }` — лишних и пропущенных полей быть не должно (400). `days`: 1 — понедельник, не пусто, без повторов; `from` < `to`, `to` — до `24:00`; начало включается, конец нет; время — `Europe/Moscow`. `null` — не помечать.
-- `OrgRules = { id, name, own: boolean, rules: Rules }` — `rules` действующие: свои у клиента, иначе общие. ПК без клиента и разовые подключения — общие.
-- Журнал `rules.updated` (цель `rules`/`default` или `organization`/id) и `rules.reset`: `{ from, to }` — правила целиком, у клиента ещё `name`, у `rules.updated` клиента — `fromOwn` (были ли до этого свои). Сохранение без изменений не пишется.
+- `version` — та, что пришла при чтении (`null`, а в `DELETE` — без параметра: своих правил не было). Разошлась с базой — 409 `code: "rules-changed"` «Правила уже изменил другой администратор», ничего не меняется; сохранение без изменений версию не меняет.
+- `OrgRules = { id, name, own: boolean, version: uuid | null, rules: Rules }` — `rules` действующие: свои у клиента, иначе общие. ПК без клиента и разовые подключения — общие.
+- Журнал `rules.updated` (цель `rules`/`default` или `organization`/id) и `rules.reset`: `{ from, to }` — правила целиком, у клиента ещё `name`, у `rules.updated` клиента — `fromOwn` (были ли до этого свои). Сохранение без изменений не пишется. Свои правила удалённого клиента — в `organization.deleted`, поле `rules`.
 
 ## Связка с Service Desk: итоги сеансов
 
@@ -122,6 +123,6 @@
 ## Консоль
 
 - `httpApi.ts` реализует `RemoteApi` через эти пути и к тестовой реализации не обращается; чего в API нет (стена экранов) — в консоли раздел «скоро».
-- На 409 `ticket-required` консоль показывает окно «Номер заявки» и повторяет подключение с номером.
+- На 409 `ticket-required` консоль показывает окно «Номер заявки» и повторяет подключение с номером; если пароль уже введён — без окна открывает обычный сеанс (`POST /sessions` без `unattended`).
 - Выбор реализации: `VITE_API=mock` — тестовые данные (тесты, разработка); иначе настоящий API.
 - 401 на любом запросе → экран входа `/login`.
