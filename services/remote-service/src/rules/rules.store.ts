@@ -7,6 +7,9 @@ import type { Rules } from "./rules";
 export interface RuleSet {
   readonly defaults: Rules;
   readonly own: ReadonlyMap<string, Rules>;
+  /** Версии строк: общей и своих по id клиента. */
+  readonly defaultsVersion: string;
+  readonly ownVersions: ReadonlyMap<string, string>;
 }
 
 const columns = {
@@ -15,9 +18,10 @@ const columns = {
   serversUnattended: accessRules.serversUnattended,
   serverTicketRequired: accessRules.serverTicketRequired,
   workHours: accessRules.workHours,
+  version: accessRules.version,
 };
 
-type RulesRow = Rules & { readonly organizationId: string | null };
+type RulesRow = Rules & { readonly organizationId: string | null; readonly version: string };
 
 const toRules = ({ askConsent, serversUnattended, serverTicketRequired, workHours }: Rules): Rules => ({
   askConsent,
@@ -30,8 +34,13 @@ function toRuleSet(rows: readonly RulesRow[]): RuleSet {
   const defaults = rows.find((row) => row.organizationId === null);
   // Строку создаёт миграция 0010 и никто не удаляет: без неё нельзя решать, кого пускать.
   if (defaults === undefined) throw new Error("В базе нет общих правил доступа (access_rules)");
-  const own = rows.flatMap((row) => (row.organizationId === null ? [] : [[row.organizationId, toRules(row)] as const]));
-  return { defaults: toRules(defaults), own: new Map(own) };
+  const own = rows.flatMap((row) => (row.organizationId === null ? [] : [{ ...row, id: row.organizationId }]));
+  return {
+    defaults: toRules(defaults),
+    defaultsVersion: defaults.version,
+    own: new Map(own.map((row) => [row.id, toRules(row)])),
+    ownVersions: new Map(own.map((row) => [row.id, row.version])),
+  };
 }
 
 export async function loadRuleSet(db: DbOrTx): Promise<RuleSet> {
@@ -53,7 +62,8 @@ export async function effectiveRules(db: DbOrTx, organizationId: string | null):
   return rulesFor(toRuleSet(rows), organizationId);
 }
 
-/** Убирает свои правила клиента; дальше для него действуют общие. */
-export async function deleteOwnRules(tx: DbOrTx, organizationId: string): Promise<void> {
-  await tx.delete(accessRules).where(eq(accessRules.organizationId, organizationId));
+/** Убирает свои правила клиента (дальше для него действуют общие) и возвращает их; null — своих не было. */
+export async function deleteOwnRules(tx: DbOrTx, organizationId: string): Promise<Rules | null> {
+  const [removed] = await tx.delete(accessRules).where(eq(accessRules.organizationId, organizationId)).returning(columns);
+  return removed === undefined ? null : toRules(removed);
 }

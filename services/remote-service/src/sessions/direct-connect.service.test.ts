@@ -1,10 +1,10 @@
 import { ConflictException, ForbiddenException, HttpException, Logger, NotFoundException } from "@nestjs/common";
 import { desc, eq, isNull } from "drizzle-orm";
 import { createTestDb, type TestDb } from "../../test/db";
-import { addDevice, addEngineer, addOrganization, testClock } from "../../test/fixtures";
+import { addDeskEngineer, addDevice, addEngineer, addOrganization, testClock } from "../../test/fixtures";
 import type { CurrentEngineer } from "../auth/auth.service";
 import { LoginLimiter } from "../auth/login-limiter";
-import { accessRules, devices, directPasses, journal, organizations, remoteSessions } from "../db/schema";
+import { accessRules, deskOutbox, devices, directPasses, journal, organizations, remoteSessions } from "../db/schema";
 import {
   type EnginePass,
   type EnginePassFailure,
@@ -334,6 +334,17 @@ describe("правила клиента", () => {
     const result = await service().connect(senior, device, { ticket: "№ 77" }, null);
     expect(result.session).toMatchObject({ id: plain.id, ticket: "77" });
     expect((await lastJournal()).details).toMatchObject({ reused: true, ticketRecorded: 77 });
+  });
+
+  test("дописанный номер доходит до деска: после завершения итог в очереди с ним", async () => {
+    const deskSenior = await addDeskEngineer(t.db, "senior@example.test", "Старший из деска", "desk-emp-7", "senior");
+    const device = await guardedServer("310000008");
+    const plain = await sessions.start(deskSenior, { deviceId: device }, null);
+    await service().connect(deskSenior, device, { ticket: "78" }, null);
+    const ended = await sessions.end(deskSenior, plain.id, {}, null);
+    expect(ended).toMatchObject({ ticket: "78", deskState: "queued" });
+    const queued = (await t.db.select().from(deskOutbox)).filter((row) => row.payload.sessionId === plain.id);
+    expect(queued).toEqual([expect.objectContaining({ kind: "session.finished", payload: expect.objectContaining({ ticketNumber: 78 }) })]);
   });
 
   test("сеанс с заявкой закрыли, пока выдавался пропуск, — без номера новый сеанс не открывается", async () => {

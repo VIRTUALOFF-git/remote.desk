@@ -25,6 +25,8 @@ export const accessRules = pgTable(
     serverTicketRequired: boolean("server_ticket_required").notNull(),
     /** null — сеансы вне рабочих часов не помечать. */
     workHours: jsonb("work_hours").$type<WorkHours>(),
+    /** Меняется при каждом сохранении: по ней видно, что правила уже изменил другой администратор. */
+    version: uuid("version").notNull().defaultRandom(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     /** null — создано миграцией. */
     updatedBy: uuid("updated_by").references(() => engineers.id),

@@ -53,6 +53,14 @@ const group = await call("POST", `/organizations/${org.id}/groups`, { name: "Б�
 await call("PATCH", `/groups/${group.id}`, { name: "Офис" });
 ok("организация и группа (organizations, device_groups)");
 
+const rules = await call("GET", "/rules");
+if (!rules.defaults || !rules.organizations.some((o) => o.id === org.id && o.own === false)) throw new Error("в правилах нет общих или нового клиента");
+const own = await call("PUT", `/rules/organizations/${org.id}`, { rules: { ...rules.defaults, askConsent: false }, version: null });
+await call("DELETE", `/rules/organizations/${org.id}?version=${own.version}`);
+const servers = await call("GET", "/servers/status");
+if (typeof servers.devicesTotal !== "number") throw new Error("состояние серверов без числа ПК");
+ok(`правила читаются и меняются (access_rules), сервер соединения: ${servers.engine}`);
+
 const device = await call("POST", "/devices", { engineId: `9${Date.now() % 1e8}`, name: "ПК проверки", organizationId: org.id, groupId: group.id });
 await call("PATCH", `/devices/${device.id}`, { organizationId: null });
 const unassigned = await call("GET", "/devices?unassigned=true");

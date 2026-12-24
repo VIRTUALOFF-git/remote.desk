@@ -1,7 +1,7 @@
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { eq, sql } from "drizzle-orm";
+import { eq, isNull, sql } from "drizzle-orm";
 import { drizzle, type PgliteDatabase } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import * as schema from "../src/db/schema";
@@ -118,6 +118,41 @@ test("0010: свои правила — только у живых клиент�
       expect(await db.select().from(schema.accessRules)).toHaveLength(4);
       const [session] = await db.select().from(schema.remoteSessions);
       expect(session.outsideHours).toBeNull();
+    },
+  );
+});
+
+test("откат выпуска: SQL из инструкции сервера переносит действующие правила в прежние столбцы", async () => {
+  const readme = await readFile(path.resolve(__dirname, "../../../engine/public/README.md"), "utf8");
+  const rollback = /### Откат выпуска с правилами по клиентам[\s\S]*?```sql\r?\n([\s\S]*?)```/.exec(readme)?.[1];
+  if (rollback === undefined) throw new Error("в инструкции нет SQL отката");
+  await migrateThrough(10, async () => undefined, async (db) => {
+    const names = ["Общие", "Свои", "Удалённый"];
+    const rows = await db.insert(schema.organizations).values(names.map((name) => ({ name, askConsent: true }))).returning();
+    await db.update(schema.organizations).set({ deletedAt: new Date() }).where(eq(schema.organizations.name, "Удалённый"));
+    await db.insert(schema.accessRules).values({ ...DEFAULT_RULES, organizationId: rows[1].id, askConsent: true });
+    await db.update(schema.accessRules).set({ serversUnattended: true }).where(isNull(schema.accessRules.organizationId));
+    await db.execute(sql.raw(rollback));
+    const after = await db.select().from(schema.organizations).orderBy(schema.organizations.name);
+    expect(after.map((o) => [o.name, o.askConsent, o.consentMode])).toEqual([
+      ["Общие", false, "unattended-servers"],
+      ["Свои", true, "always"],
+      ["Удалённый", true, "always"],
+    ]);
+  });
+});
+
+test("0011: у каждой строки правил своя версия", async () => {
+  await migrateThrough(
+    10,
+    async (db) => {
+      await db.execute(sql`INSERT INTO organizations (name) VALUES ('А'), ('Б')`);
+      await db.execute(sql`INSERT INTO access_rules (organization_id, ask_consent, servers_unattended, server_ticket_required)
+        SELECT id, false, false, false FROM organizations`);
+    },
+    async (db) => {
+      const versions = (await db.select().from(schema.accessRules)).map((row) => row.version);
+      expect(new Set(versions).size).toBe(3);
     },
   );
 });

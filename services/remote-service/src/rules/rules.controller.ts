@@ -1,14 +1,18 @@
-import { Body, Controller, Delete, Get, Inject, Param, Put, Req } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Inject, Param, Put, Query, Req } from "@nestjs/common";
+import { z } from "zod";
 import type { CurrentEngineer as Engineer } from "../auth/auth.service";
 import { type AuthedRequest, CurrentEngineer, Requires } from "../auth/decorators";
 import { permissionTable } from "../auth/roles";
 import { ok, ZodPipe } from "../common/api";
 import { uuidParam } from "../common/query";
 import type { Actor } from "../devices/organizations.service";
-import { type Rules, rulesSchema } from "./rules";
+import { rulesSchema } from "./rules";
 import { RulesService } from "./rules.service";
 
-const rulesPipe = new ZodPipe<Rules>(rulesSchema);
+/** version — та, что пришла при чтении: разошлась с базой — 409, чужая правка не затирается. */
+const defaultsBody = z.object({ rules: rulesSchema, version: uuidParam }).strict();
+const ownBody = z.object({ rules: rulesSchema, version: uuidParam.nullable() }).strict();
+const resetQuery = z.object({ version: uuidParam.optional() });
 const idPipe = new ZodPipe(uuidParam);
 
 const actorOf = (engineer: Engineer, request: AuthedRequest): Actor => ({ engineerId: engineer.id, role: engineer.role, ip: request.ip ?? null });
@@ -33,24 +37,33 @@ export class RulesController {
 
   @Put("default")
   @Requires("manage-policies")
-  async setDefaults(@Body(rulesPipe) body: Rules, @CurrentEngineer() engineer: Engineer, @Req() request: AuthedRequest) {
-    return ok(await this.rules.setDefaults(body, actorOf(engineer, request)));
+  async setDefaults(
+    @Body(new ZodPipe(defaultsBody)) body: z.infer<typeof defaultsBody>,
+    @CurrentEngineer() engineer: Engineer,
+    @Req() request: AuthedRequest,
+  ) {
+    return ok(await this.rules.setDefaults(body.rules, body.version, actorOf(engineer, request)));
   }
 
   @Put("organizations/:id")
   @Requires("manage-policies")
   async setOwn(
     @Param("id", idPipe) id: string,
-    @Body(rulesPipe) body: Rules,
+    @Body(new ZodPipe(ownBody)) body: z.infer<typeof ownBody>,
     @CurrentEngineer() engineer: Engineer,
     @Req() request: AuthedRequest,
   ) {
-    return ok(await this.rules.setOwn(id, body, actorOf(engineer, request)));
+    return ok(await this.rules.setOwn(id, body.rules, body.version, actorOf(engineer, request)));
   }
 
   @Delete("organizations/:id")
   @Requires("manage-policies")
-  async resetOwn(@Param("id", idPipe) id: string, @CurrentEngineer() engineer: Engineer, @Req() request: AuthedRequest) {
-    return ok(await this.rules.resetOwn(id, actorOf(engineer, request)));
+  async resetOwn(
+    @Param("id", idPipe) id: string,
+    @Query(new ZodPipe(resetQuery)) query: z.infer<typeof resetQuery>,
+    @CurrentEngineer() engineer: Engineer,
+    @Req() request: AuthedRequest,
+  ) {
+    return ok(await this.rules.resetOwn(id, query.version ?? null, actorOf(engineer, request)));
   }
 }

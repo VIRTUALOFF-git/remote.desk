@@ -197,6 +197,31 @@ docker compose exec -T postgres pg_restore -U postgres -d remote --clean --if-ex
   --no-owner --role=remote_owner < backups/<файл>.dump
 ```
 
+### Откат выпуска с правилами по клиентам
+
+Прежний выпуск (до «Правил по клиентам») таблицу `access_rules` не читает: согласие и доступ к
+серверам он берёт из старых столбцов клиента. Чтобы правила не изменились молча, перед запуском
+прежней версии остановите сервис (`docker compose stop remote-service`), сделайте копию базы
+и перенесите действующие правила (`docker compose exec -T postgres psql -U postgres -d remote`):
+
+```sql
+UPDATE organizations AS o
+SET ask_consent = r.ask_consent,
+    consent_mode = (CASE WHEN r.servers_unattended THEN 'unattended-servers' ELSE 'always' END)::consent_mode
+FROM access_rules AS r
+WHERE o.deleted_at IS NULL
+  AND r.id = COALESCE(
+    (SELECT own.id FROM access_rules AS own WHERE own.organization_id = o.id),
+    (SELECT shared.id FROM access_rules AS shared WHERE shared.organization_id IS NULL)
+  );
+```
+
+- Номер заявки для серверов и рабочие часы прежний выпуск не знает: серверы таких клиентов будут
+  открыты без номера. Если это недопустимо — замените `r.servers_unattended` на
+  `(r.servers_unattended AND NOT r.server_ticket_required)`.
+- Таблицу `access_rules` не удаляйте. При возврате к новому выпуску она снова начнёт действовать;
+  изменения, сделанные в прежней версии, в неё сами не попадут — внесите их в «Настройках».
+
 ### Проверка на настоящем PostgreSQL
 
 `bash scripts/test-remote-service.sh` с рабочей машины: на сервере в одноразовых

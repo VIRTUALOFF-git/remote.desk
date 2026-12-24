@@ -34,7 +34,7 @@ export async function removeOrganization(
     .set({ organizationId: null, groupId: null })
     .where(live)
     .returning({ id: devices.id });
-  await deleteOwnRules(tx, org.id);
+  const rules = await deleteOwnRules(tx, org.id);
   await tx.update(organizations).set({ deletedAt: now }).where(eq(organizations.id, org.id));
   await appendJournal(tx, {
     engineerId: actor.engineerId,
@@ -45,6 +45,8 @@ export async function removeOrganization(
       name: org.name,
       devices: moved.length,
       deviceIds: moved.map((d) => d.id),
+      // Свои правила клиента: после удаления их больше нигде не видно.
+      ...(rules === null ? {} : { rules }),
       ...(actor.engineerId === null ? { by: "service-desk" } : {}),
     },
     ip: actor.ip,

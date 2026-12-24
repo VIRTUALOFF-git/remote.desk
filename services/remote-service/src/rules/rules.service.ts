@@ -1,4 +1,5 @@
-import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
+import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { accessRules, organizations } from "../db/schema";
 import { CLOCK, type Clock, DB, type Db, type DbOrTx } from "../db/types";
@@ -12,12 +13,26 @@ export interface OrganizationRules {
   readonly name: string;
   /** Свои правила; false — действуют общие. */
   readonly own: boolean;
+  /** Версия своих правил; null — своих нет. */
+  readonly version: string | null;
   /** Действующие правила. */
   readonly rules: Rules;
 }
 
+export interface VersionedRules {
+  readonly rules: Rules;
+  readonly version: string;
+}
+
+/** Правила поменялись с тех пор, как их прочитали: консоль по коду перечитывает их. */
+function requireSameVersion(expected: string | null, actual: string | null): void {
+  if (expected === actual) return;
+  throw new ConflictException({ message: "Правила уже изменил другой администратор", code: "rules-changed" });
+}
+
 export interface RulesOverview {
   readonly defaults: Rules;
+  readonly defaultsVersion: string;
   readonly organizations: readonly OrganizationRules[];
 }
 
@@ -38,18 +53,21 @@ export class RulesService {
       .orderBy(asc(organizations.name));
     return {
       defaults: set.defaults,
-      organizations: rows.map((row) => ({ ...row, own: set.own.has(row.id), rules: rulesFor(set, row.id) })),
+      defaultsVersion: set.defaultsVersion,
+      organizations: rows.map((row) => ({ ...row, own: set.own.has(row.id), version: set.ownVersions.get(row.id) ?? null, rules: rulesFor(set, row.id) })),
     };
   }
 
-  async setDefaults(rules: Rules, actor: Actor): Promise<Rules> {
+  async setDefaults(rules: Rules, version: string, actor: Actor): Promise<VersionedRules> {
     return this.db.transaction(async (tx) => {
       const shared = isNull(accessRules.organizationId);
       // Блокируем строку: «было» в журнале должно совпасть с тем, что меняем.
       await tx.select({ id: accessRules.id }).from(accessRules).where(shared).for("update");
-      const { defaults } = await loadRuleSet(tx);
-      if (sameRules(defaults, rules)) return defaults;
-      await tx.update(accessRules).set(this.values(rules, actor)).where(shared);
+      const { defaults, defaultsVersion } = await loadRuleSet(tx);
+      requireSameVersion(version, defaultsVersion);
+      if (sameRules(defaults, rules)) return { rules: defaults, version };
+      const values = this.values(rules, actor);
+      await tx.update(accessRules).set(values).where(shared);
       await appendJournal(tx, {
         engineerId: actor.engineerId,
         action: "rules.updated",
@@ -58,17 +76,18 @@ export class RulesService {
         details: { from: defaults, to: rules },
         ip: actor.ip,
       });
-      return rules;
+      return { rules, version: values.version };
     });
   }
 
-  async setOwn(organizationId: string, rules: Rules, actor: Actor): Promise<OrganizationRules> {
+  /** version — какие свои правила видел администратор; null — своих ещё не было. */
+  async setOwn(organizationId: string, rules: Rules, version: string | null, actor: Actor): Promise<OrganizationRules> {
     return this.db.transaction(async (tx) => {
       const { id, name } = await this.lockOrganization(tx, organizationId);
       const set = await loadRuleSet(tx);
       const own = set.own.get(id);
-      const saved = { id, name, own: true, rules };
-      if (own !== undefined && sameRules(own, rules)) return saved;
+      requireSameVersion(version, set.ownVersions.get(id) ?? null);
+      if (own !== undefined && sameRules(own, rules)) return { id, name, own: true, version, rules };
       const values = this.values(rules, actor);
       if (own === undefined) await tx.insert(accessRules).values({ ...values, organizationId: id });
       else await tx.update(accessRules).set(values).where(eq(accessRules.organizationId, id));
@@ -81,17 +100,18 @@ export class RulesService {
         details: { name, fromOwn: own !== undefined, from: rulesFor(set, id), to: rules },
         ip: actor.ip,
       });
-      return saved;
+      return { id, name, own: true, version: values.version, rules };
     });
   }
 
   /** Вернуть клиенту общие правила; своих не было — без изменений и без записи. */
-  async resetOwn(organizationId: string, actor: Actor): Promise<OrganizationRules> {
+  async resetOwn(organizationId: string, version: string | null, actor: Actor): Promise<OrganizationRules> {
     return this.db.transaction(async (tx) => {
       const { id, name } = await this.lockOrganization(tx, organizationId);
-      const { defaults, own } = await loadRuleSet(tx);
+      const { defaults, own, ownVersions } = await loadRuleSet(tx);
       const current = own.get(id);
       if (current !== undefined) {
+        requireSameVersion(version, ownVersions.get(id) ?? null);
         await deleteOwnRules(tx, id);
         await appendJournal(tx, {
           engineerId: actor.engineerId,
@@ -102,12 +122,12 @@ export class RulesService {
           ip: actor.ip,
         });
       }
-      return { id, name, own: false, rules: defaults };
+      return { id, name, own: false, version: null, rules: defaults };
     });
   }
 
   private values(rules: Rules, actor: Actor) {
-    return { ...rules, updatedAt: this.clock.now(), updatedBy: actor.engineerId };
+    return { ...rules, version: randomUUID(), updatedAt: this.clock.now(), updatedBy: actor.engineerId };
   }
 
   /** Блокировка клиента: два сохранения подряд и удаление клиента идут по очереди. */
