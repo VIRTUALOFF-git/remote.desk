@@ -61,7 +61,7 @@ export const MAIN_NAV: readonly NavItem[] = [
   { path: "/devices", label: "Устройства", icon: Monitor },
   { path: "/unassigned", label: "Неразобранные", icon: Inbox, showsUnassigned: true },
   { path: "/sessions", label: "Сеансы", icon: History },
-  { path: "/wall", label: "Стена экранов", icon: MonitorPlay },
+  { path: "/wall", label: "Стена экранов", icon: MonitorPlay, soon: true },
   { path: "/organizations", label: "Организации", icon: Building2 },
 ];
 

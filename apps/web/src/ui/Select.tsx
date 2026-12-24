@@ -15,6 +15,7 @@ interface SelectProps {
   readonly tone?: "light" | "dark";
   /** Свой текст на кнопке вместо «подпись: значение». */
   readonly buttonText?: string;
+  readonly disabled?: boolean;
 }
 
 const TONES = {
@@ -23,7 +24,7 @@ const TONES = {
 };
 
 /** Единая выпадашка консоли (не системный select): кнопка + список, Esc и стрелки работают. */
-export function Select({ label, value, options, onChange, className = "", tone = "light", buttonText }: SelectProps) {
+export function Select({ label, value, options, onChange, className = "", tone = "light", buttonText, disabled }: SelectProps) {
   const [open, setOpen] = useState(false);
   const [cursor, setCursor] = useState(0);
   const root = useRef<HTMLDivElement>(null);
@@ -39,6 +40,11 @@ export function Select({ label, value, options, onChange, className = "", tone =
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
   }, [open]);
+
+  // Длинный список (время): выбранный стрелками пункт остаётся на виду.
+  useEffect(() => {
+    if (open) document.getElementById(`${listId}-${cursor}`)?.scrollIntoView?.({ block: "nearest" });
+  }, [open, cursor, listId]);
 
   const choose = (option: Option) => {
     onChange(option.value);
@@ -75,6 +81,7 @@ export function Select({ label, value, options, onChange, className = "", tone =
     <div ref={root} className={`relative ${className}`} onKeyDown={onKey}>
       <button
         type="button"
+        disabled={disabled}
         aria-label={buttonText === undefined ? undefined : `${label}: ${buttonText}`}
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -83,7 +90,7 @@ export function Select({ label, value, options, onChange, className = "", tone =
         onBlur={(event) => {
           if (!root.current?.contains(event.relatedTarget as Node | null)) setOpen(false);
         }}
-        className={`inline-flex min-h-9 w-full items-center gap-2 rounded-control border px-3 text-[13px] font-semibold ${styles.button}`}
+        className={`inline-flex min-h-9 w-full items-center gap-2 rounded-control border px-3 text-[13px] font-semibold disabled:cursor-not-allowed disabled:opacity-60 ${styles.button}`}
         onClick={() => (open ? setOpen(false) : openList())}
       >
         <span className="truncate">

@@ -24,14 +24,26 @@ export function Button({ variant = "secondary", className = "", type = "button",
   );
 }
 
+interface ChipToggleProps {
+  readonly pressed: boolean;
+  readonly onToggle: () => void;
+  readonly children: string;
+  /** Полное имя для диктора, если на кнопке сокращение («Пн»). */
+  readonly label?: string;
+  readonly disabled?: boolean;
+}
+
 /** Кнопка-фильтр «Только в сети»: нажата — в цвете акцента. */
-export function ChipToggle({ pressed, onToggle, children }: { pressed: boolean; onToggle: () => void; children: string }) {
+export function ChipToggle({ pressed, onToggle, children, label, disabled }: ChipToggleProps) {
   return (
     <button
       type="button"
       aria-pressed={pressed}
+      aria-label={label}
+      title={label}
+      disabled={disabled}
       onClick={onToggle}
-      className={`inline-flex min-h-8 items-center rounded-full border px-3 text-[13px] font-medium ${
+      className={`inline-flex min-h-8 items-center rounded-full border px-3 text-[13px] font-medium disabled:cursor-not-allowed disabled:opacity-60 ${
         pressed ? "border-brand/50 bg-brand-soft text-brand-darker" : "border-line bg-white text-ink hover:bg-page"
       }`}
     >

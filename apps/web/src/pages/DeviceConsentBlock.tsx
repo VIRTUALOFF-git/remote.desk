@@ -4,7 +4,7 @@ import { useOptionalAuth } from "../auth/AuthContext";
 import { isAdmin } from "../domain/auth";
 import { CONSENT_OVERRIDE_LABELS, CONSENT_OVERRIDES, consentSummary, type DeviceConsent, isConsentOverride } from "../domain/consent";
 import { Select } from "../ui/Select";
-import { ADMIN_ONLY } from "./settings/ConsentCard";
+import { ADMIN_ONLY } from "./common";
 
 const TITLE = "Разрешение пользователя ПК";
 const OPTIONS = CONSENT_OVERRIDES.map((value) => ({ value, label: CONSENT_OVERRIDE_LABELS[value] }));

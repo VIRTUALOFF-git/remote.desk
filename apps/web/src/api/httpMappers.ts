@@ -1,4 +1,4 @@
-import type { DeviceConsent, OrgConsent } from "../domain/consent";
+import type { DeviceConsent } from "../domain/consent";
 /**
  * Перевод ответов remote-service в типы, которые показывают экраны консоли.
  * Здесь только чистые функции: без запросов, время передаётся снаружи.
@@ -57,15 +57,11 @@ function durationMin(session: ServerSession, now: number): number {
   return Math.max(0, Math.round((end - time(session.startedAt)) / MINUTE));
 }
 
-/** Карточка устройства: адреса, маршрута и связи с Service Desk сервис пока не знает. */
 export function consentOf(device: Pick<ServerDevice, "consentOverride" | "askConsent">): DeviceConsent {
   return { override: device.consentOverride, ask: device.askConsent };
 }
 
-export function toOrgConsent({ id, name, askConsent }: ServerOrganization): OrgConsent {
-  return { id, name, askConsent };
-}
-
+/** Карточка устройства: адреса, маршрута и связи с Service Desk сервис пока не знает. */
 export function toDetails(device: ServerDevice, organization: ServerOrganization | undefined, recent: readonly ServerSession[], busy: boolean, now: number): DeviceDetails {
   return {
     ...toDevice(device, organization, busy),

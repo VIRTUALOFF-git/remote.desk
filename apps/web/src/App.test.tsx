@@ -72,10 +72,10 @@ describe("console shell", () => {
     await screen.findByRole("button", { name: /Найти компьютер/ });
     await user.keyboard("{Control>}k{/Control}");
     const dialog = screen.getByRole("dialog", { name: "Быстрый поиск" });
-    await user.type(within(dialog).getByRole("combobox"), "стена");
-    await user.click(within(dialog).getByRole("option", { name: /Стена экранов/ }));
+    await user.type(within(dialog).getByRole("combobox"), "сеансы");
+    await user.click(within(dialog).getByRole("option", { name: /Сеансы/ }));
     expect(screen.queryByRole("dialog", { name: "Быстрый поиск" })).not.toBeInTheDocument();
-    expect(await screen.findByRole("group", { name: "Размер плиток" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Сеансы" })).toBeInTheDocument();
   });
 
   it("moves through results with arrows and closes with Esc", async () => {

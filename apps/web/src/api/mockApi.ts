@@ -2,12 +2,11 @@ import { sameEngineId } from "../domain/engineId";
 import { boundLocally, type TicketTarget } from "../domain/sessions";
 import { secureRandom } from "../domain/random";
 import { ApiError } from "./http";
-import type { DeviceDetails, DeviceEdit, RemoteApi, SecurityOption } from "./types";
+import type { DeviceDetails, DeviceEdit, RemoteApi } from "./types";
 import { overviewAt, recordingFor, sessionWindowFor, sessionsAt } from "./mock/activity";
-import { INITIAL_SECURITY, settingsWith, wallDevice, wallFor } from "./mock/admin";
-import { GUEST, MINUTE, ORGS, devicesAt, toDevice } from "./mock/devices";
-import { createMockConsent } from "./mock/consentApi";
+import { GUEST, MINUTE, devicesAt, toDevice } from "./mock/devices";
 import { createMockDirectory } from "./mock/directoryApi";
+import { createMockRules } from "./mock/rulesApi";
 import { SEED_ORGS } from "./mock/directory";
 import { MOCK_CMDB, MOCK_CMDB_LINKS, MOCK_SERVICE_DEVICES } from "./mock/cmdb";
 
@@ -38,12 +37,27 @@ export function createMockApi(clock: () => number = Date.now, { signedIn = true 
     const target = bound.get(s.id);
     return target ? boundLocally(s, target) : s;
   });
-  let security: readonly SecurityOption[] = INITIAL_SECURITY;
   /** Правки и удаления ПК в тестовой реализации — в памяти. */
   let removed: ReadonlySet<string> = new Set();
   let edits: ReadonlyMap<string, DeviceEdit> = new Map();
   /** Привязки ПК к карточкам оборудования: ID ПК → id карточки. */
   let cmdbLinks: ReadonlyMap<string, string> = new Map(MOCK_CMDB_LINKS);
+
+  const directory = createMockDirectory(clock, signedIn);
+  // Согласие есть только у ПК клиентов (в тестовых данных — у всех ПК с агентом).
+  const { consentFor, rulesFor, ...rulesApi } = createMockRules(directory.listOrganizations, (id) => devicesAt(clock()).find((d) => d.id === id)?.org);
+
+  /** Режим доступа к серверу — по действующим правилам клиента, как в сервисе. */
+  const withAccess = (device: DeviceDetails): DeviceDetails => {
+    if (device.access === "view-only") return device;
+    return { ...device, access: device.kind === "server" && rulesFor(device.org).serversUnattended ? "unattended" : "consent" };
+  };
+  /** К серверу по правилу клиента — только с номером заявки. */
+  const requireTicket = (device: DeviceDetails, ticket: string | number | undefined): void => {
+    const { serversUnattended, serverTicketRequired } = rulesFor(device.org);
+    if (device.kind !== "server" || !serversUnattended || !serverTicketRequired || ticket) return;
+    throw new ApiError(409, "К серверам этого клиента подключаются только с номером заявки", "ticket-required");
+  };
 
   const withCmdb = (device: DeviceDetails): DeviceDetails => {
     // Карточка чужого клиента (ПК перенесли) не показывается — как сервис снимает такую привязку.
@@ -62,20 +76,15 @@ export function createMockApi(clock: () => number = Date.now, { signedIn = true 
     const org = SEED_ORGS.find((o) => o.id === edit.organizationId);
     return withCmdb({ ...base, name: edit.name, kind: edit.kind, organizationId: org?.id, org: org?.name ?? "Неразобранные" });
   };
-  const devicesNow = (): DeviceDetails[] => devicesAt(clock()).filter((d) => !removed.has(d.id)).map(withEdit);
+  const devicesNow = (): DeviceDetails[] => devicesAt(clock()).filter((d) => !removed.has(d.id)).map(withEdit).map(withAccess);
 
   const findDevice = (id: string): DeviceDetails => {
-    const found = devicesNow().find((d) => d.id === id) ?? (id === GUEST.id ? GUEST : wallDevice(id));
+    const found = devicesNow().find((d) => d.id === id) ?? (id === GUEST.id ? GUEST : undefined);
     if (!found) throw new ApiError(404, "Компьютер не найден");
     return found;
   };
-  // Правило согласия есть только у ПК клиентов (в тестовых данных — у всех ПК с агентом).
-  const consent = createMockConsent((id) => devicesAt(clock()).find((d) => d.id === id)?.org);
-  const { consentFor, ...consentApi } = consent;
   const withConsent = (device: DeviceDetails): DeviceDetails =>
     devicesAt(clock()).some((d) => d.id === device.id) ? { ...device, consent: consentFor(device.id, device.org) } : device;
-
-  const directory = createMockDirectory(clock, signedIn);
 
   return {
     ...directory,
@@ -119,7 +128,7 @@ export function createMockApi(clock: () => number = Date.now, { signedIn = true 
       cmdbLinks = new Map([...rest, [deviceId, cmdbItemId]]);
     },
     findDeviceById: async (serviceId) => MOCK_SERVICE_DEVICES.get(serviceId.toLowerCase()) ?? null,
-    ...consentApi,
+    ...rulesApi,
     getDevice: async (id) => withConsent(findDevice(id)),
     listSessions: async () => sessionsNow(),
     getRecording: async (sessionId) => {
@@ -132,7 +141,9 @@ export function createMockApi(clock: () => number = Date.now, { signedIn = true 
       bound = new Map([...bound, [sessionId, target]]);
     },
     getSessionWindow: async (deviceId, options) => {
-      const window = sessionWindowFor(findDevice(deviceId), clock());
+      const device = findDevice(deviceId);
+      if (options?.requestPass !== false) requireTicket(device, options?.ticket);
+      const window = sessionWindowFor(device, clock());
       // Сеанс из заявки деска: номер берём из адреса, описание придёт из деска.
       return options?.ticket && !window.ticket
         ? { ...window, ticket: { id: String(options.ticket), title: "Заявка из Service Desk", checklist: [] } }
@@ -145,20 +156,16 @@ export function createMockApi(clock: () => number = Date.now, { signedIn = true 
     },
     // В тестовых данных все ПК с агентом привязаны; id устройства в «сервисе» — его ID с пробелами.
     findLinkedDevice: async (engineId) => devicesAt(clock()).find((d) => sameEngineId(d.id, engineId))?.id ?? null,
-    connectDirect: async (deviceId) => {
-      const device = devicesAt(clock()).find((d) => d.id === deviceId);
+    connectDirect: async (deviceId, options) => {
+      const device = devicesNow().find((d) => d.id === deviceId);
       if (!device) throw new ApiError(404, "Компьютер не найден");
       if (!device.online) throw new ApiError(409, "Компьютер не в сети");
+      requireTicket(device, options?.ticket);
       return { engineId: device.id.replace(/\s+/g, ""), pass: mockPass(), expiresAt: clock() + PASS_TTL_MS, sessionId: `direct-${device.id}`, consentRequired: consentFor(device.id, device.org).ask };
     },
-    getWall: async (org = ORGS.clinic) => wallFor(org, devicesAt(clock())),
-    getSettings: async () => settingsWith(security),
-    setSecurityOption: async (id, enabled) => {
-      const current = security.find((option) => option.id === id);
-      if (!current) throw new Error("Настройка не найдена");
-      const updated = { ...current, enabled };
-      security = security.map((option) => (option.id === id ? updated : option));
-      return updated;
+    getServerStatus: async () => {
+      const list = devicesNow();
+      return { engine: "ok", devicesOnline: list.filter((d) => d.online).length, devicesTotal: list.length, checkedAt: clock() };
     },
   };
 }

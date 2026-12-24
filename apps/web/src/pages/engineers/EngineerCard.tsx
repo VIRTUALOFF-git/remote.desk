@@ -1,5 +1,6 @@
 import { Check, Minus, UserRound } from "lucide-react";
 import { useState } from "react";
+import { useLoad } from "../../api/ApiContext";
 import { ROLE_LABELS, type Engineer, type LiveSession, type Role } from "../../api/types";
 import { ROLE_HINTS, engineerStats, roleRights } from "../../domain/roles";
 import { formatDuration, whenLabel, type SessionRecord } from "../../domain/sessions";
@@ -9,6 +10,7 @@ import { DeskBadge, DeskManaged } from "../../ui/DeskMark";
 import { ErrorText } from "../../ui/Field";
 import { PANEL_SLOT, PanelSection, QuickPanel } from "../../ui/QuickPanel";
 import { Select } from "../../ui/Select";
+import { StateView } from "../../ui/StateView";
 import { ROLE_OPTIONS } from "./EngineerModals";
 import type { EngineerChanges } from "./useEngineerChange";
 
@@ -34,6 +36,7 @@ interface EngineerCardProps {
 /** Мини-карточка инженера: что ему разрешает роль, цифры за месяц и последние сеансы. */
 export function EngineerCard({ engineer, isSelf, sessions, live, now, changes, onClose, onPassword }: EngineerCardProps) {
   const [tab, setTab] = useState<EngineerTab>("rights");
+  const permissions = useLoad((api) => api.getPermissions());
   const stats = engineerStats(engineer.name, sessions, now);
   const fromDesk = engineer.source === "service-desk";
   return (
@@ -99,14 +102,18 @@ export function EngineerCard({ engineer, isSelf, sessions, live, now, changes, o
               <p className="text-xs text-ink-muted">{ROLE_HINTS[engineer.role]}</p>
             </PanelSection>
             <PanelSection title="Что разрешено">
-              <ul aria-label="Права роли" className="flex flex-col gap-1">
-                {roleRights(engineer.role).map((right) => (
-                  <li key={right.id} className={`flex items-center gap-2 text-[13px] ${right.allowed ? "" : "text-ink-muted"}`}>
-                    {right.allowed ? <Check size={15} className="text-brand" aria-label="можно" /> : <Minus size={15} aria-label="нельзя" />}
-                    {right.label}
-                  </li>
-                ))}
-              </ul>
+              <StateView state={permissions}>
+                {(table) => (
+                  <ul aria-label="Права роли" className="flex flex-col gap-1">
+                    {roleRights(table, engineer.role).map((right) => (
+                      <li key={right.id} className={`flex items-center gap-2 text-[13px] ${right.allowed ? "" : "text-ink-muted"}`}>
+                        {right.allowed ? <Check size={15} className="text-brand" aria-label="можно" /> : <Minus size={15} aria-label="нельзя" />}
+                        {right.label}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </StateView>
               <p className="text-xs text-ink-muted">Права задаёт роль. Ограничить доступ к отдельным клиентам можно будет вместе с сервисом.</p>
             </PanelSection>
             <ErrorText>{changes.error}</ErrorText>

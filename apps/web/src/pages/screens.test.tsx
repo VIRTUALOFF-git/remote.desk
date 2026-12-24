@@ -1,4 +1,3 @@
-import { App } from "../App";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
@@ -6,7 +5,6 @@ import { FIXED_NOW, failingApi, renderWithApi } from "../test/render";
 import { createMockApi } from "../api/mockApi";
 import { AuthProvider } from "../auth/AuthContext";
 import { SessionWindowPage } from "./session/SessionWindowPage";
-import { WallPage } from "./WallPage";
 
 function renderSession(route: string, api = createMockApi(() => FIXED_NOW)) {
   return renderWithApi(
@@ -467,77 +465,5 @@ describe("session window: прямое подключение", () => {
     renderSession("/session/730%20118%20442", withWindow({ notice: "Компьютер не привязан. Введите пароль — он показан в программе на компьютере клиента." }));
     expect(await screen.findByRole("status")).toHaveTextContent("Компьютер не привязан. Введите пароль");
     expect(window.sessionStorage.getItem("vo.connect.handoff")).toBeNull();
-  });
-});
-
-describe("wall", () => {
-  it("changes the tile size", async () => {
-    const user = userEvent.setup();
-    renderWithApi(<WallPage />);
-    const sizes = await screen.findByRole("group", { name: "Размер плиток" });
-    expect(within(sizes).getByRole("button", { name: "Средне" })).toHaveAttribute("aria-pressed", "true");
-    await user.click(within(sizes).getByRole("button", { name: "Крупно" }));
-    expect(within(sizes).getByRole("button", { name: "Крупно" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("tabpanel").firstElementChild).toHaveStyle({ gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))" });
-  });
-
-  it("shows tiles, selects them and switches to the problem group", async () => {
-    const user = userEvent.setup();
-    renderWithApi(<WallPage />);
-    expect(await screen.findByRole("heading", { name: /Стена экранов/ })).toBeInTheDocument();
-    const boxes = screen.getAllByRole("checkbox");
-    await user.click(boxes[0]);
-    expect(screen.getByText("Выбрано: 1")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Снять отметки" }));
-    expect(screen.getByText("Выбрано: 0")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Отметить все" }));
-    expect(screen.getByText(`Выбрано: ${boxes.length}`)).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: "Проблемные" }));
-    expect(screen.getByText("Выбрано: 0")).toBeInTheDocument();
-    expect(screen.getAllByRole("checkbox").length).toBeLessThan(boxes.length);
-  });
-
-  it("switches the organization", async () => {
-    const user = userEvent.setup();
-    renderWithApi(<WallPage />);
-    await screen.findByRole("heading", { name: /Стена экранов/ });
-    await user.click(screen.getByRole("button", { name: /^Организация:/ }));
-    await user.click(screen.getByRole("option", { name: "Тест-Маркет" }));
-    expect(await screen.findByRole("heading", { name: "Стена экранов · Тест-Маркет" })).toBeInTheDocument();
-  });
-});
-
-describe("settings", () => {
-  it("shows policies, roles, installers and servers on their tabs", async () => {
-    const user = userEvent.setup();
-    renderWithApi(<App />, { route: "/settings/servers" });
-    expect(await screen.findByRole("tab", { name: "Серверы" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByText(/% напрямую/)).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: "Правила по клиентам" }));
-    expect(screen.getByRole("heading", { name: "Правила по клиентам" })).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: "Права и безопасность" }));
-    expect(screen.getByText("Права сотрудников")).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: "Установщики" }));
-    expect(screen.getByText(/msiexec/)).toBeInTheDocument();
-  });
-
-  it("saves a security switch", async () => {
-    const user = userEvent.setup();
-    renderWithApi(<App />, { route: "/settings/roles" });
-    const switches = await screen.findAllByRole("switch");
-    const before = switches[0].getAttribute("aria-checked");
-    await user.click(switches[0]);
-    expect(await screen.findAllByRole("switch")).not.toHaveLength(0);
-    expect(screen.getAllByRole("switch")[0].getAttribute("aria-checked")).not.toBe(before);
-  });
-
-  it("keeps the switch and explains when saving fails", async () => {
-    const user = userEvent.setup();
-    renderWithApi(<App />, { route: "/settings/roles", api: failingApi("setSecurityOption", "нет прав") });
-    const switches = await screen.findAllByRole("switch");
-    const before = switches[0].getAttribute("aria-checked");
-    await user.click(switches[0]);
-    expect(await screen.findByRole("alert")).toHaveTextContent("нет прав");
-    expect(screen.getAllByRole("switch")[0].getAttribute("aria-checked")).toBe(before);
   });
 });

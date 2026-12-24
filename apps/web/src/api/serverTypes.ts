@@ -36,8 +36,8 @@ export interface ServerOrganization {
   readonly source: "own" | "service-desk";
   /** uuid клиента в Service Desk (только у клиентов из деска), иначе null. */
   readonly externalId: string | null;
+  /** Действующие правила клиента — свои или общие: серверы без присмотра и согласие. */
   readonly consentMode: "always" | "unattended-servers";
-  /** Спрашивать разрешение у пользователя ПК при прямом подключении. */
   readonly askConsent: boolean;
   readonly archived: boolean;
   readonly devices: number;
@@ -105,6 +105,14 @@ export interface ServerSession {
   readonly billCapped: boolean;
   /** Начат вне рабочих часов по правилам клиента; null — сеанс до правил, у старого сервиса поля нет. */
   readonly outsideHours?: boolean | null;
+}
+
+/** `GET /servers/status`. */
+export interface ServerStatusReply {
+  readonly engine: "ok" | "down" | "not-configured";
+  readonly devicesOnline: number;
+  readonly devicesTotal: number;
+  readonly checkedAt: string;
 }
 
 /** Ответ POST /devices/:id/connect: служебный пропуск и открытый вместе с ним сеанс. */

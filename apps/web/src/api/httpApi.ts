@@ -1,11 +1,12 @@
 /**
  * Настоящая реализация RemoteApi поверх remote-service
  * (договор: docs/specs/2026-12-14-remote-service-api.md).
- * Чего в сервисе пока нет — стена экранов и настройки — берётся из тестовой реализации.
+ * Тестовой реализацией не пользуется: чего в сервисе нет, того в боевой консоли нет.
  */
 import { deskLoginLink } from "../domain/auth";
 import { describeDirectFailure, isLinkedDevice } from "../domain/directConnect";
 import { formatEngineId, normalizeEngineId, sameEngineId } from "../domain/engineId";
+import type { OrgRules, Rules, RulesOverview } from "../domain/rules";
 import { ApiError, createHttp, type HttpOptions } from "./http";
 import {
   buildOverview,
@@ -17,12 +18,10 @@ import {
   toDevice,
   toEngineer,
   toJournalRecord,
-  toOrgConsent,
   toProfile,
   toSessionRecord,
   toUnassigned,
 } from "./httpMappers";
-import { createMockApi } from "./mockApi";
 import type {
   ServerActiveCode,
   ServerAuthOptions,
@@ -37,9 +36,10 @@ import type {
   ServerJournalEntry,
   ServerOrganization,
   ServerSession,
+  ServerStatusReply,
 } from "./serverTypes";
 import type { ServerQuickCodeStatus, ServerQuickPass } from "./serverTypes";
-import type { DirectConnectOptions, DirectPass, QuickCodeStatus, RemoteApi, Role, SessionWindow } from "./types";
+import type { DirectConnectOptions, DirectPass, PermissionTable, QuickCodeStatus, RemoteApi, Role, SessionWindow } from "./types";
 
 export interface HttpApiOptions extends HttpOptions {
   readonly clock?: () => number;
@@ -99,7 +99,6 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
       options.onUnauthorized?.();
     },
   });
-  const fallback = createMockApi(clock);
   /** Окно, которое уже открывается: повторный запрос не заводит второй сеанс. */
   const opening = new Map<string, Promise<SessionWindow>>();
 
@@ -259,9 +258,15 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
       await http.post(`/sessions/${seg(sessionId)}/ticket`, target);
     },
 
-    getWall: (org) => fallback.getWall(org),
-    getSettings: () => fallback.getSettings(),
-    setSecurityOption: (id, enabled) => fallback.setSecurityOption(id, enabled),
+    getRules: () => http.get<RulesOverview>("/rules"),
+    setDefaultRules: (rules) => http.put<Rules>("/rules/default", rules),
+    setOrganizationRules: (organizationId, rules) => http.put<OrgRules>(`/rules/organizations/${seg(organizationId)}`, rules),
+    resetOrganizationRules: (organizationId) => http.delete<OrgRules>(`/rules/organizations/${seg(organizationId)}`),
+    getPermissions: () => http.get<PermissionTable>("/rules/permissions"),
+    getServerStatus: async () => {
+      const { checkedAt, ...status } = await http.get<ServerStatusReply>("/servers/status");
+      return { ...status, checkedAt: Date.parse(checkedAt) };
+    },
 
     login: async (login, password) => toProfile(await http.post<ServerEngineer>("/auth/login", { login, password })),
     getAuthOptions: async () => {
@@ -302,9 +307,6 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
     },
     deleteOrganization: async (id) => (await http.delete<{ id: string; devices: number }>(`/organizations/${seg(id)}`)).devices,
 
-    listOrganizationConsent: async () => (await organizations()).filter((o) => !o.archived).map(toOrgConsent),
-    setOrganizationConsent: async (organizationId, askConsent) =>
-      toOrgConsent(await http.patch<ServerOrganization>(`/organizations/${seg(organizationId)}`, { askConsent })),
     setDeviceConsent: async (deviceId, consentOverride) => {
       const { device } = await locate(deviceId);
       return consentOf(await http.patch<ServerDevice>(`/devices/${seg(device.id)}`, { consentOverride }));

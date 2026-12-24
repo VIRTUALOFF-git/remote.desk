@@ -1,13 +1,22 @@
 import { describe, expect, it } from "vitest";
+import type { PermissionTable } from "../api/types";
 import type { SessionRecord } from "./sessions";
 import { engineerStats, roleRights } from "./roles";
 
 describe("roleRights", () => {
-  it("повторяет таблицу прав сервиса", () => {
-    const allowed = (role: Parameters<typeof roleRights>[0]) => roleRights(role).filter((r) => r.allowed).map((r) => r.id);
-    expect(allowed("engineer")).toEqual(["view", "connect", "manage-devices"]);
-    expect(allowed("senior")).toEqual(["view", "connect", "manage-devices", "connect-unattended"]);
-    expect(allowed("admin")).toEqual(["view", "connect", "manage-devices", "connect-unattended", "manage-engineers", "manage-policies"]);
+  it("берёт права роли из таблицы сервиса", () => {
+    const table: PermissionTable = {
+      roles: [{ id: "admin", label: "Админ" }, { id: "engineer", label: "Инженер" }],
+      permissions: [
+        { id: "view", label: "Видеть", roles: ["admin", "engineer"] },
+        { id: "manage-policies", label: "Менять правила", roles: ["admin"] },
+      ],
+    };
+    expect(roleRights(table, "admin").map((r) => r.allowed)).toEqual([true, true]);
+    expect(roleRights(table, "engineer")).toEqual([
+      { id: "view", label: "Видеть", allowed: true },
+      { id: "manage-policies", label: "Менять правила", allowed: false },
+    ]);
   });
 });
 

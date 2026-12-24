@@ -1,24 +1,6 @@
-import type { Role } from "../api/types";
+import type { PermissionTable, Role } from "../api/types";
 import type { SessionRecord } from "./sessions";
 import { sameMonth } from "./time";
-
-export type Permission = "view" | "connect" | "manage-devices" | "connect-unattended" | "manage-engineers" | "manage-policies";
-
-/** Таблица прав — как в сервисе (services/remote-service/src/auth/roles.ts). Решает сервис; здесь — только показать. */
-const PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
-  engineer: ["view", "connect", "manage-devices"],
-  senior: ["view", "connect", "manage-devices", "connect-unattended"],
-  admin: ["view", "connect", "manage-devices", "connect-unattended", "manage-engineers", "manage-policies"],
-};
-
-const RIGHT_LABELS: readonly { readonly id: Permission; readonly label: string }[] = [
-  { id: "view", label: "Видеть устройства и журнал" },
-  { id: "connect", label: "Подключаться с согласия клиента" },
-  { id: "manage-devices", label: "Привязывать и править компьютеры" },
-  { id: "connect-unattended", label: "Подключаться без присмотра" },
-  { id: "manage-engineers", label: "Заводить инженеров и менять роли" },
-  { id: "manage-policies", label: "Менять правила подключения" },
-];
 
 export const ROLE_HINTS: Readonly<Record<Role, string>> = {
   engineer: "Подключается к клиентам с их согласия, видит журнал.",
@@ -26,8 +8,9 @@ export const ROLE_HINTS: Readonly<Record<Role, string>> = {
   admin: "Всё, включая инженеров и правила подключения.",
 };
 
-export function roleRights(role: Role): { readonly id: Permission; readonly label: string; readonly allowed: boolean }[] {
-  return RIGHT_LABELS.map((right) => ({ ...right, allowed: PERMISSIONS[role].includes(right.id) }));
+/** Что разрешает роль — по таблице прав, которую отдаёт сервис. */
+export function roleRights(table: PermissionTable, role: Role): { readonly id: string; readonly label: string; readonly allowed: boolean }[] {
+  return table.permissions.map(({ id, label, roles }) => ({ id, label, allowed: roles.includes(role) }));
 }
 
 export interface EngineerStats {

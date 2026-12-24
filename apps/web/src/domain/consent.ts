@@ -12,20 +12,11 @@ export const CONSENT_OVERRIDE_LABELS: Record<ConsentOverride, string> = {
   skip: "Не спрашивать",
 };
 
-export const ORG_CONSENT_LABEL = "Спрашивать разрешение у пользователя ПК";
-
 /** Настройка согласия у ПК и итог, который из неё получается. */
 export interface DeviceConsent {
   readonly override: ConsentOverride;
   /** Итог: спрашивать ли разрешение при прямом подключении. */
   readonly ask: boolean;
-}
-
-/** Клиент и его правило согласия (экран настроек). */
-export interface OrgConsent {
-  readonly id: string;
-  readonly name: string;
-  readonly askConsent: boolean;
 }
 
 export function isConsentOverride(value: string): value is ConsentOverride {

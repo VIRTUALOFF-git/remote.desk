@@ -204,16 +204,6 @@ describe("httpApi: organizations and devices", () => {
     await expect(api.addDevice({ engineId: "184220517", name: "X", organizationId: "o1", kind: "workstation" })).rejects.toMatchObject({ status: 409 });
   });
 
-  it("reads and changes the consent rule of clients (archived ones are hidden)", async () => {
-    const { api, calls } = fakeServer({
-      "GET /organizations": [ORG, { ...ORG, id: "o9", archived: true }],
-      "PATCH /organizations/o1": (call: Call) => ({ data: { ...ORG, ...(call.body as object) } }),
-    });
-    await expect(api.listOrganizationConsent()).resolves.toEqual([{ id: "o1", name: ORG.name, askConsent: false }]);
-    await expect(api.setOrganizationConsent("o1", true)).resolves.toEqual({ id: "o1", name: ORG.name, askConsent: true });
-    expect(calls.at(-1)).toMatchObject({ method: "PATCH", url: "/api/organizations/o1", body: { askConsent: true } });
-  });
-
   it("shows the consent rule on a device card and changes it by the computer ID", async () => {
     const { api, calls } = fakeServer({
       ...BASE,
@@ -543,14 +533,44 @@ describe("httpApi: прямое подключение к привязанном
   });
 });
 
-describe("httpApi: what the service does not have yet", () => {
-  it("takes the wall, settings and security switches from the test data", async () => {
-    const { api, calls } = fakeServer({});
-    await expect(api.getWall()).resolves.toHaveProperty("tiles");
-    const settings = await api.getSettings();
-    const option = settings.security[0];
-    await expect(api.setSecurityOption(option.id, !option.enabled)).resolves.toMatchObject({ enabled: !option.enabled });
-    expect(calls).toHaveLength(0);
+describe("httpApi: правила и настройки — только из сервиса", () => {
+  const RULES = { askConsent: false, serversUnattended: true, serverTicketRequired: true, workHours: null };
+
+  it("читает, сохраняет и сбрасывает правила", async () => {
+    const own = { id: "o1", name: ORG.name, own: true, rules: RULES };
+    const { api, calls } = fakeServer({
+      "GET /rules": { defaults: RULES, organizations: [own] },
+      "PUT /rules/default": RULES,
+      "PUT /rules/organizations/o1": own,
+      "DELETE /rules/organizations/o1": { ...own, own: false },
+    });
+    await expect(api.getRules()).resolves.toEqual({ defaults: RULES, organizations: [own] });
+    await expect(api.setDefaultRules(RULES)).resolves.toEqual(RULES);
+    await expect(api.setOrganizationRules("o1", RULES)).resolves.toEqual(own);
+    await expect(api.resetOrganizationRules("o1")).resolves.toMatchObject({ own: false });
+    expect(calls.map((c) => [c.method, c.url, c.body])).toEqual([
+      ["GET", "/api/rules", undefined],
+      ["PUT", "/api/rules/default", RULES],
+      ["PUT", "/api/rules/organizations/o1", RULES],
+      ["DELETE", "/api/rules/organizations/o1", undefined],
+    ]);
+  });
+
+  it("таблица прав и состояние серверов", async () => {
+    const table = { roles: [{ id: "admin", label: "Админ" }], permissions: [{ id: "view", label: "Видеть", roles: ["admin"] }] };
+    const { api } = fakeServer({
+      "GET /rules/permissions": table,
+      "GET /servers/status": { engine: "ok", devicesOnline: 3, devicesTotal: 7, checkedAt: iso(NOW) },
+    });
+    await expect(api.getPermissions()).resolves.toEqual(table);
+    await expect(api.getServerStatus()).resolves.toEqual({ engine: "ok", devicesOnline: 3, devicesTotal: 7, checkedAt: NOW });
+  });
+
+  it("сервис молчит — ни один метод не подставляет придуманные данные", async () => {
+    const { api } = fakeServer({});
+    for (const read of [api.getRules, api.getPermissions, api.getServerStatus, api.listDevices, api.listSessions, api.getOverview, api.getIntegration]) {
+      await expect(read()).rejects.toMatchObject({ status: 404 });
+    }
   });
 
   it("says that screen recordings are not kept yet", async () => {

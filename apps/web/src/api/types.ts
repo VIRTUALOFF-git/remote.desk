@@ -1,9 +1,8 @@
-import type { ConsentOverride, DeviceConsent, OrgConsent } from "../domain/consent";
+import type { ConsentOverride, DeviceConsent } from "../domain/consent";
+import type { OrgRules, Rules, RulesOverview } from "../domain/rules";
 import type { DeskState, TicketTarget } from "../domain/sessions";
 import type { Device } from "../domain/devices";
 import type { SessionRecord } from "../domain/sessions";
-import type { VersionCount } from "../domain/settings";
-import type { WallTile } from "../domain/wall";
 import type { CmdbItem } from "../domain/cmdb";
 
 /** Откуда пришла запись: из Service Desk, заведена у нас или разовый ПК по коду. */
@@ -315,48 +314,18 @@ export interface EndedSession {
   readonly deskState: DeskState;
 }
 
-export interface WallData {
-  readonly org: string;
-  readonly groups: readonly string[];
-  readonly tiles: readonly WallTile[];
-  /** Общий канал на всю стену. */
-  readonly channelMbps: number;
+/** Таблица прав ролей: собирает сервис из того же кода, по которому решает. */
+export interface PermissionTable {
+  readonly roles: readonly { readonly id: Role; readonly label: string }[];
+  readonly permissions: readonly { readonly id: string; readonly label: string; readonly roles: readonly Role[] }[];
 }
 
-/** Ячейка таблицы правил: текст и подсветка. */
-export interface Cell {
-  readonly text: string;
-  readonly tone?: Tone;
-}
-
-export interface Policy {
-  readonly org: string;
-  readonly summary: string;
-  readonly cells: readonly Cell[];
-}
-
-export interface SecurityOption {
-  readonly id: string;
-  readonly label: string;
-  readonly enabled: boolean;
-}
-
+/** Состояние сервера соединения и сколько ПК в сети (вкладка «Серверы»). */
 export interface ServerStatus {
-  readonly name: string;
-  readonly state: "ok" | "warning" | "down";
-  readonly detail: string;
-}
-
-export interface Settings {
-  readonly policyColumns: readonly string[];
-  readonly policies: readonly Policy[];
-  readonly roles: readonly string[];
-  readonly permissions: readonly { readonly label: string; readonly code: string; readonly values: readonly Cell[] }[];
-  readonly security: readonly SecurityOption[];
-  readonly retention: { readonly recordingsDays: number; readonly journalYears: number };
-  readonly installer: { readonly command: string; readonly latest: string; readonly versions: readonly VersionCount[] };
-  readonly servers: readonly ServerStatus[];
-  readonly routesToday: { readonly direct: number; readonly relay: number };
+  readonly engine: "ok" | "down" | "not-configured";
+  readonly devicesOnline: number;
+  readonly devicesTotal: number;
+  readonly checkedAt: number;
 }
 
 /**
@@ -379,9 +348,15 @@ export interface RemoteApi {
   endSession(deviceId: string, options: EndSessionOptions): Promise<EndedSession>;
   /** Привязать закрытый сеанс к заявке Service Desk: номер существующей или «создать заявку». */
   bindSessionTicket(sessionId: string, target: TicketTarget): Promise<void>;
-  getWall(org?: string): Promise<WallData>;
-  getSettings(): Promise<Settings>;
-  setSecurityOption(id: string, enabled: boolean): Promise<SecurityOption>;
+
+  /** Общие правила и правила клиентов; менять может только администратор. */
+  getRules(): Promise<RulesOverview>;
+  setDefaultRules(rules: Rules): Promise<Rules>;
+  setOrganizationRules(organizationId: string, rules: Rules): Promise<OrgRules>;
+  /** «Вернуть по умолчанию»: свои правила клиента убираются. */
+  resetOrganizationRules(organizationId: string): Promise<OrgRules>;
+  getPermissions(): Promise<PermissionTable>;
+  getServerStatus(): Promise<ServerStatus>;
 
   login(login: string, password: string): Promise<Profile>;
   getAuthOptions(): Promise<AuthOptions>;
@@ -405,9 +380,7 @@ export interface RemoteApi {
   /** Удаляет клиента; его компьютеры уходят в «Неразобранные». Возвращает, сколько их ушло. */
   deleteOrganization(id: string): Promise<number>;
 
-  /** Клиенты и их правило «спрашивать разрешение» (менять может только админ). */
-  listOrganizationConsent(): Promise<OrgConsent[]>;
-  setOrganizationConsent(organizationId: string, askConsent: boolean): Promise<OrgConsent>;
+  /** Согласие в карточке ПК — сильнее правил клиента (менять может только админ). */
   /** deviceId — ID компьютера в движке, как во всех экранах. */
   setDeviceConsent(deviceId: string, override: ConsentOverride): Promise<DeviceConsent>;
 

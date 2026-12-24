@@ -19,7 +19,6 @@ import { FromTicketPage } from "./pages/FromTicketPage";
 import { ConnectFromDeskPage } from "./pages/ConnectFromDeskPage";
 import { SettingsPage } from "./pages/settings/SettingsPage";
 import { UnassignedPage } from "./pages/unassigned/UnassignedPage";
-import { WallPage } from "./pages/WallPage";
 
 export function App() {
   return (
@@ -45,7 +44,6 @@ export function App() {
               <Route path="devices" element={<DevicesPage />} />
               <Route path="unassigned" element={<UnassignedPage />} />
               <Route path="sessions" element={<SessionsPage />} />
-              <Route path="wall" element={<WallPage />} />
               <Route path="engineers" element={<EngineersPage />} />
               <Route path="organizations" element={<OrganizationsPage />} />
               <Route path="settings" element={<SettingsPage />} />

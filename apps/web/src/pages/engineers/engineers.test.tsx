@@ -136,9 +136,9 @@ describe("карточка инженера", () => {
     expect(screen.queryByRole("complementary", { name: "Карточка инженера" })).not.toBeInTheDocument();
     await user.click(within(list).getByRole("button", { name: /^Мария Т\./ }));
     const card = await screen.findByRole("complementary", { name: "Карточка инженера" });
-    const rights = within(card).getByRole("list", { name: "Права роли" });
+    const rights = await within(card).findByRole("list", { name: "Права роли" });
     const item = (text: string) => within(rights).getByText(text).closest("li") as HTMLElement;
-    expect(within(item("Подключаться без присмотра")).getByLabelText("можно")).toBeInTheDocument();
+    expect(within(item("Подключаться к серверам без присмотра")).getByLabelText("можно")).toBeInTheDocument();
     expect(within(item("Заводить инженеров и менять роли")).getByLabelText("нельзя")).toBeInTheDocument();
     const update = vi.spyOn(api, "updateEngineer");
     await user.click(within(card).getByRole("button", { name: /^Роль/ }));

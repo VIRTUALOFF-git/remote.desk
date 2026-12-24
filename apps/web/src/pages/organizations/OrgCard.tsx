@@ -119,10 +119,7 @@ export function OrgCard({ org, devices, sessions, now, onClose, onRename, onDele
         ]}
         footer={
           <>
-            <Button variant="primary" className="min-h-[34px]" onClick={() => openFiltered("/wall")}>
-              Стена экранов
-            </Button>
-            <Button className="min-h-[34px]" onClick={() => openFiltered("/devices")}>
+            <Button variant="primary" className="min-h-[34px]" onClick={() => openFiltered("/devices")}>
               Компьютеры
             </Button>
             {org.source === "service-desk" ? (
