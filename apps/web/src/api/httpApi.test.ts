@@ -569,13 +569,15 @@ describe("httpApi: правила и настройки — только из с
     });
     await expect(api.getRules()).resolves.toEqual({ defaults: RULES, defaultsVersion: "v-1", organizations: [own] });
     await expect(api.setDefaultRules(RULES, "v-1")).resolves.toEqual({ rules: RULES, version: "v-2" });
-    await expect(api.setOrganizationRules("o1", RULES, null)).resolves.toEqual(own);
+    await expect(api.setOrganizationRules("o1", RULES, { version: null, defaultsVersion: "v-1" })).resolves.toEqual(own);
+    await api.setOrganizationRules("o1", RULES, { version: "v-own", defaultsVersion: "v-1" });
     await expect(api.resetOrganizationRules("o1", "v-own")).resolves.toMatchObject({ own: false });
     await api.resetOrganizationRules("o1", null);
     expect(calls.map((c) => [c.method, c.url, c.body])).toEqual([
       ["GET", "/api/rules", undefined],
       ["PUT", "/api/rules/default", { rules: RULES, version: "v-1" }],
-      ["PUT", "/api/rules/organizations/o1", { rules: RULES, version: null }],
+      ["PUT", "/api/rules/organizations/o1", { rules: RULES, version: null, defaultsVersion: "v-1" }],
+      ["PUT", "/api/rules/organizations/o1", { rules: RULES, version: "v-own" }],
       ["DELETE", "/api/rules/organizations/o1?version=v-own", undefined],
       ["DELETE", "/api/rules/organizations/o1", undefined],
     ]);

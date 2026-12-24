@@ -28,6 +28,8 @@ const ASK = "Спрашивать разрешение у пользовател
 const SERVERS = /подключаются к серверам/;
 const TICKET = "К серверу — только с номером заявки";
 const HOURS = "Помечать сеансы вне рабочих часов";
+/** Версии, которые видит тот, кто читает правила прямо сейчас. */
+const seen = async (api: RemoteApi, version: string | null = null) => ({ version, defaultsVersion: (await api.getRules()).defaultsVersion });
 const orgOf = async (api: RemoteApi, name: string) => (await api.getRules()).organizations.find((o) => o.name === name);
 
 describe("правила по клиентам", () => {
@@ -103,7 +105,7 @@ describe("правила по клиентам", () => {
     const api = newApi();
     const market = await orgOf(api, "Тест-Маркет");
     if (!market) throw new Error("нет клиента");
-    await api.setOrganizationRules(market.id, { ...market.rules, askConsent: true }, null);
+    await api.setOrganizationRules(market.id, { ...market.rules, askConsent: true }, await seen(api));
     const { user, pick, form, toggle } = await openRules(api);
     await pick(/^Тест-Маркет/);
     await user.click(within(form()).getByRole("button", { name: "Вернуть по умолчанию" }));
@@ -155,16 +157,33 @@ describe("правила по клиентам", () => {
     if (!market) throw new Error("нет клиента");
     await pick(/^Тест-Маркет/);
     await user.click(toggle(ASK));
-    const other = await api.setOrganizationRules(market.id, { ...market.rules, serverTicketRequired: true }, null);
+    const other = await api.setOrganizationRules(market.id, { ...market.rules, serverTicketRequired: true }, await seen(api));
     await save();
     expect(await within(form()).findByRole("alert")).toHaveTextContent(/другой администратор/);
     expect(within(form()).getByText(/Свои правила клиента/)).toBeInTheDocument();
-    await api.setOrganizationRules(market.id, { ...market.rules, workHours: null }, other.version);
+    await api.setOrganizationRules(market.id, { ...market.rules, workHours: null }, await seen(api, other.version));
     await user.click(within(form()).getByRole("button", { name: "Вернуть по умолчанию" }));
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Вернуть" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(within(form()).getByRole("alert")).toHaveTextContent(/другой администратор/);
     expect(await orgOf(api, "Тест-Маркет")).toMatchObject({ own: true, rules: { workHours: null } });
+  });
+
+  it("общие ужесточили, пока правили клиента без своих, — форма не теряет ужесточение молча", async () => {
+    const { api, user, pick, form, toggle, save } = await openRules();
+    await pick(/^Тест-Маркет/);
+    await user.click(toggle(HOURS));
+    const { defaults, defaultsVersion } = await api.getRules();
+    await api.setDefaultRules({ ...defaults, askConsent: true }, defaultsVersion);
+    await save();
+    expect(await within(form()).findByRole("alert")).toHaveTextContent(/другой администратор/);
+    expect(await orgOf(api, "Тест-Маркет")).toMatchObject({ own: false, rules: { askConsent: true } });
+    expect(form()).toHaveAccessibleName("Правила: Тест-Маркет");
+    expect(toggle(ASK)).toHaveAttribute("aria-checked", "true");
+    await user.click(toggle(HOURS));
+    await save();
+    await within(form()).findByRole("status");
+    expect(await orgOf(api, "Тест-Маркет")).toMatchObject({ own: true, rules: { askConsent: true, workHours: null } });
   });
 
   it("клиента за это время удалили — правка не попадает в общие правила", async () => {

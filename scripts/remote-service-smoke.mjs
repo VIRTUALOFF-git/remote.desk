@@ -55,7 +55,7 @@ ok("организация и группа (organizations, device_groups)");
 
 const rules = await call("GET", "/rules");
 if (!rules.defaults || !rules.organizations.some((o) => o.id === org.id && o.own === false)) throw new Error("в правилах нет общих или нового клиента");
-const own = await call("PUT", `/rules/organizations/${org.id}`, { rules: { ...rules.defaults, askConsent: false }, version: null });
+const own = await call("PUT", `/rules/organizations/${org.id}`, { rules: { ...rules.defaults, askConsent: false }, version: null, defaultsVersion: rules.defaultsVersion });
 await call("DELETE", `/rules/organizations/${org.id}?version=${own.version}`);
 const servers = await call("GET", "/servers/status");
 if (typeof servers.devicesTotal !== "number") throw new Error("состояние серверов без числа ПК");

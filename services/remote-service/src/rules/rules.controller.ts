@@ -11,7 +11,13 @@ import { RulesService } from "./rules.service";
 
 /** version — та, что пришла при чтении: разошлась с базой — 409, чужая правка не затирается. */
 const defaultsBody = z.object({ rules: rulesSchema, version: uuidParam }).strict();
-const ownBody = z.object({ rules: rulesSchema, version: uuidParam.nullable() }).strict();
+const ownBody = z
+  .object({ rules: rulesSchema, version: uuidParam.nullable(), defaultsVersion: uuidParam.optional() })
+  .strict()
+  .refine((body) => body.version !== null || body.defaultsVersion !== undefined, {
+    path: ["defaultsVersion"],
+    message: "нужна версия общих правил, раз своих у клиента нет",
+  });
 const resetQuery = z.object({ version: uuidParam.optional() });
 const idPipe = new ZodPipe(uuidParam);
 
@@ -53,7 +59,7 @@ export class RulesController {
     @CurrentEngineer() engineer: Engineer,
     @Req() request: AuthedRequest,
   ) {
-    return ok(await this.rules.setOwn(id, body.rules, body.version, actorOf(engineer, request)));
+    return ok(await this.rules.setOwn(id, body.rules, body, actorOf(engineer, request)));
   }
 
   @Delete("organizations/:id")

@@ -28,6 +28,12 @@ export interface OrgRules {
   readonly rules: Rules;
 }
 
+/** Какие правила клиента видел администратор: свои (null — их не было) и общие, на которых построена форма. */
+export interface SeenRules {
+  readonly version: string | null;
+  readonly defaultsVersion: string;
+}
+
 export interface VersionedRules {
   readonly rules: Rules;
   readonly version: string;

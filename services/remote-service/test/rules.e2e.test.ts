@@ -48,13 +48,15 @@ const saveDefaults = async (rules: Rules) => {
   const { defaultsVersion } = (await admin.get("/api/rules").expect(200)).body.data;
   return admin.put("/api/rules/default", { rules, version: defaultsVersion }).expect(200);
 };
-const saveOwn = async (id: string, rules: Rules) =>
-  admin.put(`/api/rules/organizations/${id}`, { rules, version: (await rulesOf(id))?.version ?? null }).expect(200);
+const saveOwn = async (id: string, rules: Rules) => {
+  const { defaultsVersion } = (await admin.get("/api/rules").expect(200)).body.data;
+  return admin.put(`/api/rules/organizations/${id}`, { rules, version: (await rulesOf(id))?.version ?? null, defaultsVersion }).expect(200);
+};
 const resetOwn = async (id: string) => {
   const version = (await rulesOf(id))?.version;
   return admin.delete(`/api/rules/organizations/${id}${version ? `?version=${version}` : ""}`).expect(200);
 };
-const NO_VERSION = { rules: STRICT, version: null };
+const NO_VERSION = { rules: STRICT, version: null, defaultsVersion: UNKNOWN };
 
 beforeAll(async () => {
   h = await startApp({});
@@ -216,7 +218,33 @@ describe("два администратора: чужая правка не за
     const res = await call.expect(409);
     expect(res.body).toMatchObject({ code: "rules-changed", error: "Правила уже изменил другой администратор" });
   };
-  const putOwn = (id: string, version: string | null, rules: Rules = STRICT) => admin.put(`/api/rules/organizations/${id}`, { rules, version });
+  /** Версия общих правил, на которых построена форма клиента без своих. */
+  let defaultsVersion: string;
+  beforeEach(async () => {
+    defaultsVersion = (await admin.get("/api/rules").expect(200)).body.data.defaultsVersion;
+  });
+  const putOwn = (id: string, version: string | null, rules: Rules = STRICT) =>
+    admin.put(`/api/rules/organizations/${id}`, version === null ? { rules, version, defaultsVersion } : { rules, version });
+
+  test("своих нет, а общие тем временем ужесточили — 409, старая форма ужесточение не теряет", async () => {
+    const org = await addOrganization(t.db, "По общим");
+    const stricter: Rules = { ...DEFAULT_RULES, askConsent: true };
+    await saveDefaults(stricter);
+    const before = (await journalOf("rules.updated")).length;
+    await conflict(putOwn(org, null, { ...DEFAULT_RULES, workHours: null }));
+    expect(await rulesOf(org)).toMatchObject({ own: false, rules: stricter });
+    expect(await journalOf("rules.updated")).toHaveLength(before);
+    // После перечитывания — можно.
+    await saveOwn(org, { ...stricter, workHours: null });
+  });
+
+  test("без своих правил версия общих обязательна; у своих правил общие не сверяются", async () => {
+    const org = await addOrganization(t.db, "Обязательная версия");
+    await admin.put(`/api/rules/organizations/${org}`, { rules: STRICT, version: null }).expect(400);
+    const own = (await putOwn(org, null).expect(200)).body.data.version as string;
+    await saveDefaults({ ...DEFAULT_RULES, askConsent: true });
+    await putOwn(org, own, DEFAULT_RULES).expect(200);
+  });
 
   test("общие: устаревшая версия — 409, правила и журнал не тронуты; свежая — проходит", async () => {
     const seen = (await admin.get("/api/rules").expect(200)).body.data.defaultsVersion as string;

@@ -59,15 +59,16 @@ describe("mockApi: engineers", () => {
 describe("mockApi: consent of the PC user", () => {
   it("switches the client rule and the device rule, recomputing the result", async () => {
     const mock = api();
-    const [org] = (await mock.getRules()).organizations;
+    const { defaultsVersion, organizations } = await mock.getRules();
+    const [org] = organizations;
     expect(org).toMatchObject({ own: false, rules: { askConsent: false } });
-    await expect(mock.setOrganizationRules(org.id, { ...org.rules, askConsent: true }, null)).resolves.toMatchObject({ id: org.id, own: true });
+    await expect(mock.setOrganizationRules(org.id, { ...org.rules, askConsent: true }, { version: null, defaultsVersion })).resolves.toMatchObject({ id: org.id, own: true });
     const device = (await mock.listDevices()).find((d) => d.org === org.name);
     if (!device) throw new Error("нет ПК у клиента");
     await expect(mock.getDevice(device.id)).resolves.toMatchObject({ consent: { override: "inherit", ask: true } });
     await expect(mock.setDeviceConsent(device.id, "skip")).resolves.toEqual({ override: "skip", ask: false });
     await expect(mock.getDevice(device.id)).resolves.toMatchObject({ consent: { override: "skip", ask: false } });
-    await expect(mock.setOrganizationRules("nobody", org.rules, null)).rejects.toMatchObject({ status: 404 });
+    await expect(mock.setOrganizationRules("nobody", org.rules, { version: null, defaultsVersion })).rejects.toMatchObject({ status: 404 });
     await expect(mock.setDeviceConsent("000 000 000", "ask")).rejects.toMatchObject({ status: 404 });
   });
 });
@@ -79,11 +80,13 @@ describe("mockApi: правила клиента", () => {
     const mock = api();
     const { defaults, defaultsVersion, organizations } = await mock.getRules();
     const [first] = organizations;
-    const { version } = await mock.setOrganizationRules(first.id, { ...defaults, serverTicketRequired: true }, null);
+    const { version } = await mock.setOrganizationRules(first.id, { ...defaults, serverTicketRequired: true }, { version: null, defaultsVersion });
     await mock.setDefaultRules({ ...defaults, askConsent: true }, defaultsVersion);
     // Устаревшие версии — отказ, как у сервиса.
     await expect(mock.setDefaultRules(defaults, defaultsVersion)).rejects.toMatchObject({ status: 409, code: "rules-changed" });
-    await expect(mock.setOrganizationRules(first.id, defaults, null)).rejects.toMatchObject({ code: "rules-changed" });
+    await expect(mock.setOrganizationRules(first.id, defaults, { version: null, defaultsVersion })).rejects.toMatchObject({ code: "rules-changed" });
+    // Своих нет, но форма построена на прежних общих — тоже отказ.
+    await expect(mock.setOrganizationRules(organizations[1].id, defaults, { version: null, defaultsVersion })).rejects.toMatchObject({ code: "rules-changed" });
     await expect(mock.resetOrganizationRules(first.id, null)).rejects.toMatchObject({ code: "rules-changed" });
     const after = (await mock.getRules()).organizations;
     expect(after[0]).toMatchObject({ own: true, rules: { askConsent: false, serverTicketRequired: true } });

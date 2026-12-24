@@ -267,7 +267,8 @@ export function createHttpApi({ clock = Date.now, ...options }: HttpApiOptions =
 
     getRules: () => http.get<RulesOverview>("/rules"),
     setDefaultRules: (rules, version) => http.put<VersionedRules>("/rules/default", { rules, version }),
-    setOrganizationRules: (organizationId, rules, version) => http.put<OrgRules>(`/rules/organizations/${seg(organizationId)}`, { rules, version }),
+    setOrganizationRules: (organizationId, rules, { version, defaultsVersion }) =>
+      http.put<OrgRules>(`/rules/organizations/${seg(organizationId)}`, { rules, version, ...(version === null ? { defaultsVersion } : {}) }),
     resetOrganizationRules: (organizationId, version) =>
       http.delete<OrgRules>(`/rules/organizations/${seg(organizationId)}${version === null ? "" : `?version=${seg(version)}`}`),
     getPermissions: () => http.get<PermissionTable>("/rules/permissions"),

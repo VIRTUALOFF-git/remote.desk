@@ -80,7 +80,7 @@ function RulesEditor({ initial, canEdit }: { initial: RulesOverview; canEdit: bo
     setSaved(false);
     setError("");
     try {
-      const next = org ? withOrg(overview, await api.setOrganizationRules(org.id, rules, org.version)) : withDefaults(overview, await api.setDefaultRules(rules, overview.defaultsVersion));
+      const next = org ? withOrg(overview, await api.setOrganizationRules(org.id, rules, { version: org.version, defaultsVersion: overview.defaultsVersion })) : withDefaults(overview, await api.setDefaultRules(rules, overview.defaultsVersion));
       setOverview(next);
       setDraft(null);
       setSaved(true);

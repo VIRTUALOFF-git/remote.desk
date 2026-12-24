@@ -45,7 +45,9 @@ test("клиента деска нельзя переименовать, арх�
 });
 
 test("правила и группы клиента деска правятся в Remote", async () => {
-  await api.put(`/api/rules/organizations/${deskOrgId}`, { rules: { ...DEFAULT_RULES, askConsent: true }, version: null }).expect(200);
+  const read = await request(app.getHttpServer()).get("/api/rules").set("Cookie", cookie).expect(200);
+  const { defaultsVersion } = read.body.data;
+  await api.put(`/api/rules/organizations/${deskOrgId}`, { rules: { ...DEFAULT_RULES, askConsent: true }, version: null, defaultsVersion }).expect(200);
   await api.post(`/api/organizations/${deskOrgId}/groups`, { name: "Бухгалтерия" }).expect(201);
 });
 

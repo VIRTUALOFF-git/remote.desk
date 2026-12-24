@@ -70,9 +70,10 @@ export function createMockRules(listOrgs: () => Promise<readonly OrgRef[]>, devi
       shared = versioned(rules);
       return shared;
     },
-    setOrganizationRules: async (id, rules, version) => {
+    setOrganizationRules: async (id, rules, { version, defaultsVersion }) => {
       const org = await orgById(id);
       requireSame(version, own.get(id)?.version ?? null);
+      if (!own.has(id)) requireSame(defaultsVersion, shared.version);
       own = new Map([...own, [id, versioned(rules)]]);
       return view(org);
     },

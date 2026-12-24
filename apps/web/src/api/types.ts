@@ -1,5 +1,5 @@
 import type { ConsentOverride, DeviceConsent } from "../domain/consent";
-import type { OrgRules, Rules, RulesOverview, VersionedRules } from "../domain/rules";
+import type { OrgRules, Rules, RulesOverview, SeenRules, VersionedRules } from "../domain/rules";
 import type { DeskState, TicketTarget } from "../domain/sessions";
 import type { Device } from "../domain/devices";
 import type { SessionRecord } from "../domain/sessions";
@@ -353,11 +353,12 @@ export interface RemoteApi {
 
   /**
    * Общие правила и правила клиентов; менять может только администратор. version — та, что пришла
-   * при чтении (null — своих правил не было): правила успел изменить другой — 409 `rules-changed`.
+   * при чтении (null — своих правил не было; тогда сверяются и общие): правила успел изменить другой —
+   * 409 `rules-changed`.
    */
   getRules(): Promise<RulesOverview>;
   setDefaultRules(rules: Rules, version: string): Promise<VersionedRules>;
-  setOrganizationRules(organizationId: string, rules: Rules, version: string | null): Promise<OrgRules>;
+  setOrganizationRules(organizationId: string, rules: Rules, seen: SeenRules): Promise<OrgRules>;
   /** «Вернуть по умолчанию»: свои правила клиента убираются. */
   resetOrganizationRules(organizationId: string, version: string | null): Promise<OrgRules>;
   getPermissions(): Promise<PermissionTable>;

@@ -261,8 +261,9 @@ describe("устройства", () => {
     const asAdmin = (url: string, payload: object) => request(server()).patch(url).set("Cookie", adminCookie).send(payload);
     let version: string | null = null;
     const orgAsks = async (askConsent: boolean) => {
+      const { defaultsVersion } = (await asEngineer.get("/api/rules").expect(200)).body.data;
       const call = request(server()).put(`/api/rules/organizations/${orgId}`).set("Cookie", adminCookie);
-      version = (await call.send({ rules: { ...DEFAULT_RULES, askConsent }, version }).expect(200)).body.data.version;
+      version = (await call.send({ rules: { ...DEFAULT_RULES, askConsent }, version, defaultsVersion }).expect(200)).body.data.version;
     };
     await asAdmin(`/api/devices/${id}`, { consentOverride: "никогда" }).expect(400);
 
