@@ -28,7 +28,7 @@ const fakeIssuer: EnginePassIssuer = {
       code: PASS,
       expiresAt: new Date(Date.now() + 120_000),
       passId: `pass-${issued.length}`,
-      consentRequired: engineSupportsConsent && options?.consentEngineer !== undefined,
+      consentRequired: engineSupportsConsent && options?.askConsent === true,
     };
   },
 };
@@ -189,7 +189,7 @@ describe("«Открыть сеанс» по введённому коду", () 
       sessionId,
       consentRequired: true,
     });
-    expect(issued).toEqual([{ engineId: "987654321", options: { consentEngineer: "Иван Петров" } }]);
+    expect(issued).toEqual([{ engineId: "987654321", options: { engineer: "Иван Петров", askConsent: true } }]);
 
     const [row] = await t.db.select().from(directPasses).where(eq(directPasses.sessionId, sessionId));
     expect(row).toMatchObject({ deviceId: null, engineId: "987654321", consentRequired: true, consentResult: null });

@@ -29,7 +29,7 @@ const fakeIssuer: EnginePassIssuer = {
       code: CODE,
       expiresAt: new Date(Date.now() + 120_000),
       passId: "pass-e2e",
-      consentRequired: options?.consentEngineer !== undefined,
+      consentRequired: options?.askConsent === true,
     };
   },
 };

@@ -6,7 +6,7 @@ import { appendJournal } from "../journal/journal";
 import { effectiveRules, loadRuleSet, rulesFor } from "../rules/rules.store";
 import { unlinkDevices } from "./cmdb-links";
 import { conflictOnDeadlock, isUniqueViolation } from "./db-errors";
-import { DEVICE_LOCKED, KIND_LOCKED, requirePolicies, RESTORE_LOCKED } from "./device-protection";
+import { DEVICE_LOCKED, FILE_BAN_LOCKED, KIND_LOCKED, requirePolicies, RESTORE_LOCKED } from "./device-protection";
 import type { Actor } from "./organizations.service";
 import { type DeviceView, isProtected, toDeviceView } from "./views";
 
@@ -91,6 +91,7 @@ export class DevicesService {
           .for("update");
         if (taken !== undefined && taken.deletedAt === null) throw new ConflictException(engineIdTaken(input.engineId));
         if (taken !== undefined) return this.restore(tx, taken, input, actor);
+        await this.requireFileBanKept(tx, null, input.organizationId, actor);
         const [created] = await tx
           .insert(devices)
           .values({
@@ -132,7 +133,10 @@ export class DevicesService {
       const organizationId = changes.organizationId === undefined ? current.organizationId : changes.organizationId;
       const moved = organizationId !== current.organizationId;
       requirePolicies(actor, current.kind === "server" && changes.kind === "workstation", KIND_LOCKED);
-      if (moved) await this.requireCanLeave(tx, current, DEVICE_LOCKED, actor);
+      if (moved) {
+        await this.requireCanLeave(tx, current, DEVICE_LOCKED, actor);
+        await this.requireFileBanKept(tx, current.organizationId, organizationId, actor);
+      }
       // Смена организации сбрасывает группу, если новую не указали в том же запросе.
       const groupId = changes.groupId !== undefined ? changes.groupId : moved ? null : current.groupId;
       // Место прежнее — клиента не блокируем: простая правка не должна ждать его удаления.
@@ -201,12 +205,19 @@ export class DevicesService {
     requirePolicies(actor, isProtected(device, await effectiveRules(tx, device.organizationId)), message);
   }
 
+  /** Перенос не должен снимать запрет файлов: без клиента (null) и у ПК не в списке действуют общие правила. */
+  private async requireFileBanKept(tx: DbOrTx, from: string | null, to: string | null, actor: Actor): Promise<void> {
+    if (from === to || (await effectiveRules(tx, from)).filesAllowed) return;
+    requirePolicies(actor, (await effectiveRules(tx, to)).filesAllowed, FILE_BAN_LOCKED);
+  }
+
   /**
    * Тот же ID добавили вручную после удаления: возвращаем прежнюю строку — с ней связана история сеансов.
    * «Сервер» и согласие из карточки остаются прежними: удалить и добавить заново — не способ снять защиту.
    */
   private async restore(tx: DbOrTx, previous: DeviceRow, input: NewDevice, actor: Actor): Promise<DeviceView> {
     if (input.organizationId !== previous.organizationId) await this.requireCanLeave(tx, previous, RESTORE_LOCKED, actor);
+    await this.requireFileBanKept(tx, previous.organizationId, input.organizationId, actor);
     const { id } = previous;
     const kind = previous.kind === "server" ? "server" : (input.kind ?? "workstation");
     await tx

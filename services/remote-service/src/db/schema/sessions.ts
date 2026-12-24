@@ -139,3 +139,13 @@ export const directPasses = pgTable(
     index("direct_passes_session_idx").on(table.sessionId),
   ],
 );
+
+/**
+ * Прерывания сеансов пользователем ПК, уже разобранные сервисом: сервер соединения отдаёт их сутки,
+ * по номеру каждое обрабатывается один раз.
+ */
+export const sessionInterrupts = pgTable("session_interrupts", {
+  id: text("id").primaryKey(),
+  engineId: text("engine_id").notNull(),
+  at: timestamp("at", { withTimezone: true }).notNull(),
+});

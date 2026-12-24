@@ -45,6 +45,8 @@ export type JournalAction =
   | "session.consent_timeout"
   | "session.consent_unsupported"
   | "session.consent_cancelled"
+  // Пользователь ПК нажал «Прервать» на плашке (по данным сервера соединения).
+  | "session.interrupted"
   | "quick_code.issued"
   | "quick_code.redeemed"
   | "quick_code.connect_pass_issued"

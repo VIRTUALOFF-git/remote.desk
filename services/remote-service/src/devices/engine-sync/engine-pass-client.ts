@@ -19,8 +19,26 @@ export interface EnginePass {
 }
 
 export interface IssuePassOptions {
-  /** Задано — просить согласие пользователя ПК, в окне показать это имя. */
-  readonly consentEngineer?: string;
+  /** Имя инженера: его видит пользователь ПК на плашке и в окне согласия. */
+  readonly engineer: string;
+  /** Просить согласие пользователя ПК. */
+  readonly askConsent?: boolean;
+}
+
+/** Пользователь ПК нажал «Прервать»; id — номер события у сервера соединения. */
+export interface EngineInterrupt {
+  readonly id: string;
+  readonly engineId: string;
+  readonly at: Date;
+}
+
+/** Куда отправлять список ПК с запретом файлов; ответ — умеет ли программа на каждом запрещать. */
+export interface EngineFilePolicy {
+  setFilesDenied(engineIds: readonly string[]): Promise<ReadonlyMap<string, boolean>>;
+}
+
+export interface EngineInterruptSource {
+  interrupts(): Promise<readonly EngineInterrupt[]>;
 }
 
 export const PASS_STATES = [
@@ -56,7 +74,7 @@ export class EnginePassError extends Error {
 
 /** Кто умеет выписать пропуск: в работе — сервер соединения, в тестах — подделка. */
 export interface EnginePassIssuer {
-  issuePass(engineId: string, options?: IssuePassOptions): Promise<EnginePass>;
+  issuePass(engineId: string, options: IssuePassOptions): Promise<EnginePass>;
 }
 
 /** Кто знает, чем кончился пропуск: null — сервер соединения его не знает (404). */
@@ -79,7 +97,13 @@ const stateSchema = z.object({
   decided_at: z.number().int().positive().nullable().optional(),
 });
 
-/** Имя для окна согласия: без управляющих символов, пробелы схлопнуты, не длиннее 64. */
+const policiesSchema = z.object({ programs: z.record(z.boolean()) });
+
+const interruptsSchema = z.object({
+  interrupts: z.array(z.object({ id: z.string().min(1), device_id: z.string().min(1), at_ms: z.number().int().positive() })),
+});
+
+/** Имя для окна согласия и плашки: без управляющих символов, пробелы схлопнуты, не длиннее 64. */
 export function consentEngineerName(name: string): string {
   const clean = name.replace(/\p{Cc}/gu, " ").replace(/\s+/g, " ").trim();
   const cut = [...clean].slice(0, CONSENT_ENGINEER_MAX).join("").trim();
@@ -98,18 +122,18 @@ function failureOf(status: number): EnginePassFailure {
  * Клиент служебного пути сервера соединения `POST /api/service/devices/{id}/pass`.
  * Ключ — в заголовке Authorization, без cookie и CSRF. Тот же адрес и TLS, что у синхронизации.
  */
-export class EnginePassClient implements EnginePassIssuer, EnginePassStateReader {
+export class EnginePassClient implements EnginePassIssuer, EnginePassStateReader, EngineFilePolicy, EngineInterruptSource {
   constructor(
     private readonly config: EnginePassConfig,
     private readonly fetchFn: FetchFn = (input, init) => fetch(input, init),
   ) {}
 
-  async issuePass(engineId: string, options: IssuePassOptions = {}): Promise<EnginePass> {
+  async issuePass(engineId: string, options: IssuePassOptions): Promise<EnginePass> {
     if (engineId === "") throw new EnginePassError("not-found", "Пропуск: у устройства нет ID");
-    const body: Record<string, unknown> = { ttl_seconds: PASS_TTL_SECONDS };
-    if (options.consentEngineer !== undefined) {
-      body.consent = { required: true, engineer: consentEngineerName(options.consentEngineer) };
-    }
+    const body = {
+      ttl_seconds: PASS_TTL_SECONDS,
+      consent: { required: options.askConsent === true, engineer: consentEngineerName(options.engineer) },
+    };
     const response = await this.request(`/api/service/devices/${encodeURIComponent(engineId)}/pass`, "POST", body);
     if (!response.ok) {
       throw new EnginePassError(failureOf(response.status), `Пропуск: сервер соединения ответил ${response.status}`);
@@ -137,6 +161,28 @@ export class EnginePassClient implements EnginePassIssuer, EnginePassStateReader
     return { state: parsed.data.state, decidedAt: decided === null ? null : new Date(decided * 1000) };
   }
 
+  /** Полный список ПК с запретом файлов — заменяет прежний. */
+  async setFilesDenied(engineIds: readonly string[]): Promise<ReadonlyMap<string, boolean>> {
+    const response = await this.request("/api/service/policies", "POST", { files_denied: engineIds });
+    if (!response.ok) {
+      throw new EnginePassError(failureOf(response.status), `Запрет файлов: сервер соединения ответил ${response.status}`);
+    }
+    const parsed = policiesSchema.safeParse(await response.json().catch(() => null));
+    if (!parsed.success) throw new EnginePassError("bad-response", "Запрет файлов: непонятный ответ сервера соединения");
+    return new Map(Object.entries(parsed.data.programs));
+  }
+
+  /** Где пользователи ПК прервали сеансы за последние сутки. */
+  async interrupts(): Promise<readonly EngineInterrupt[]> {
+    const response = await this.request("/api/service/interrupts", "GET");
+    if (!response.ok) {
+      throw new EnginePassError(failureOf(response.status), `Прерывания: сервер соединения ответил ${response.status}`);
+    }
+    const parsed = interruptsSchema.safeParse(await response.json().catch(() => null));
+    if (!parsed.success) throw new EnginePassError("bad-response", "Прерывания: непонятный ответ сервера соединения");
+    return parsed.data.interrupts.map((item) => ({ id: item.id, engineId: item.device_id, at: new Date(item.at_ms) }));
+  }
+
   private async request(path: string, method: "GET" | "POST", body?: unknown): Promise<Response> {
     try {
       return await this.fetchFn(`${this.config.url}${path}`, {
@@ -153,7 +199,7 @@ export class EnginePassClient implements EnginePassIssuer, EnginePassStateReader
       });
     } catch {
       // Текст исходной ошибки не пробрасываем: в нём может оказаться что угодно из запроса.
-      throw new EnginePassError("unavailable", "Пропуск: сервер соединения недоступен или не ответил вовремя");
+      throw new EnginePassError("unavailable", "Сервер соединения недоступен или не ответил вовремя");
     }
   }
 }

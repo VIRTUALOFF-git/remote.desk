@@ -12,6 +12,7 @@ import {
   REDEEM_WINDOW_MS,
 } from "../quick-codes/quick-codes.service";
 import { SessionAutoCloser } from "./auto-closer";
+import { FilePolicyService } from "../file-policy/file-policy.service";
 import { ConsentWatcher, ENGINE_PASS_STATE_READER } from "./consent-watcher";
 import { DirectConnectController } from "./direct-connect.controller";
 import {
@@ -23,6 +24,7 @@ import {
   DirectConnectService,
   type DirectPassLimiters,
 } from "./direct-connect.service";
+import { ENGINE_INTERRUPT_SOURCE, InterruptWatcher } from "./interrupt-watcher";
 import { SessionTicketService } from "./session-ticket.service";
 import { SessionsController } from "./sessions.controller";
 import { SessionsService } from "./sessions.service";
@@ -57,6 +59,15 @@ import { SessionsService } from "./sessions.service";
     },
     ConsentWatcher,
     {
+      provide: ENGINE_INTERRUPT_SOURCE,
+      useFactory: (config: AppConfig) => {
+        const engine = enginePass(config);
+        return engine === null ? null : new EnginePassClient(engine);
+      },
+      inject: [APP_CONFIG],
+    },
+    InterruptWatcher,
+    {
       provide: DIRECT_PASS_LIMITERS,
       useFactory: (clock: Clock): DirectPassLimiters => {
         const now = () => clock.now().getTime();
@@ -69,9 +80,9 @@ import { SessionsService } from "./sessions.service";
     },
     {
       provide: DirectConnectService,
-      useFactory: (db: Db, clock: Clock, sessions: SessionsService, issuer: EnginePassIssuer | null, limiters: DirectPassLimiters) =>
-        new DirectConnectService(db, clock, sessions, issuer, limiters),
-      inject: [DB, CLOCK, SessionsService, ENGINE_PASS_ISSUER, DIRECT_PASS_LIMITERS],
+      useFactory: (db: Db, clock: Clock, sessions: SessionsService, issuer: EnginePassIssuer | null, limiters: DirectPassLimiters, files: FilePolicyService) =>
+        new DirectConnectService(db, clock, sessions, issuer, limiters, () => files.sync()),
+      inject: [DB, CLOCK, SessionsService, ENGINE_PASS_ISSUER, DIRECT_PASS_LIMITERS, FilePolicyService],
     },
     {
       provide: QuickCodesService,

@@ -23,6 +23,8 @@ export const accessRules = pgTable(
     askConsent: boolean("ask_consent").notNull(),
     serversUnattended: boolean("servers_unattended").notNull(),
     serverTicketRequired: boolean("server_ticket_required").notNull(),
+    /** Файлы между ПК клиента и инженером; запрет исполняет программа на ПК. */
+    filesAllowed: boolean("files_allowed").notNull().default(true),
     /** null — сеансы вне рабочих часов не помечать. */
     workHours: jsonb("work_hours").$type<WorkHours>(),
     /** Меняется при каждом сохранении: по ней видно, что правила уже изменил другой администратор. */

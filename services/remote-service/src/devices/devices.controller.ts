@@ -48,8 +48,11 @@ const deviceQuery = z.object({
   q: z.string().trim().max(NAME_MAX).optional(),
 });
 
+/** Такие ID принимает сервер соединения: один чужой знак сорвал бы ему весь список с запретом файлов. */
+const ENGINE_ID = /^[A-Za-z0-9_-]+$/;
+
 const deviceCreate = z.object({
-  engineId: z.string().trim().min(1, "не может быть пустым").max(64),
+  engineId: z.string().trim().min(1, "не может быть пустым").max(64).regex(ENGINE_ID, "только латинские буквы, цифры, «-» и «_»"),
   name,
   organizationId: id,
   groupId: id.nullable().optional(),

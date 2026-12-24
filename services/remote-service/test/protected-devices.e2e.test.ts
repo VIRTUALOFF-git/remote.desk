@@ -232,3 +232,48 @@ test("сверка с деском защитой не затронута: кл�
   const [row] = await t.db.select().from(organizations).where(eq(organizations.id, org));
   expect(row.deletedAt).not.toBeNull();
 });
+
+describe("запрет файлов", () => {
+  test("ПК клиента с запретом инженер не выведет и не удалит; в карточке видно, действует ли запрет", async () => {
+    const strict = await addOrganization(t.db, "Без файлов", { filesAllowed: false });
+    const free = await addOrganization(t.db, "С файлами");
+    const id = await newPc(strict);
+    await forbidden(worker.patch(`/api/devices/${id}`, { organizationId: free }));
+    await forbidden(worker.delete(`/api/devices/${id}`));
+    const filesOf = async (device: string) => (await worker.get(`/api/devices/${device}`).expect(200)).body.data.files;
+    expect(await filesOf(id)).toBe("unconfirmed");
+    await t.db.update(devices).set({ fileBanSupported: true }).where(eq(devices.id, id));
+    expect(await filesOf(id)).toBe("denied");
+    await t.db.update(devices).set({ fileBanSupported: false }).where(eq(devices.id, id));
+    expect(await filesOf(id)).toBe("update-program");
+    expect(await filesOf(await newPc(free))).toBe("allowed");
+    await admin.patch(`/api/devices/${id}`, { organizationId: free }).expect(200);
+  });
+
+  test("общий запрет: к клиенту с разрешёнными файлами ПК переносит, добавляет и возвращает только администратор", async () => {
+    const free = await addOrganization(t.db, "Файлы можно", { filesAllowed: true });
+    const common = await addOrganization(t.db, "По общим");
+    const shared = isNull(accessRules.organizationId);
+    await t.db.update(accessRules).set({ filesAllowed: false }).where(shared);
+    try {
+      const loose = await newPc(null);
+      await forbidden(worker.patch(`/api/devices/${loose}`, { organizationId: free }));
+      await worker.patch(`/api/devices/${loose}`, { organizationId: common }).expect(200);
+      const body = { engineId: String(nextId++), name: "Новый", organizationId: free };
+      await forbidden(worker.post("/api/devices", body));
+      const removed = await newPc(null);
+      await worker.delete(`/api/devices/${removed}`).expect(200);
+      const again = { engineId: (await rowOf(removed)).engineId, name: "Снова", organizationId: free };
+      await forbidden(worker.post("/api/devices", again));
+      await admin.post("/api/devices", again).expect(201);
+      await admin.post("/api/devices", body).expect(201);
+    } finally {
+      await t.db.update(accessRules).set({ filesAllowed: true }).where(shared);
+    }
+  });
+
+  test("ID с чужими знаками не принимается", async () => {
+    const org = await addOrganization(t.db, "Кривые ID");
+    for (const engineId of ["1 2", "сто", "1/2"]) await worker.post("/api/devices", { engineId, name: "ПК", organizationId: org }).expect(400);
+  });
+});

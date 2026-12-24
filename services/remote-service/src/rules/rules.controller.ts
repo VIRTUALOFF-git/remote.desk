@@ -5,6 +5,7 @@ import { type AuthedRequest, CurrentEngineer, Requires } from "../auth/decorator
 import { permissionTable } from "../auth/roles";
 import { ok, ZodPipe } from "../common/api";
 import { uuidParam } from "../common/query";
+import { FilePolicyService } from "../file-policy/file-policy.service";
 import type { Actor } from "../devices/organizations.service";
 import { rulesSchema } from "./rules";
 import { RulesService } from "./rules.service";
@@ -26,7 +27,16 @@ const actorOf = (engineer: Engineer, request: AuthedRequest): Actor => ({ engine
 /** Правила по клиентам: видят все, меняет только администратор. */
 @Controller("rules")
 export class RulesController {
-  constructor(@Inject(RulesService) private readonly rules: RulesService) {}
+  constructor(
+    @Inject(RulesService) private readonly rules: RulesService,
+    @Inject(FilePolicyService) private readonly files: FilePolicyService,
+  ) {}
+
+  /** Правила сохранены: запрет файлов отправляем сразу, ответа консоль не ждёт (повтор — по таймеру). */
+  private saved<T>(result: T) {
+    void this.files.sync();
+    return ok(result);
+  }
 
   @Get()
   @Requires("view")
@@ -48,7 +58,7 @@ export class RulesController {
     @CurrentEngineer() engineer: Engineer,
     @Req() request: AuthedRequest,
   ) {
-    return ok(await this.rules.setDefaults(body.rules, body.version, actorOf(engineer, request)));
+    return this.saved(await this.rules.setDefaults(body.rules, body.version, actorOf(engineer, request)));
   }
 
   @Put("organizations/:id")
@@ -59,7 +69,7 @@ export class RulesController {
     @CurrentEngineer() engineer: Engineer,
     @Req() request: AuthedRequest,
   ) {
-    return ok(await this.rules.setOwn(id, body.rules, body, actorOf(engineer, request)));
+    return this.saved(await this.rules.setOwn(id, body.rules, body, actorOf(engineer, request)));
   }
 
   @Delete("organizations/:id")
@@ -70,6 +80,6 @@ export class RulesController {
     @CurrentEngineer() engineer: Engineer,
     @Req() request: AuthedRequest,
   ) {
-    return ok(await this.rules.resetOwn(id, query.version ?? null, actorOf(engineer, request)));
+    return this.saved(await this.rules.resetOwn(id, query.version ?? null, actorOf(engineer, request)));
   }
 }

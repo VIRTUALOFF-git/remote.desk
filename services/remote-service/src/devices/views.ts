@@ -15,12 +15,12 @@ export function resolveAskConsent(override: ConsentOverride, rules: Pick<Rules, 
   return rules.askConsent;
 }
 
-/** ПК защищён правилами: сервер или для него действует запрос согласия (карточка ПК сильнее правил клиента). */
+/** ПК защищён правилами: сервер, запрос согласия (карточка ПК сильнее правил клиента) или запрет файлов. */
 export function isProtected(
   device: { readonly kind: "workstation" | "server"; readonly consentOverride: ConsentOverride },
-  rules: Pick<Rules, "askConsent">,
+  rules: Pick<Rules, "askConsent" | "filesAllowed">,
 ): boolean {
-  return device.kind === "server" || resolveAskConsent(device.consentOverride, rules);
+  return device.kind === "server" || !rules.filesAllowed || resolveAskConsent(device.consentOverride, rules);
 }
 
 export function isOnline(lastSeenAt: Date | null, now: Date): boolean {
@@ -108,6 +108,8 @@ export interface DeviceView {
   readonly askConsent: boolean;
   /** Защищён правилами клиента: вывести из клиента или удалить может только администратор. */
   readonly protected: boolean;
+  /** Файлы: разрешены, запрещены, запрет не действует (старая программа) или сервер соединения его ещё не подтвердил. */
+  readonly files: "allowed" | "denied" | "update-program" | "unconfirmed";
   /** Карточка оборудования в деске; null — не привязан. */
   readonly cmdb: DeviceCmdbView | null;
 }
@@ -131,7 +133,7 @@ export function toOrganizationView(row: OrganizationRow, counts: Counts, rules: 
     externalId: row.source === "service-desk" ? row.externalId : null,
     consentMode: rules.serversUnattended ? "unattended-servers" : "always",
     askConsent: rules.askConsent,
-    protected: ownRules || counts.locked > 0 || (rules.askConsent && counts.inheriting > 0),
+    protected: ownRules || counts.locked > 0 || (rules.askConsent && counts.inheriting > 0) || (!rules.filesAllowed && counts.devices > 0),
     archived: row.archived,
     devices: counts.devices,
     online: counts.online,
@@ -145,6 +147,12 @@ export interface DeviceWithNames {
   readonly cmdbName: string | null;
   readonly cmdbCardNo: number | null;
   readonly cmdbSerial: string | null;
+}
+
+function filesState(rules: Pick<Rules, "filesAllowed">, supported: boolean | null): DeviceView["files"] {
+  if (rules.filesAllowed) return "allowed";
+  if (supported === null) return "unconfirmed";
+  return supported ? "denied" : "update-program";
 }
 
 export function toDeviceView(row: DeviceWithNames, now: Date, rules: Rules): DeviceView {
@@ -167,6 +175,7 @@ export function toDeviceView(row: DeviceWithNames, now: Date, rules: Rules): Dev
     consentOverride: d.consentOverride,
     askConsent: resolveAskConsent(d.consentOverride, rules),
     protected: d.organizationId !== null && isProtected(d, rules),
+    files: filesState(rules, d.fileBanSupported),
     cmdb:
       d.cmdbItemId !== null && row.cmdbName !== null
         ? { id: d.cmdbItemId, name: row.cmdbName, cardNo: row.cmdbCardNo, serialNumber: row.cmdbSerial }

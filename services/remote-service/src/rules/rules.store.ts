@@ -17,16 +17,18 @@ const columns = {
   askConsent: accessRules.askConsent,
   serversUnattended: accessRules.serversUnattended,
   serverTicketRequired: accessRules.serverTicketRequired,
+  filesAllowed: accessRules.filesAllowed,
   workHours: accessRules.workHours,
   version: accessRules.version,
 };
 
 type RulesRow = Rules & { readonly organizationId: string | null; readonly version: string };
 
-const toRules = ({ askConsent, serversUnattended, serverTicketRequired, workHours }: Rules): Rules => ({
+const toRules = ({ askConsent, serversUnattended, serverTicketRequired, filesAllowed, workHours }: Rules): Rules => ({
   askConsent,
   serversUnattended,
   serverTicketRequired,
+  filesAllowed,
   workHours,
 });
 

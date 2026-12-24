@@ -5,6 +5,7 @@ import { type Clock, type Db, systemClock } from "./db/types";
 import { DeskIntegrationModule } from "./desk-integration/desk-integration.module";
 import { EngineersModule } from "./engineers/engineers.module";
 import { DevicesModule } from "./devices/devices.module";
+import { FilePolicyModule } from "./file-policy/file-policy.module";
 import { RulesModule } from "./rules/rules.module";
 import { SessionsModule } from "./sessions/sessions.module";
 
@@ -20,6 +21,7 @@ export class AppModule {
         DevicesModule,
         // Модули областей — по одной строке: EngineersModule, DevicesModule, SessionsModule.
         SessionsModule,
+        FilePolicyModule,
         RulesModule,
         DeskIntegrationModule,
       ],

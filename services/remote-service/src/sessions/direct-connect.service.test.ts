@@ -43,7 +43,7 @@ class FakeIssuer implements EnginePassIssuer {
       code: CODE,
       expiresAt: new Date(NOW.getTime() + 120_000),
       passId: `pass-${this.calls.length}`,
-      consentRequired: !this.ignoresConsent && options?.consentEngineer !== undefined,
+      consentRequired: !this.ignoresConsent && options?.askConsent === true,
     };
   }
 }
@@ -144,7 +144,7 @@ describe("согласие пользователя ПК", () => {
     const device = await consentPc(`91${Number(orgAsk)}${override}`, orgAsk, override);
     const result = await service().connect(worker, device, {}, null);
     expect(result.consentRequired).toBe(expected);
-    expect(issuer.options.at(-1)).toEqual(expected ? { consentEngineer: "Иван Рабочий" } : undefined);
+    expect(issuer.options.at(-1)).toEqual(expected ? { engineer: "Иван Рабочий", askConsent: true } : { engineer: "Иван Рабочий", askConsent: false });
     expect((await lastJournal()).details).toMatchObject({ consentRequired: expected });
     const [row] = await t.db.select().from(directPasses).where(eq(directPasses.sessionId, result.session.id));
     expect(row).toMatchObject({

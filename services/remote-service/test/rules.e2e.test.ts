@@ -10,7 +10,7 @@ import { addDevice, addOrganization } from "./fixtures";
 
 const PASSWORD = "пароль-для-тестов-1";
 const UNKNOWN = "00000000-0000-4000-8000-000000000000";
-const STRICT: Rules = { askConsent: true, serversUnattended: true, serverTicketRequired: true, workHours: null };
+const STRICT: Rules = { askConsent: true, serversUnattended: true, serverTicketRequired: true, filesAllowed: false, workHours: null };
 
 let h: Harness;
 let t: TestDb;

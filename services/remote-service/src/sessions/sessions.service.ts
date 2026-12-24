@@ -15,6 +15,9 @@ import { type SessionFilter, type SessionView, selectSession, selectSessions } f
 /** Незакрытый сеанс старше этого закрывается сам. */
 export const SESSION_AUTO_CLOSE_MS = 12 * 60 * 60 * 1000;
 
+/** Заметка сеанса, прерванного пользователем ПК (видна и в заявке деска). */
+export const INTERRUPTED_NOTE = "Прервано клиентом";
+
 export interface StartSessionInput {
   readonly deviceId: string;
   readonly ticket?: string | null;
@@ -189,6 +192,14 @@ export class SessionsService {
       }
       return closed;
     });
+  }
+
+  /**
+   * Пользователь ПК прервал сеанс: закрыть моментом прерывания, время и деск — как при обычном завершении.
+   * Дольше потолка списания — похоже на забытый сеанс: в деск сам не уходит, инженер проверит время.
+   */
+  finishInterrupted(tx: DbOrTx, session: { readonly id: string; readonly startedAt: Date }, at: Date): Promise<FinishDetails | null> {
+    return this.finishInTx(tx, session.id, at, INTERRUPTED_NOTE, billFor(session.startedAt, at).capped);
   }
 
   /**

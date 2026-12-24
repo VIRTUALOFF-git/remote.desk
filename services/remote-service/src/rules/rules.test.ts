@@ -36,6 +36,7 @@ describe("проверка правил", () => {
       askConsent: false,
       serversUnattended: false,
       serverTicketRequired: false,
+      filesAllowed: true,
       workHours: { days: [1, 2, 3, 4, 5], from: "08:00", to: "20:00" },
     });
     expect(rulesSchema.parse(DEFAULT_RULES)).toEqual(DEFAULT_RULES);
@@ -75,6 +76,7 @@ test("sameRules видит разницу в каждом поле", () => {
   expect(sameRules(base, { ...base, askConsent: true })).toBe(false);
   expect(sameRules(base, { ...base, serversUnattended: true })).toBe(false);
   expect(sameRules(base, { ...base, serverTicketRequired: true })).toBe(false);
+  expect(sameRules(base, { ...base, filesAllowed: false })).toBe(false);
   expect(sameRules(base, { ...base, workHours: null })).toBe(false);
   expect(sameRules({ ...base, workHours: null }, { ...base, workHours: null })).toBe(true);
   expect(sameRules(base, { ...base, workHours: { days: [1, 2, 3, 4], from: "08:00", to: "20:00" } })).toBe(false);

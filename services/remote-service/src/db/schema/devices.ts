@@ -1,17 +1,5 @@
 import { sql } from "drizzle-orm";
-import {
-  boolean,
-  check,
-  foreignKey,
-  index,
-  pgEnum,
-  pgTable,
-  text,
-  timestamp,
-  unique,
-  uniqueIndex,
-  uuid,
-} from "drizzle-orm/pg-core";
+import { boolean, check, foreignKey, index, pgEnum, pgTable, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { cmdbItems } from "./cmdb";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -71,6 +59,8 @@ export const devices = pgTable(
   "devices",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    /** Умеет ли программа на ПК запрещать файлы; null — запрета не было или сервер соединения не ответил. */
+    fileBanSupported: boolean("file_ban_supported"),
     engineId: text("engine_id").notNull().unique(),
     name: text("name").notNull(),
     userName: text("user_name"),

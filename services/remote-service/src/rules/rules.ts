@@ -9,6 +9,8 @@ export interface Rules {
   readonly serversUnattended: boolean;
   /** К серверу — только с номером заявки. */
   readonly serverTicketRequired: boolean;
+  /** Можно ли передавать файлы (любой вход: прямой, по ID и паролю, по коду). */
+  readonly filesAllowed: boolean;
   /** null — сеансы вне рабочих часов не помечать. */
   readonly workHours: WorkHours | null;
 }
@@ -18,6 +20,7 @@ export const DEFAULT_RULES: Rules = {
   askConsent: false,
   serversUnattended: false,
   serverTicketRequired: false,
+  filesAllowed: true,
   workHours: { days: [1, 2, 3, 4, 5], from: "08:00", to: "20:00" },
 };
 
@@ -43,6 +46,7 @@ export const rulesSchema = z
     askConsent: z.boolean(),
     serversUnattended: z.boolean(),
     serverTicketRequired: z.boolean(),
+    filesAllowed: z.boolean(),
     workHours: workHoursSchema.nullable(),
   })
   .strict();
@@ -57,6 +61,7 @@ export function sameRules(a: Rules, b: Rules): boolean {
     a.askConsent === b.askConsent &&
     a.serversUnattended === b.serversUnattended &&
     a.serverTicketRequired === b.serverTicketRequired &&
+    a.filesAllowed === b.filesAllowed &&
     sameHours(a.workHours, b.workHours)
   );
 }

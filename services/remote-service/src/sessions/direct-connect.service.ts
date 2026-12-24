@@ -177,6 +177,8 @@ export class DirectConnectService {
     private readonly sessions: SessionsService,
     private readonly issuer: EnginePassIssuer | null,
     private readonly limiters: DirectPassLimiters,
+    /** Отправить серверу соединения список ПК с запретом файлов: запрет должен опередить инженера. */
+    private readonly syncFilePolicy: () => Promise<unknown> = () => Promise.resolve(),
   ) {}
 
   async connect(engineer: CurrentEngineer, deviceId: string, input: DirectConnectInput, ip: string | null): Promise<DirectConnectResult> {
@@ -189,7 +191,9 @@ export class DirectConnectService {
       // Попытку в лимите занимаем последней: отказ «нужен номер заявки» её не тратит.
       this.takeAttempt(engineer.id, deviceId);
       const askConsent = resolveAskConsent(device.consentOverride, device.rules);
-      const pass = await this.issue(issuer, device.engineId, askConsent ? { consentEngineer: engineer.name } : undefined);
+      // Не вышло — подключение не держим: прежний список у сервера соединения остаётся, повтор — по таймеру.
+      await this.syncFilePolicy();
+      const pass = await this.issue(issuer, device.engineId, { engineer: engineer.name, askConsent });
       if (askConsent && !pass.consentRequired) throw denied.consentUnsupported();
       return await this.db.transaction(async (tx) => {
         const { session, reused, ticketRecorded } = await this.sessionForPass(tx, engineer, deviceId, device, { ...input, unattended }, ip);
@@ -290,6 +294,7 @@ export class DirectConnectService {
       if (target.engineId === null) throw quickDenied.noProgram();
       const { engineId, sessionId } = target;
       const issuer = this.issuer;
+      await this.syncFilePolicy();
       // Строка сеанса заблокирована на всё время выдачи: два нажатия подряд не дадут два пропуска,
       // а закрытие сеанса (инженером или фоновой проверкой) не разминётся с новым пропуском.
       const pass = await this.db.transaction(async (tx) => {
@@ -307,7 +312,7 @@ export class DirectConnectService {
           .limit(1);
         if (pending !== undefined) throw quickDenied.pending();
         this.takeAttempt(engineer.id, `engine:${engineId}`);
-        const issued = await this.issue(issuer, engineId, { consentEngineer: engineer.name });
+        const issued = await this.issue(issuer, engineId, { engineer: engineer.name, askConsent: true });
         if (!issued.consentRequired) throw denied.consentUnsupported();
         await tx.insert(directPasses).values({
           passId: issued.passId,
@@ -409,7 +414,7 @@ export class DirectConnectService {
     this.limiters.perDevice.recordFailure(pairKey);
   }
 
-  private async issue(issuer: EnginePassIssuer, engineId: string, options: IssuePassOptions | undefined) {
+  private async issue(issuer: EnginePassIssuer, engineId: string, options: IssuePassOptions) {
     try {
       return await issuer.issuePass(engineId, options);
     } catch (error) {

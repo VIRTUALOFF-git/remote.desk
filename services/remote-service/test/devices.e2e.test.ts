@@ -171,6 +171,7 @@ describe("устройства", () => {
       consentOverride: "inherit",
       askConsent: false,
       protected: true,
+      files: "allowed",
       cmdb: null,
     });
     const dup = await asEngineer.post("/api/devices", { engineId: "123456789", name: "Дубль", organizationId: orgId }).expect(409);
